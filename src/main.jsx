@@ -5,6 +5,9 @@ import App from './app/App.jsx'
 import './styles/index.css'
 import './styles/features.css'
 import './styles/assistant-tools.css'
+import { registerServiceWorker } from './services/push/push.js'
+
+registerServiceWorker()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

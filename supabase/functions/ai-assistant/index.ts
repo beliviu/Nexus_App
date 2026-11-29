@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { functionDeclarations, parseActions, summarizeActions } from "./actions.ts";
 import { buildPersonalContext, getLocalDateTime } from "./contextManager.ts";
 
@@ -46,7 +46,7 @@ function validateTimeZone(value: unknown) {
 }
 
 async function updateUsage(
-  adminClient: ReturnType<typeof createClient>,
+  adminClient: SupabaseClient,
   requestId: string,
   userId: string,
   updates: Record<string, unknown>,

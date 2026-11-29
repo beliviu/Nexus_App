@@ -7,6 +7,7 @@ import useTheme from '../../hooks/useTheme.js'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
 import { useProductivity } from '../../features/productivity/ProductivityContext.jsx'
 import { CaptureProvider } from '../../features/capture/CaptureContext.jsx'
+import { disableReminders } from '../../services/push/push.js'
 
 export default function AppLayout() {
   const { theme, setTheme, toggleTheme } = useTheme()
@@ -18,6 +19,8 @@ export default function AppLayout() {
   async function handleSignOut() {
     setSignOutError('')
     try {
+      // This device must stop receiving the signed-out account's reminders.
+      await disableReminders().catch((pushError) => console.warn(pushError.message))
       await signOut()
     } catch (signOutFailure) {
       setSignOutError(`Could not sign out: ${signOutFailure.message}`)

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell } from 'lucide-react'
+import { Bell, BellRing } from 'lucide-react'
+import ReminderSettings from './ReminderSettings.jsx'
 import { Link, useLocation } from 'react-router-dom'
 import { useProductivity } from '../productivity/ProductivityContext.jsx'
 import { buildNotifications } from './buildNotifications.js'
@@ -8,6 +9,7 @@ export default function NotificationMenu() {
   const productivity = useProductivity()
   const location = useLocation()
   const [open, setOpen] = useState(false)
+  const [configuring, setConfiguring] = useState(false)
   const [now, setNow] = useState(() => new Date())
   const containerRef = useRef(null)
   const items = buildNotifications(productivity, now)
@@ -61,8 +63,12 @@ export default function NotificationMenu() {
               <small>{item.detail}</small>
             </Link>
           ))}
+          <button className="notification-settings" onClick={() => { setOpen(false); setConfiguring(true) }} type="button">
+            <BellRing size={14} /> Phone reminders
+          </button>
         </div>
       )}
+      {configuring && <ReminderSettings onClose={() => setConfiguring(false)} />}
     </div>
   )
 }
