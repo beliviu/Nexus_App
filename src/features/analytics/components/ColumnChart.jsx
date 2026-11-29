@@ -11,7 +11,7 @@ export default function ColumnChart({ points, unit, caption }) {
     <figure className="column-chart">
       <div className="column-chart-plot" role="list" aria-label={caption}>
         {points.map((point, index) => {
-          const label = `${fullDay.format(point.date)}: ${point.value} ${unit}`
+          const label = `${fullDay.format(point.date)}: ${point.value} ${point.value === 1 ? unit.replace(/s$/, '') : unit}`
           const edge = index < 2 ? ' tip-start' : index > points.length - 3 ? ' tip-end' : ''
           return (
             <div className={`column-chart-slot${edge}`} key={point.key} role="listitem" tabIndex={0} aria-label={label}>

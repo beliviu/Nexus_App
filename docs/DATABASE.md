@@ -2,12 +2,15 @@
 
 ## Setup
 
-Apply migrations in filename order from the Supabase SQL Editor or with `supabase db push`:
+Apply migrations in filename order from the Supabase SQL Editor or with `supabase db push --remote`:
 
 1. `20261129000000_initial_productivity.sql` creates profiles, goals, tasks, schedules, habits, and habit logs.
 2. `20261129000001_ai_assistant.sql` creates assistant conversations, messages, usage logs, and the atomic per-user daily request reservation.
+3. `20261129000002_service_role_grants.sql` lets the Edge Function read productivity tables.
+4. `20261129000003_conversation_delete.sql` lets users delete their own conversations. Messages cascade; usage logs remain.
+5. `20261129000004_task_completed_at.sql` adds `tasks.completed_at`, maintained by a trigger. Tasks completed earlier are backfilled from `updated_at`, so those dates are estimates.
 
-Both migrations enable RLS. Productivity policies allow signed-in users to manage their own rows. Assistant conversation, message, and usage tables allow users to read only their own rows; writes happen in the authenticated Edge Function using its server-only service-role secret. The Edge Function also filters every administrative query by the verified user's ID.
+The first two migrations enable RLS. Productivity policies allow signed-in users to manage their own rows. Assistant conversation, message, and usage tables allow users to read only their own rows; writes happen in the authenticated Edge Function using its server-only service-role secret. The Edge Function also filters every administrative query by the verified user's ID.
 
 The `reserve_ai_request` database function uses a transaction-scoped per-user lock, counts requests since the database day's start, and reserves a slot before any Gemini request. Failed provider calls count against the daily allowance. The current limit is 20 requests per user per database day.
 

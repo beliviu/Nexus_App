@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CalendarDays, Check, Clock3, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
 import Badge from '../../../components/ui/Badge.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import { formatClock, formatDate, getLocalDateKey, overlaps, toDateTimeLocalValue } from '../../../lib/dateUtils.js'
@@ -41,6 +42,23 @@ export default function PlannerPage() {
   const [editingScheduleId, setEditingScheduleId] = useState(null)
   const [scheduleEditDraft, setScheduleEditDraft] = useState(null)
   const [pageError, setPageError] = useState('')
+
+  const location = useLocation()
+
+  function selectDate(dateKey) {
+    setSelectedDate(dateKey)
+    setTaskDate(timeOnDate(dateKey, 10))
+    setEventStart(timeOnDate(dateKey, 13))
+    setEventEnd(timeOnDate(dateKey, 13, 30))
+  }
+
+  // Search results and reminders link here with ?date=YYYY-MM-DD.
+  useEffect(() => {
+    const linkedDate = new URLSearchParams(location.search).get('date')
+    if (/^\d{4}-\d{2}-\d{2}$/.test(linkedDate ?? '') && !Number.isNaN(Date.parse(linkedDate))) {
+      selectDate(linkedDate)
+    }
+  }, [location.key])
 
   const dayTasks = useMemo(() => tasks.filter((task) => {
     if (!task.due_at) return !task.completed
@@ -232,12 +250,7 @@ export default function PlannerPage() {
             <span className="sr-only">Choose planner date</span>
             <input
               aria-label="Choose planner date"
-              onChange={(event) => {
-                setSelectedDate(event.target.value)
-                setTaskDate(timeOnDate(event.target.value, 10))
-                setEventStart(timeOnDate(event.target.value, 13))
-                setEventEnd(timeOnDate(event.target.value, 13, 30))
-              }}
+              onChange={(event) => { if (event.target.value) selectDate(event.target.value) }}
               type="date"
               value={selectedDate}
             />

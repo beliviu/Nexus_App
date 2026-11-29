@@ -1,5 +1,8 @@
-import { Bell, LogOut, Moon, Search, Sun } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { LogOut, Moon, Search, Sun } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
+import NotificationMenu from '../../features/notifications/NotificationMenu.jsx'
+import SearchDialog from '../../features/search/SearchDialog.jsx'
 
 const pageNames = {
   '/planner': 'Planner',
@@ -10,6 +13,19 @@ const pageNames = {
 
 export default function Header({ theme, onToggleTheme, user, onSignOut, isAuthenticated }) {
   const location = useLocation()
+  const [searching, setSearching] = useState(false)
+
+  useEffect(() => {
+    function handleShortcut(event) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setSearching(true)
+      }
+    }
+    document.addEventListener('keydown', handleShortcut)
+    return () => document.removeEventListener('keydown', handleShortcut)
+  }, [])
+
   const pageName = pageNames[location.pathname] ?? 'Overview'
   const formattedDate = new Intl.DateTimeFormat('en', {
     weekday: 'long',
@@ -30,7 +46,7 @@ export default function Header({ theme, onToggleTheme, user, onSignOut, isAuthen
       </div>
       <div className="topbar-actions">
         <span className="topbar-date">{formattedDate}</span>
-        <button className="icon-button search-button" type="button" aria-label="Search (coming soon)" disabled>
+        <button className="icon-button search-button" type="button" aria-label="Search" title="Search (Ctrl+K)" onClick={() => setSearching(true)}>
           <Search size={18} />
         </button>
         <button
@@ -42,10 +58,7 @@ export default function Header({ theme, onToggleTheme, user, onSignOut, isAuthen
         >
           {theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
         </button>
-        <button className="icon-button notification-button" type="button" aria-label="Notifications (coming soon)" disabled>
-          <Bell size={18} />
-          <span className="notification-dot" />
-        </button>
+        <NotificationMenu />
         <button
           className="topbar-profile"
           type="button"
@@ -58,6 +71,7 @@ export default function Header({ theme, onToggleTheme, user, onSignOut, isAuthen
           {isAuthenticated ? <LogOut size={14} /> : null}
         </button>
       </div>
+      {searching && <SearchDialog onClose={() => setSearching(false)} />}
     </header>
   )
 }

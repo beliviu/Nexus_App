@@ -14,6 +14,10 @@ The function:
 
 Context is intentionally limited: no account email, full profile, finance records, or unrelated modules are included. Users should still avoid sending sensitive personal information and review Google's current Gemini API terms and Free Tier data-use rules.
 
+## Proposals
+
+Gemini can call `propose_task`, `propose_schedule`, `propose_habit`, or `propose_goal` (`supabase/functions/ai-assistant/actions.ts`). The function validates up to five proposals and returns them; it never writes productivity data. The browser saves a proposal only when the user presses **Save**, through the same validation and RLS as manual entry. The Save buttons last for the open chat session; a reloaded conversation keeps a text summary of what was proposed. Editing and deleting existing records is not supported.
+
 ## Configure server secrets
 
 Create a key in [Google AI Studio](https://aistudio.google.com/). Choose a model ID currently available to that key and with suitable Free Tier quota. Model availability and quotas change, so the model ID is supplied as configuration rather than hardcoded in the app.
