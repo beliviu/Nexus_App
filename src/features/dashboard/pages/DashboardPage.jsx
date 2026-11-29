@@ -9,8 +9,10 @@ import ProgressCard from '../components/ProgressCard.jsx'
 import QuickActions from '../components/QuickActions.jsx'
 import ScheduleCard from '../components/ScheduleCard.jsx'
 import TodayTasks from '../components/TodayTasks.jsx'
-
-const priorityOrder = { high: 0, medium: 1, low: 2 }
+import { Zap } from 'lucide-react'
+import { useCapture } from '../../capture/CaptureContext.jsx'
+import TodayPanel from '../../today/TodayPanel.jsx'
+import { rankTasks } from '../../today/planDay.js'
 
 function compareDueDate(left, right) {
   if (!left.due_at) return right.due_at ? 1 : 0
@@ -46,9 +48,8 @@ export default function DashboardPage() {
     .filter((event) => getLocalDateKey(new Date(event.starts_at)) === today)
     .sort((left, right) => new Date(left.starts_at) - new Date(right.starts_at))
 
-  const focusTask = todayTasks
-    .filter((task) => !task.completed)
-    .sort((left, right) => priorityOrder[left.priority] - priorityOrder[right.priority])[0]
+  const focusTask = rankTasks(tasks)[0]?.task
+  const openCapture = useCapture()
 
   const tasksDone = todayTasks.filter((task) => task.completed).length
   const habitsDone = habits.filter((habit) => habitLogs.some((log) =>
@@ -72,6 +73,11 @@ export default function DashboardPage() {
   return (
     <div className="dashboard-page">
       <HeroHeader name={name} focusTask={focusTask} />
+      <button className="capture-bar" onClick={openCapture} type="button">
+        <Zap size={18} />
+        <span>Quick capture: “besok jam 9 rapat, jajan 25rb”</span>
+      </button>
+      <TodayPanel />
       <div className="dashboard-grid">
         <ScheduleCard events={todaySchedules} />
         <ProgressCard
