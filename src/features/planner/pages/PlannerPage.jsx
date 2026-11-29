@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarDays, Check, Clock3, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import Badge from '../../../components/ui/Badge.jsx'
@@ -44,6 +44,8 @@ export default function PlannerPage() {
   const [pageError, setPageError] = useState('')
 
   const location = useLocation()
+  const taskTitleRef = useRef(null)
+  const eventTitleRef = useRef(null)
 
   function selectDate(dateKey) {
     setSelectedDate(dateKey)
@@ -57,6 +59,13 @@ export default function PlannerPage() {
     const linkedDate = new URLSearchParams(location.search).get('date')
     if (/^\d{4}-\d{2}-\d{2}$/.test(linkedDate ?? '') && !Number.isNaN(Date.parse(linkedDate))) {
       selectDate(linkedDate)
+    }
+    // Quick actions on Home link here with ?new=task or ?new=event.
+    const requested = new URLSearchParams(location.search).get('new')
+    const field = requested === 'event' ? eventTitleRef.current : requested === 'task' ? taskTitleRef.current : null
+    if (field) {
+      field.scrollIntoView({ block: 'center' })
+      field.focus({ preventScroll: true })
     }
   }, [location.key])
 
@@ -241,7 +250,7 @@ export default function PlannerPage() {
     <div className="module-page">
       <div className="module-heading">
         <div>
-          <span className="eyebrow"><CalendarDays size={14} /> PLAN WITH INTENTION</span>
+          <span className="eyebrow"><CalendarDays size={14} /> Planner</span>
           <h1>Daily planner</h1>
           <p>{formatDate(`${selectedDate}T12:00:00`, { weekday: 'long', month: 'long', day: 'numeric' })} · Adjust your day as it changes.</p>
         </div>
@@ -264,13 +273,12 @@ export default function PlannerPage() {
         <div className="module-column">
           <Card className="module-card">
             <div className="module-card-heading">
-              <div><span className="eyebrow">CAPTURE</span><h2>Add a task</h2></div>
-              <span className="module-card-icon"><Check size={17} /></span>
+              <div><h2>Add a task</h2></div>
             </div>
             <form className="productivity-form" onSubmit={handleTaskSubmit}>
               <label className="field-wide">
                 <span>Task title</span>
-                <input maxLength={200} onChange={(event) => setTaskTitle(event.target.value)} placeholder="What needs to get done?" required value={taskTitle} />
+                <input maxLength={200} onChange={(event) => setTaskTitle(event.target.value)} ref={taskTitleRef} placeholder="What needs to get done?" required value={taskTitle} />
               </label>
               <label>
                 <span>Due date & time</span>
@@ -303,7 +311,7 @@ export default function PlannerPage() {
 
           <Card className="module-card">
             <div className="module-card-heading">
-              <div><span className="eyebrow">TASKS & FOLLOW-THROUGH</span><h2>Tasks and carry-over</h2></div>
+              <div><h2>Tasks and carry-over</h2></div>
               <Badge>{dayTasks.filter((task) => task.completed).length} done</Badge>
             </div>
             {dayTasks.length === 0 ? (
@@ -349,13 +357,12 @@ export default function PlannerPage() {
         <div className="module-column">
           <Card className="module-card">
             <div className="module-card-heading">
-              <div><span className="eyebrow">TIME BLOCKING</span><h2>Add to your schedule</h2></div>
-              <span className="module-card-icon schedule-icon"><Clock3 size={17} /></span>
+              <div><h2>Add to your schedule</h2></div>
             </div>
             <form className="productivity-form" onSubmit={handleScheduleSubmit}>
               <label className="field-wide">
                 <span>Event title</span>
-                <input maxLength={160} onChange={(event) => setEventTitle(event.target.value)} placeholder="Study block, meeting…" required value={eventTitle} />
+                <input maxLength={160} onChange={(event) => setEventTitle(event.target.value)} ref={eventTitleRef} placeholder="Study block, meeting…" required value={eventTitle} />
               </label>
               <label className="field-wide">
                 <span>Notes (optional)</span>
@@ -387,7 +394,7 @@ export default function PlannerPage() {
 
           <Card className="module-card">
             <div className="module-card-heading">
-              <div><span className="eyebrow">YOUR DAY, AT A GLANCE</span><h2>Schedule</h2></div>
+              <div><h2>Schedule</h2></div>
               <Badge>{daySchedules.length} blocks</Badge>
             </div>
             {daySchedules.length === 0 ? (

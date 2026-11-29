@@ -80,3 +80,21 @@ export function scheduledHoursPerDay(schedules, now = new Date(), length = 7) {
     return { key: getLocalDateKey(date), date, value: Math.round((covered / 3_600_000) * 10) / 10 }
   })
 }
+
+// Consecutive days with at least one completed habit. Today only counts once
+// something is done, so an unfinished morning does not break the streak.
+export function habitStreak(logs, now = new Date()) {
+  const doneDays = new Set(logs.filter((log) => log.completed).map((log) => log.log_date))
+  let cursor = addDays(now, doneDays.has(getLocalDateKey(now)) ? 0 : -1)
+  let streak = 0
+  while (doneDays.has(getLocalDateKey(cursor))) {
+    streak += 1
+    cursor = addDays(cursor, -1)
+  }
+  return streak
+}
+
+export function currentWeek(now = new Date()) {
+  const offset = (now.getDay() + 6) % 7
+  return dayRange(addDays(now, -offset), 7)
+}

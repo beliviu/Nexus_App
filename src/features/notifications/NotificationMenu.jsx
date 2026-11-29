@@ -53,8 +53,8 @@ export default function NotificationMenu() {
       </button>
       {open && (
         <div className="notification-panel">
-          <strong className="notification-heading">Reminders</strong>
-          {items.length === 0 && <p className="empty-copy">You’re all caught up.</p>}
+          <strong className="notification-heading">Today</strong>
+          {items.length === 0 && <p className="empty-copy">Nothing needs your attention.</p>}
           {items.map((item) => (
             <Link className="notification-item" key={item.id} onClick={() => setOpen(false)} to={item.to}>
               <strong>{item.title}</strong>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ArrowRight, LockKeyhole, Mail, Sparkles } from 'lucide-react'
+import { ArrowRight, LockKeyhole, Mail, Sparkle } from 'lucide-react'
+import Landscape from '../../components/ui/Landscape.jsx'
 import { useAuth } from './AuthContext.jsx'
 
 const copy = {
@@ -56,14 +57,13 @@ export default function AuthPage() {
 
   return (
     <main className="auth-page">
+      <Landscape />
       <section className="auth-card">
         <a className="brand auth-brand" href="/" aria-label="NEXUS home">
-          <span className="brand-mark">N</span>
-          <span className="brand-name">NEXUS<span>.</span></span>
+          <Sparkle className="brand-mark" size={22} strokeWidth={1.6} />
+          <span className="brand-name">NEXUS</span>
         </a>
         <div className="auth-intro">
-          <span className="auth-icon"><Sparkles size={18} /></span>
-          <span className="eyebrow">YOUR PERSONAL SPACE</span>
           <h1>{title}</h1>
           <p>{intro}</p>
         </div>

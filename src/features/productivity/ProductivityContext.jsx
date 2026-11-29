@@ -3,7 +3,7 @@ import { useAuth } from '../auth/AuthContext.jsx'
 import * as repository from '../../services/productivity/repository.js'
 
 const ProductivityContext = createContext(null)
-const emptyData = { tasks: [], schedules: [], habits: [], habit_logs: [], goals: [] }
+const emptyData = { tasks: [], schedules: [], habits: [], habit_logs: [], goals: [], notes: [], transactions: [] }
 
 export function ProductivityProvider({ children }) {
   const { user, loading: authLoading, mode } = useAuth()
@@ -36,8 +36,11 @@ export function ProductivityProvider({ children }) {
     if (!quiet) setLoading(true)
     setError('')
     try {
-      const nextData = await repository.loadProductivityData(requestedUserId)
-      if (currentRequestId === requestId.current) setData(nextData)
+      const { warning = '', ...nextData } = await repository.loadProductivityData(requestedUserId)
+      if (currentRequestId === requestId.current) {
+        setData({ ...emptyData, ...nextData })
+        setError(warning)
+      }
     } catch (loadError) {
       if (currentRequestId === requestId.current) setError(loadError.message)
     } finally {
@@ -81,6 +84,12 @@ export function ProductivityProvider({ children }) {
     createGoal: (input) => runMutation((userId) => repository.createGoal(input, userId)),
     updateGoal: (id, input) => runMutation((userId) => repository.updateGoal(id, input, userId)),
     removeGoal: (id) => runMutation((userId) => repository.removeGoal(id, userId)),
+    createNote: (input) => runMutation((userId) => repository.createNote(input, userId)),
+    updateNote: (id, input) => runMutation((userId) => repository.updateNote(id, input, userId)),
+    removeNote: (id) => runMutation((userId) => repository.removeNote(id, userId)),
+    createTransaction: (input) => runMutation((userId) => repository.createTransaction(input, userId)),
+    updateTransaction: (id, input) => runMutation((userId) => repository.updateTransaction(id, input, userId)),
+    removeTransaction: (id) => runMutation((userId) => repository.removeTransaction(id, userId)),
   }), [runMutation])
 
   const value = useMemo(() => ({

@@ -10,7 +10,11 @@ Apply migrations in filename order from the Supabase SQL Editor or with `supabas
 4. `20261129000003_conversation_delete.sql` lets users delete their own conversations. Messages cascade; usage logs remain.
 5. `20261129000004_task_completed_at.sql` adds `tasks.completed_at`, maintained by a trigger. Tasks completed earlier are backfilled from `updated_at`, so those dates are estimates.
 
-The first two migrations enable RLS. Productivity policies allow signed-in users to manage their own rows. Assistant conversation, message, and usage tables allow users to read only their own rows; writes happen in the authenticated Edge Function using its server-only service-role secret. The Edge Function also filters every administrative query by the verified user's ID.
+6. `20261129000005_knowledge_finance.sql` adds `notes` and `finance_transactions`, each with RLS limited to the owner. They are not granted to `service_role`, so the AI assistant cannot read them.
+
+If migration 5 is missing, the rest of the app still loads and a banner asks you to apply it.
+
+Migrations 1, 2, and 6 enable RLS on the tables they create. Productivity policies allow signed-in users to manage their own rows. Assistant conversation, message, and usage tables allow users to read only their own rows; writes happen in the authenticated Edge Function using its server-only service-role secret. The Edge Function also filters every administrative query by the verified user's ID.
 
 The `reserve_ai_request` database function uses a transaction-scoped per-user lock, counts requests since the database day's start, and reserves a slot before any Gemini request. Failed provider calls count against the daily allowance. The current limit is 20 requests per user per database day.
 

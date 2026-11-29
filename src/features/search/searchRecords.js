@@ -6,7 +6,7 @@ function plannerLink(value) {
   return value ? `/planner?date=${getLocalDateKey(new Date(value))}` : '/planner'
 }
 
-export function searchRecords({ tasks, schedules, habits, goals }, query) {
+export function searchRecords({ tasks, schedules, habits, goals, notes }, query) {
   const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
   if (!words.length) return []
   const matches = (record) => {
@@ -43,6 +43,13 @@ export function searchRecords({ tasks, schedules, habits, goals }, query) {
       title: goal.title,
       detail: `${goal.status} · ${goal.progress}%`,
       to: '/growth',
+    })),
+    ...(notes ?? []).filter((note) => matches({ title: note.title, description: note.content })).map((note) => ({
+      id: `note-${note.id}`,
+      kind: 'Note',
+      title: note.title || 'Untitled',
+      detail: note.content.split('\n').find((line) => line.trim())?.slice(0, 60) ?? '',
+      to: '/knowledge',
     })),
   ].slice(0, maxResults)
 }

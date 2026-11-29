@@ -34,7 +34,27 @@ function makeSeedData() {
     goals: [
       { id: 'demo-goal-1', title: 'Finish the semester strong', description: 'Keep your study rhythm consistent through December.', target_date: `${today.slice(0, 4)}-12-18`, status: 'active', progress: 68 },
     ],
+    notes: makeSeedNotes(),
+    transactions: makeSeedTransactions(today),
   }
+}
+
+function makeSeedNotes() {
+  const now = new Date().toISOString()
+  return [
+    { id: 'demo-note-1', title: 'Biology: cell respiration', content: 'Glycolysis → Krebs cycle → electron transport chain.\n\nReview the ATP yield of each stage before Friday.', pinned: true, created_at: now, updated_at: now },
+    { id: 'demo-note-2', title: 'Ideas for the project', content: '- Weekly review ritual\n- Calm reminders instead of streak pressure', pinned: false, created_at: now, updated_at: now },
+  ]
+}
+
+function makeSeedTransactions(today) {
+  const month = today.slice(0, 8)
+  return [
+    { id: 'demo-tx-1', kind: 'income', amount: 3500000, category: 'Allowance', note: '', occurred_on: `${month}01` },
+    { id: 'demo-tx-2', kind: 'expense', amount: 450000, category: 'Food', note: 'Groceries', occurred_on: `${month}03` },
+    { id: 'demo-tx-3', kind: 'expense', amount: 150000, category: 'Transport', note: '', occurred_on: `${month}05` },
+    { id: 'demo-tx-4', kind: 'expense', amount: 95000, category: 'Books', note: 'Biology workbook', occurred_on: today },
+  ]
 }
 
 function validateData(data) {
@@ -44,6 +64,9 @@ function validateData(data) {
   }
   return {
     ...data,
+    // Added later; older demo data in this browser does not have them yet.
+    notes: Array.isArray(data.notes) ? data.notes : makeSeedNotes(),
+    transactions: Array.isArray(data.transactions) ? data.transactions : makeSeedTransactions(getLocalDateKey()),
     tasks: data.tasks.map((task) => ({
       ...task,
       description: task.description ?? '',

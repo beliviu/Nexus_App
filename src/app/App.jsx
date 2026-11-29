@@ -1,20 +1,22 @@
-import { Route, Routes } from 'react-router-dom'
+import { Link, Route, Routes } from 'react-router-dom'
 import AppLayout from '../components/layout/AppLayout.jsx'
 import { AuthProvider, useAuth } from '../features/auth/AuthContext.jsx'
 import AnalyticsPage from '../features/analytics/pages/AnalyticsPage.jsx'
 import AssistantPage from '../features/assistant/pages/AssistantPage.jsx'
 import AuthPage from '../features/auth/AuthPage.jsx'
 import DashboardPage from '../features/dashboard/pages/DashboardPage.jsx'
+import FinancePage from '../features/finance/pages/FinancePage.jsx'
 import GrowthPage from '../features/growth/pages/GrowthPage.jsx'
+import KnowledgePage from '../features/knowledge/pages/KnowledgePage.jsx'
 import PlannerPage from '../features/planner/pages/PlannerPage.jsx'
 import { ProductivityProvider } from '../features/productivity/ProductivityContext.jsx'
 
 function NotFoundPage() {
   return (
     <section className="not-found">
-      <span className="eyebrow">404 · NOT FOUND</span>
-      <h1>This page isn’t here yet.</h1>
-      <p>Head back to your overview to keep your day moving.</p>
+      <span className="eyebrow">404</span>
+      <h1>This page isn’t here.</h1>
+      <p><Link to="/">Back to Home</Link></p>
     </section>
   )
 }
@@ -23,8 +25,7 @@ function SetupPage() {
   return (
     <main className="setup-page">
       <section className="setup-card">
-        <span className="brand-mark">N</span>
-        <span className="eyebrow">SUPABASE SETUP REQUIRED</span>
+        <span className="eyebrow">Supabase setup required</span>
         <h1>Connect your NEXUS backend</h1>
         <p>
           Both Supabase settings are required. Copy <code>.env.example</code> to
@@ -61,6 +62,8 @@ function AppRoutes() {
         <Route path="planner" element={<PlannerPage />} />
         <Route path="growth" element={<GrowthPage />} />
         <Route path="analytics" element={<AnalyticsPage />} />
+        <Route path="knowledge" element={<KnowledgePage />} />
+        <Route path="finance" element={<FinancePage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

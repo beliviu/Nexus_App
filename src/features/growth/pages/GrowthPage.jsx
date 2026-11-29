@@ -176,11 +176,11 @@ export default function GrowthPage() {
     <div className="module-page">
       <div className="module-heading">
         <div>
-          <span className="eyebrow"><Flame size={14} /> GROW AT YOUR OWN PACE</span>
+          <span className="eyebrow"><Flame size={14} /> Growth</span>
           <h1>Growth & habits</h1>
           <p>Build consistency through small, trackable actions.</p>
         </div>
-        <Badge tone="streak"><Flame size={12} /> {completedHabits} habits today</Badge>
+        <Badge tone="streak"><Flame size={12} /> {completedHabits} {completedHabits === 1 ? "habit" : "habits"} done today</Badge>
       </div>
       {pageError && <p className="form-message form-message-error" role="alert">{pageError}</p>}
 
@@ -188,7 +188,7 @@ export default function GrowthPage() {
         <div className="module-column">
           <Card className="module-card">
             <div className="module-card-heading">
-              <div><span className="eyebrow">DAILY PRACTICE</span><h2>Your habits</h2></div>
+              <div><h2>Your habits</h2></div>
               <Badge>{habits.length} active</Badge>
             </div>
             {habits.length === 0 ? (
@@ -254,7 +254,7 @@ export default function GrowthPage() {
 
           <Card className="module-card">
             <div className="module-card-heading">
-              <div><span className="eyebrow">MAKE IT REPEATABLE</span><h2>Create a habit</h2></div>
+              <div><h2>Create a habit</h2></div>
             </div>
             <form className="productivity-form" onSubmit={handleHabitSubmit}>
               <label className="field-wide">
@@ -279,7 +279,7 @@ export default function GrowthPage() {
         <div className="module-column">
           <Card className="module-card">
             <div className="module-card-heading">
-              <div><span className="eyebrow">LONG-TERM DIRECTION</span><h2>Your goals</h2></div>
+              <div><h2>Your goals</h2></div>
               <Badge tone="demo">{activeGoals} active</Badge>
             </div>
             {goals.length === 0 ? (
@@ -361,8 +361,7 @@ export default function GrowthPage() {
 
           <Card className="module-card">
             <div className="module-card-heading">
-              <div><span className="eyebrow">SET A DIRECTION</span><h2>Create a goal</h2></div>
-              <span className="module-card-icon"><Target size={17} /></span>
+              <div><h2>Create a goal</h2></div>
             </div>
             <form className="productivity-form" onSubmit={handleGoalSubmit}>
               <label className="field-wide">

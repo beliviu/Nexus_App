@@ -1,29 +1,50 @@
-import { BarChart3, CalendarDays, CircleCheck, LayoutDashboard, MessageCircle } from 'lucide-react'
-import { NavLink } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { MoreHorizontal } from 'lucide-react'
+import { NavLink, useLocation } from 'react-router-dom'
+import { navigationItems } from './navigation.js'
+
+const primaryPaths = ['/', '/planner', '/growth', '/assistant']
 
 export default function BottomNavigation() {
+  const location = useLocation()
+  const [moreOpen, setMoreOpen] = useState(false)
+  const primary = navigationItems.filter((item) => primaryPaths.includes(item.to))
+  const secondary = navigationItems.filter((item) => !primaryPaths.includes(item.to))
+  const secondaryActive = secondary.some((item) => item.to === location.pathname)
+
+  useEffect(() => setMoreOpen(false), [location.key])
+
   return (
-    <nav className="bottom-navigation" aria-label="Mobile navigation">
-      <NavLink to="/" end className={({ isActive }) => `bottom-nav-item${isActive ? ' active' : ''}`}>
-        <LayoutDashboard size={19} />
-        <span>Home</span>
-      </NavLink>
-      <NavLink to="/planner" className={({ isActive }) => `bottom-nav-item${isActive ? ' active' : ''}`}>
-        <CalendarDays size={19} />
-        <span>Planner</span>
-      </NavLink>
-      <NavLink to="/growth" className={({ isActive }) => `bottom-nav-item${isActive ? ' active' : ''}`}>
-        <CircleCheck size={19} />
-        <span>Growth</span>
-      </NavLink>
-      <NavLink to="/assistant" className={({ isActive }) => `bottom-nav-item${isActive ? ' active' : ''}`}>
-        <MessageCircle size={19} />
-        <span>Assistant</span>
-      </NavLink>
-      <NavLink to="/analytics" className={({ isActive }) => `bottom-nav-item${isActive ? ' active' : ''}`}>
-        <BarChart3 size={19} />
-        <span>Analytics</span>
-      </NavLink>
-    </nav>
+    <>
+      {moreOpen && (
+        <div className="more-sheet-backdrop" onClick={() => setMoreOpen(false)}>
+          <nav className="more-sheet" aria-label="More pages" onClick={(event) => event.stopPropagation()}>
+            {secondary.map(({ label, icon: Icon, to }) => (
+              <NavLink className={({ isActive }) => `more-sheet-item${isActive ? ' active' : ''}`} key={to} to={to}>
+                <Icon size={18} strokeWidth={1.7} />
+                <span>{label}</span>
+              </NavLink>
+            ))}
+          </nav>
+        </div>
+      )}
+      <nav className="bottom-navigation" aria-label="Mobile navigation">
+        {primary.map(({ label, icon: Icon, to }) => (
+          <NavLink className={({ isActive }) => `bottom-nav-item${isActive ? ' active' : ''}`} end={to === '/'} key={to} to={to}>
+            <Icon size={19} strokeWidth={1.7} />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+        <button
+          aria-expanded={moreOpen}
+          className={`bottom-nav-item${secondaryActive || moreOpen ? ' active' : ''}`}
+          onClick={() => setMoreOpen((open) => !open)}
+          type="button"
+        >
+          <MoreHorizontal size={19} strokeWidth={1.7} />
+          <span>More</span>
+        </button>
+      </nav>
+    </>
   )
 }

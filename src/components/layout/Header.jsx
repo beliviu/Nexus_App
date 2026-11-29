@@ -1,17 +1,11 @@
 import { useEffect, useState } from 'react'
-import { LogOut, Moon, Search, Sun } from 'lucide-react'
-import { useLocation } from 'react-router-dom'
+import { LogOut, Moon, Search, Sparkle, Sun } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
 import NotificationMenu from '../../features/notifications/NotificationMenu.jsx'
 import SearchDialog from '../../features/search/SearchDialog.jsx'
+import { getPageName } from './navigation.js'
 
-const pageNames = {
-  '/planner': 'Planner',
-  '/growth': 'Growth',
-  '/assistant': 'Assistant',
-  '/analytics': 'Analytics',
-}
-
-export default function Header({ theme, onToggleTheme, user, onSignOut, isAuthenticated }) {
+export default function Header({ theme, onToggleTheme, onSignOut, isAuthenticated }) {
   const location = useLocation()
   const [searching, setSearching] = useState(false)
 
@@ -26,50 +20,37 @@ export default function Header({ theme, onToggleTheme, user, onSignOut, isAuthen
     return () => document.removeEventListener('keydown', handleShortcut)
   }, [])
 
-  const pageName = pageNames[location.pathname] ?? 'Overview'
-  const formattedDate = new Intl.DateTimeFormat('en', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  }).format(new Date())
-
   return (
     <header className="topbar">
-      <div className="mobile-brand">
-        <span className="brand-mark">N</span>
-        <span className="brand-name">NEXUS<span>.</span></span>
-      </div>
+      <Link className="mobile-brand" to="/" aria-label="NEXUS home">
+        <Sparkle size={19} strokeWidth={1.6} />
+        <span>NEXUS</span>
+      </Link>
       <div className="breadcrumb">
         <span>Workspace</span>
-        <span className="breadcrumb-divider">/</span>
-        <strong>{pageName}</strong>
+        <span aria-hidden="true">/</span>
+        <strong>{getPageName(location.pathname)}</strong>
       </div>
       <div className="topbar-actions">
-        <span className="topbar-date">{formattedDate}</span>
-        <button className="icon-button search-button" type="button" aria-label="Search" title="Search (Ctrl+K)" onClick={() => setSearching(true)}>
-          <Search size={18} />
-        </button>
-        <button
-          className="icon-button theme-button"
-          type="button"
-          onClick={onToggleTheme}
-          aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-          title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-        >
-          {theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
+        <button className="search-trigger" type="button" onClick={() => setSearching(true)} aria-label="Search">
+          <Search size={15} />
+          <span>Search</span>
+          <kbd>Ctrl K</kbd>
         </button>
         <NotificationMenu />
         <button
-          className="topbar-profile"
+          className="icon-button mobile-only"
           type="button"
-          aria-label={isAuthenticated ? 'Sign out' : 'Local demo account'}
-          onClick={onSignOut}
-          disabled={!isAuthenticated}
-          title={user?.email || 'Local demo account'}
+          onClick={onToggleTheme}
+          aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
         >
-          <span className="profile-avatar">{(user?.user_metadata?.display_name || user?.email || 'A').slice(0, 1).toUpperCase()}</span>
-          {isAuthenticated ? <LogOut size={14} /> : null}
+          {theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
         </button>
+        {isAuthenticated && (
+          <button className="icon-button mobile-only" type="button" onClick={onSignOut} aria-label="Sign out">
+            <LogOut size={16} />
+          </button>
+        )}
       </div>
       {searching && <SearchDialog onClose={() => setSearching(false)} />}
     </header>

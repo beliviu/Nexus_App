@@ -76,6 +76,35 @@ export function validateHabit(input) {
   }
 }
 
+export function validateNote(input) {
+  const title = String(input.title ?? '').trim()
+  if (title.length > 160) throw new Error('Note title must be 160 characters or fewer.')
+  const content = String(input.content ?? '')
+  if (content.length > 20000) throw new Error('Notes must be 20,000 characters or fewer.')
+  return { title, content, pinned: Boolean(input.pinned) }
+}
+
+export function validateTransaction(input) {
+  if (!['income', 'expense'].includes(input.kind)) throw new Error('Choose income or expense.')
+  const amount = Math.round(Number(input.amount) * 100) / 100
+  if (!Number.isFinite(amount) || amount <= 0 || amount >= 1e12) {
+    throw new Error('Amount must be a number greater than zero.')
+  }
+  const occurredOn = String(input.occurred_on ?? '')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(occurredOn) || Number.isNaN(Date.parse(`${occurredOn}T00:00:00`))) {
+    throw new Error('Choose a valid date.')
+  }
+  const note = String(input.note ?? '').trim()
+  if (note.length > 500) throw new Error('Notes must be 500 characters or fewer.')
+  return {
+    kind: input.kind,
+    amount,
+    category: requiredText(input.category || 'Other', 'Category', 40),
+    note,
+    occurred_on: occurredOn,
+  }
+}
+
 export function validateGoal(input) {
   const progress = Number(input.progress ?? 0)
   if (!Number.isInteger(progress) || progress < 0 || progress > 100) {

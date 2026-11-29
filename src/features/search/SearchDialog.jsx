@@ -38,10 +38,10 @@ export default function SearchDialog({ onClose }) {
       <form className="search-field" onSubmit={handleSubmit}>
         <Search size={16} />
         <input
-          aria-label="Search tasks, schedule, habits, and goals"
+          aria-label="Search tasks, schedule, habits, goals, and notes"
           autoFocus
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search tasks, schedule, habits, goals…"
+          placeholder="Search tasks, schedule, habits, goals, notes…"
           value={query}
         />
         <button className="row-icon-button" type="button" onClick={onClose} aria-label="Close search"><X size={15} /></button>

@@ -26,7 +26,7 @@ export function buildNotifications({ tasks, schedules, habits, habit_logs: logs 
     .forEach((task) => items.push({
       id: `task-${task.id}`,
       title: task.title,
-      detail: new Date(task.due_at) < now ? 'Task is overdue' : `Due today at ${formatClock(task.due_at)}`,
+      detail: new Date(task.due_at) < now ? 'Still open from earlier' : `Due today at ${formatClock(task.due_at)}`,
       to: `/planner?date=${today}`,
     }))
 
@@ -37,7 +37,7 @@ export function buildNotifications({ tasks, schedules, habits, habit_logs: logs 
       .forEach((habit) => items.push({
         id: `habit-${habit.id}`,
         title: habit.title,
-        detail: 'Habit not completed yet today',
+        detail: 'Still time for this today',
         to: '/growth',
       }))
   }

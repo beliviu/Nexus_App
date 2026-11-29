@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowUp,
-  Bot,
   CircleAlert,
   Clock3,
   MessageCircle,
@@ -17,6 +16,7 @@ const suggestions = [
   'Help me choose today’s priority',
   'Help me plan my day',
   'How are my habits going?',
+  'Add a study block tomorrow at 9',
 ]
 
 function formatConversationDate(value) {
@@ -90,14 +90,10 @@ export default function AssistantPage() {
     <div className="assistant-page module-page">
       <header className="module-heading assistant-heading">
         <div>
-          <span className="eyebrow"><Sparkles size={14} /> YOUR PERSONAL AI</span>
-          <h1>Think clearly, move deliberately.</h1>
-          <p>Ask for help with priorities, your schedule, habits, or goals.</p>
+          <span className="eyebrow"><Sparkles size={14} /> Assistant</span>
+          <h1>A calm place to think things through.</h1>
+          <p>Ask about priorities, your schedule, habits, or goals. It can also draft tasks and events for you to approve.</p>
         </div>
-        <span className={`assistant-connection ${mode === 'configured' ? 'is-configured' : ''}`}>
-          <span />
-          {mode === 'configured' ? 'Supabase account' : 'Local demo'}
-        </span>
       </header>
 
       {mode === 'demo' && (
@@ -122,7 +118,6 @@ export default function AssistantPage() {
           <Card className="assistant-history-card">
             <div className="assistant-history-heading">
               <div>
-                <span className="eyebrow">YOUR SPACE</span>
                 <h2>Conversations</h2>
               </div>
               <button
@@ -175,7 +170,7 @@ export default function AssistantPage() {
           <Card className="assistant-usage-card">
             <div className="assistant-usage-icon"><Clock3 size={16} /></div>
             <div>
-              <span className="eyebrow">LAST 30 DAYS</span>
+              <span className="eyebrow">Last 30 days</span>
               <strong>{savedReplies}</strong>
               <small>Usage is recorded by the server; token totals may be estimated.</small>
             </div>
@@ -185,15 +180,12 @@ export default function AssistantPage() {
         <Card className="assistant-chat-card">
           <div className="assistant-chat-topline">
             <div className="assistant-chat-identity">
-              <span className="assistant-bot-icon"><Bot size={17} /></span>
-              <span>
-                <strong>NEXUS Assistant</strong>
-                <small>
-                  {mode === 'configured'
-                    ? 'Gemini runs through a protected Supabase function'
-                    : 'Local guidance · No AI API calls'}
-                </small>
-              </span>
+              <strong>NEXUS</strong>
+              <small>
+                {mode === 'configured'
+                  ? 'Gemini · private to your account'
+                  : 'Local guidance · no AI calls'}
+              </small>
             </div>
             {mode === 'configured' && (
               <button className="assistant-new-label" type="button" onClick={handleNewConversation}>
@@ -229,7 +221,6 @@ export default function AssistantPage() {
               ))
             ) : (
               <div className="assistant-chat-empty">
-                <span className="assistant-welcome-icon"><Sparkles size={20} /></span>
                 <h2>What would make today easier?</h2>
                 <p>
                   {mode === 'configured'

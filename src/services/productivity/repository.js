@@ -3,8 +3,10 @@ import { getSupabaseClient, supabaseConfigState } from '../supabase/client.js'
 import {
   validateGoal,
   validateHabit,
+  validateNote,
   validateSchedule,
   validateTask,
+  validateTransaction,
 } from '../../lib/productivityValidation.js'
 
 async function requireSupabaseUser(userId) {
@@ -44,12 +46,25 @@ export async function loadProductivityData(userId) {
   const names = ['Tasks', 'Schedules', 'Habits', 'Habit logs', 'Goals']
   results.forEach((result, index) => throwOnSupabaseError(result.error, `Loading ${names[index].toLowerCase()}`))
 
+  // Knowledge and Finance load separately so a missing migration does not
+  // take down the rest of the app.
+  const [notesResult, transactionsResult] = await Promise.all([
+    client.from('notes').select('*').order('updated_at', { ascending: false }).limit(500),
+    client.from('finance_transactions').select('*').order('occurred_on', { ascending: false }).limit(2000),
+  ])
+  const warning = notesResult.error || transactionsResult.error
+    ? 'Knowledge and Finance could not load. Apply the latest database migration (npx supabase db push --remote), then refresh.'
+    : ''
+
   return {
     tasks: results[0].data ?? [],
     schedules: results[1].data ?? [],
     habits: results[2].data ?? [],
     habit_logs: results[3].data ?? [],
     goals: results[4].data ?? [],
+    notes: notesResult.data ?? [],
+    transactions: transactionsResult.data ?? [],
+    warning,
   }
 }
 
@@ -59,8 +74,9 @@ function getRecentDate() {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
-// Mirrors the database trigger that maintains tasks.completed_at.
-function withCompletionTime(collection, record, previous) {
+// Mirrors the database triggers for updated_at and tasks.completed_at.
+function withCompletionTime(collection, input, previous) {
+  const record = { ...input, updated_at: new Date().toISOString() }
   if (collection !== 'tasks') return record
   if (!record.completed) return { ...record, completed_at: null }
   return {
@@ -250,3 +266,27 @@ export function removeGoal(id, userId) {
   return deleteRecord('goals', 'goals', id, userId)
 }
 
+
+export function createNote(input, userId) {
+  return insertRecord('notes', 'notes', validateNote(input), userId)
+}
+
+export function updateNote(id, input, userId) {
+  return updateRecord('notes', 'notes', id, validateNote(input), userId)
+}
+
+export function removeNote(id, userId) {
+  return deleteRecord('notes', 'notes', id, userId)
+}
+
+export function createTransaction(input, userId) {
+  return insertRecord('finance_transactions', 'transactions', validateTransaction(input), userId)
+}
+
+export function updateTransaction(id, input, userId) {
+  return updateRecord('finance_transactions', 'transactions', id, validateTransaction(input), userId)
+}
+
+export function removeTransaction(id, userId) {
+  return deleteRecord('finance_transactions', 'transactions', id, userId)
+}
