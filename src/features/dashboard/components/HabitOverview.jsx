@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BookOpen, Check, CheckCircle2, Droplets, Dumbbell, Plus } from 'lucide-react'
+import { BookOpen, Check, CheckCircle2, Droplets, Dumbbell, Plus, Sparkles } from 'lucide-react'
 import Badge from '../../../components/ui/Badge.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import { Link } from 'react-router-dom'
@@ -33,8 +33,9 @@ export default function HabitOverview({ habits, onToggle }) {
         <Badge><CheckCircle2 size={12} /> {completedCount} / {habits.length} done</Badge>
       </div>
       <div className="habit-list">
+        {habits.length === 0 && <p className="empty-copy">No habits yet. Create one in Growth.</p>}
         {habits.map((habit) => {
-          const Icon = habitIcons[habit.icon]
+          const Icon = habitIcons[habit.icon] ?? Sparkles
           return (
             <div className="habit-row" key={habit.id}>
               <span className={`habit-icon habit-icon-${habit.icon}`}><Icon size={16} /></span>

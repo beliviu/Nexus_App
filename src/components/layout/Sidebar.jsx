@@ -34,7 +34,7 @@ export default function Sidebar({ user }) {
       </a>
 
       <div className="workspace-switcher">
-        <span className="workspace-avatar">A</span>
+        <span className="workspace-avatar">{avatar}</span>
         <span className="workspace-copy">
           <strong>Personal space</strong>
           <small>Private workspace</small>

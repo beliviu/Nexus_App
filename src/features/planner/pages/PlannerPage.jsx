@@ -113,8 +113,9 @@ export default function PlannerPage() {
       setEventTitle('')
       setEventDescription('')
       setAllowConflict(false)
-      setEventStart('')
-      setEventEnd('')
+      const nextDate = getLocalDateKey(new Date(eventStart))
+      setEventStart(timeOnDate(nextDate, 13))
+      setEventEnd(timeOnDate(nextDate, 13, 30))
     } catch (error) {
       setPageError(error.message)
     }
@@ -245,7 +246,7 @@ export default function PlannerPage() {
               value={selectedDate}
             />
           </label>
-          <Badge>{dayTasks.length} open tasks</Badge>
+          <Badge>{dayTasks.filter((task) => !task.completed).length} open tasks</Badge>
         </div>
       </div>
       {pageError && <p className="form-message form-message-error" role="alert">{pageError}</p>}

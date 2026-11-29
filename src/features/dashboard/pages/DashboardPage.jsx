@@ -11,6 +11,23 @@ import TodayTasks from '../components/TodayTasks.jsx'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
 import { formatClock, getLocalDateKey } from '../../../lib/dateUtils.js'
 
+const habitIconRules = [
+  ['water', /\b(water|hydrate|liters?|litres?|air|minum)\b/i],
+  ['reading', /\b(read|reading|books?|pages?|baca|buku)\b/i],
+  ['movement', /\b(move|walk|run|gym|workout|exercise|steps?|olahraga|jalan|lari)\b/i],
+]
+
+function getHabitIcon(habit) {
+  const text = `${habit.title} ${habit.unit}`
+  return habitIconRules.find(([, pattern]) => pattern.test(text))?.[0] ?? 'generic'
+}
+
+function compareDueDate(left, right) {
+  if (!left.due_at) return right.due_at ? 1 : 0
+  if (!right.due_at) return -1
+  return new Date(left.due_at) - new Date(right.due_at)
+}
+
 function getGreeting() {
   const hour = new Date().getHours()
   if (hour < 12) return 'Good morning'
@@ -40,6 +57,7 @@ export default function DashboardPage() {
       const taskDate = getLocalDateKey(new Date(task.due_at))
       return taskDate === today || (taskDate < today && !task.completed)
     })
+    .sort(compareDueDate)
     .map((task) => ({
       ...task,
       done: task.completed,
@@ -62,7 +80,7 @@ export default function DashboardPage() {
       done: Boolean(log?.completed),
       progress: Math.min(100, Math.round((value / Number(habit.target_value)) * 100)),
       detail: `${value} / ${habit.target_value} ${habit.unit}`,
-      icon: 'movement',
+      icon: getHabitIcon(habit),
     }
   })
   const activeGoal = goals.find((goal) => goal.status === 'active')

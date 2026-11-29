@@ -2,11 +2,38 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { getSupabaseClient, supabaseConfigState } from '../../services/supabase/client.js'
 
 const AuthContext = createContext(null)
+const RECOVERY_KEY = 'nexus-password-recovery'
+
+// Remembered per tab so a refresh does not skip the new-password step.
+function readRecoveryFlag() {
+  try {
+    return window.sessionStorage.getItem(RECOVERY_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeRecoveryFlag(active) {
+  try {
+    if (active) window.sessionStorage.setItem(RECOVERY_KEY, '1')
+    else window.sessionStorage.removeItem(RECOVERY_KEY)
+  } catch {
+    // Without storage the flag only lasts until the next reload.
+  }
+}
+
+// Supabase reports expired or reused email links in the URL fragment.
+function readLinkError() {
+  const params = new URLSearchParams(window.location.hash.slice(1))
+  const description = params.get('error_description')
+  return description ? `That email link did not work: ${description}` : ''
+}
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(supabaseConfigState === 'configured')
-  const [authError, setAuthError] = useState('')
+  const [authError, setAuthError] = useState(readLinkError)
+  const [recovering, setRecovering] = useState(readRecoveryFlag)
 
   useEffect(() => {
     if (supabaseConfigState !== 'configured') {
@@ -21,11 +48,16 @@ export function AuthProvider({ children }) {
       try {
         const client = await getSupabaseClient()
         if (!active || !client) return
-        const { data: { subscription: authSubscription } } = client.auth.onAuthStateChange((_event, nextSession) => {
+        const { data: { subscription: authSubscription } } = client.auth.onAuthStateChange((event, nextSession) => {
           if (!active) return
+          if (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_OUT') {
+            const isRecovery = event === 'PASSWORD_RECOVERY'
+            writeRecoveryFlag(isRecovery)
+            setRecovering(isRecovery)
+          }
           setSession(nextSession)
           setLoading(false)
-          setAuthError('')
+          if (nextSession) setAuthError('')
         })
         subscription = authSubscription
         const { data, error } = await client.auth.getSession()
@@ -75,6 +107,26 @@ export function AuthProvider({ children }) {
     if (error) throw new Error(error.message)
   }
 
+  async function requestPasswordReset(email) {
+    const client = await getSupabaseClient()
+    if (!client) throw new Error('Supabase authentication is not configured.')
+    setAuthError('')
+    const { error } = await client.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin,
+    })
+    if (error) throw new Error(error.message)
+  }
+
+  async function updatePassword(password) {
+    const client = await getSupabaseClient()
+    if (!client) throw new Error('Supabase authentication is not configured.')
+    if (password.length < 8) throw new Error('Password must be at least 8 characters long.')
+    const { error } = await client.auth.updateUser({ password })
+    if (error) throw new Error(error.message)
+    writeRecoveryFlag(false)
+    setRecovering(false)
+  }
+
   async function signOut() {
     const client = await getSupabaseClient()
     if (!client) return
@@ -91,7 +143,10 @@ export function AuthProvider({ children }) {
     signIn,
     signUp,
     signOut,
-  }), [session, loading, authError])
+    recovering,
+    requestPasswordReset,
+    updatePassword,
+  }), [session, loading, authError, recovering])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -7,6 +7,7 @@ import {
   MessageCircle,
   Plus,
   Sparkles,
+  Trash2,
 } from 'lucide-react'
 import Card from '../../../components/ui/Card.jsx'
 import { useAssistant } from '../hooks/useAssistant.js'
@@ -34,6 +35,7 @@ export default function AssistantPage() {
     selectedConversationId,
     newConversation,
     openConversation,
+    removeConversation,
     sendMessage,
   } = useAssistant()
   const [draft, setDraft] = useState('')
@@ -71,6 +73,11 @@ export default function AssistantPage() {
     setDraft('')
     setMessageError('')
     newConversation()
+  }
+
+  function handleDeleteConversation(conversation) {
+    if (!window.confirm(`Delete “${conversation.title}” and its messages?`)) return
+    void removeConversation(conversation.id)
   }
 
   const savedReplies = usage.requests
@@ -130,18 +137,29 @@ export default function AssistantPage() {
               {loading ? (
                 <p className="assistant-empty-history">Loading saved conversations…</p>
               ) : conversations.length ? conversations.map((conversation) => (
-                <button
-                  className={`assistant-history-item${selectedConversationId === conversation.id ? ' active' : ''}`}
-                  key={conversation.id}
-                  type="button"
-                  onClick={() => openConversation(conversation.id)}
-                >
-                  <MessageCircle size={15} />
-                  <span>
-                    <strong>{conversation.title}</strong>
-                    <small>{formatConversationDate(conversation.updated_at)}</small>
-                  </span>
-                </button>
+                <div className="assistant-history-row" key={conversation.id}>
+                  <button
+                    className={`assistant-history-item${selectedConversationId === conversation.id ? ' active' : ''}`}
+                    type="button"
+                    onClick={() => openConversation(conversation.id)}
+                  >
+                    <MessageCircle size={15} />
+                    <span>
+                      <strong>{conversation.title}</strong>
+                      <small>{formatConversationDate(conversation.updated_at)}</small>
+                    </span>
+                  </button>
+                  <button
+                    className="row-icon-button"
+                    type="button"
+                    disabled={sending}
+                    onClick={() => handleDeleteConversation(conversation)}
+                    aria-label={`Delete conversation ${conversation.title}`}
+                    title="Delete conversation"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
               )) : (
                 <p className="assistant-empty-history">
                   {mode === 'configured'

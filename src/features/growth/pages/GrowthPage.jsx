@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, Flame, Plus, Target, Trash2 } from 'lucide-react'
+import { Check, Flame, Pencil, Plus, Save, Target, Trash2 } from 'lucide-react'
 import Badge from '../../../components/ui/Badge.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import { formatDate, getLocalDateKey } from '../../../lib/dateUtils.js'
@@ -13,6 +13,7 @@ export default function GrowthPage() {
     loading,
     saving,
     createHabit,
+    updateHabit,
     saveHabitLog,
     removeHabit,
     createGoal,
@@ -29,9 +30,48 @@ export default function GrowthPage() {
   const [habitValues, setHabitValues] = useState({})
   const [goalDrafts, setGoalDrafts] = useState({})
   const [pageError, setPageError] = useState('')
+  const [habitEdit, setHabitEdit] = useState(null)
+  const [goalEdit, setGoalEdit] = useState(null)
 
   function getTodayLog(habitId) {
     return habitLogs.find((log) => log.habit_id === habitId && log.log_date === today)
+  }
+
+  async function handleHabitEditSubmit(event, habit) {
+    event.preventDefault()
+    setPageError('')
+    try {
+      const updated = await updateHabit(habit.id, { ...habit, ...habitEdit })
+      const log = getTodayLog(habit.id)
+      // A new target can change whether today's progress counts as done.
+      if (log) {
+        await saveHabitLog({
+          habit_id: habit.id,
+          log_date: today,
+          value: Number(log.value),
+          completed: Number(log.value) >= Number(updated.target_value),
+        })
+      }
+      setHabitEdit(null)
+    } catch (error) {
+      setPageError(error.message)
+    }
+  }
+
+  async function handleGoalEditSubmit(event, goal) {
+    event.preventDefault()
+    setPageError('')
+    try {
+      await updateGoal(goal.id, {
+        ...goal,
+        title: goalEdit.title,
+        description: goalEdit.description,
+        target_date: goalEdit.target_date || null,
+      })
+      setGoalEdit(null)
+    } catch (error) {
+      setPageError(error.message)
+    }
   }
 
   async function handleHabitSubmit(event) {
@@ -166,8 +206,27 @@ export default function GrowthPage() {
                           <strong>{habit.title}</strong>
                           <span>Target: {habit.target_value} {habit.unit} · {progress}% today</span>
                         </div>
+                        <button className="row-icon-button" type="button" onClick={() => setHabitEdit({ id: habit.id, title: habit.title, target_value: String(habit.target_value), unit: habit.unit })} aria-label={`Edit habit ${habit.title}`}><Pencil size={14} /></button>
                         <button className="row-icon-button" type="button" onClick={() => handleHabitDelete(habit)} aria-label={`Delete habit ${habit.title}`}><Trash2 size={15} /></button>
                       </div>
+                      {habitEdit?.id === habit.id && (
+                        <form className="productivity-form edit-panel" onSubmit={(event) => handleHabitEditSubmit(event, habit)}>
+                          <label className="field-wide">
+                            <span>Habit name</span>
+                            <input maxLength={120} onChange={(event) => setHabitEdit((current) => ({ ...current, title: event.target.value }))} required value={habitEdit.title} />
+                          </label>
+                          <label>
+                            <span>Daily target</span>
+                            <input min="0.01" onChange={(event) => setHabitEdit((current) => ({ ...current, target_value: event.target.value }))} required step="any" type="number" value={habitEdit.target_value} />
+                          </label>
+                          <label>
+                            <span>Unit</span>
+                            <input maxLength={32} onChange={(event) => setHabitEdit((current) => ({ ...current, unit: event.target.value }))} required value={habitEdit.unit} />
+                          </label>
+                          <button className="primary-button" disabled={saving} type="submit"><Save size={14} /> Save changes</button>
+                          <button className="secondary-button" onClick={() => setHabitEdit(null)} type="button">Cancel</button>
+                        </form>
+                      )}
                       <div className="goal-progress"><span style={{ width: `${progress}%` }} /></div>
                       <div className="habit-entry-row">
                         <label>
@@ -237,9 +296,27 @@ export default function GrowthPage() {
                           <strong>{goal.title}</strong>
                           <span>{goal.target_date ? `Target · ${formatDate(goal.target_date, { month: 'short', day: 'numeric', year: 'numeric' })}` : 'No target date'}</span>
                         </div>
+                        <button className="row-icon-button" type="button" onClick={() => setGoalEdit({ id: goal.id, title: goal.title, description: goal.description || '', target_date: goal.target_date || '' })} aria-label={`Edit goal ${goal.title}`}><Pencil size={14} /></button>
                         <button className="row-icon-button" type="button" onClick={() => handleGoalDelete(goal)} aria-label={`Delete goal ${goal.title}`}><Trash2 size={15} /></button>
                       </div>
-                      {goal.description && <p className="goal-description">{goal.description}</p>}
+                      {goalEdit?.id === goal.id ? (
+                        <form className="productivity-form edit-panel" onSubmit={(event) => handleGoalEditSubmit(event, goal)}>
+                          <label className="field-wide">
+                            <span>Goal title</span>
+                            <input maxLength={120} onChange={(event) => setGoalEdit((current) => ({ ...current, title: event.target.value }))} required value={goalEdit.title} />
+                          </label>
+                          <label className="field-wide">
+                            <span>Description (optional)</span>
+                            <textarea maxLength={2000} onChange={(event) => setGoalEdit((current) => ({ ...current, description: event.target.value }))} rows="3" value={goalEdit.description} />
+                          </label>
+                          <label className="field-wide">
+                            <span>Target date (optional)</span>
+                            <input onChange={(event) => setGoalEdit((current) => ({ ...current, target_date: event.target.value }))} type="date" value={goalEdit.target_date} />
+                          </label>
+                          <button className="primary-button" disabled={saving} type="submit"><Save size={14} /> Save changes</button>
+                          <button className="secondary-button" onClick={() => setGoalEdit(null)} type="button">Cancel</button>
+                        </form>
+                      ) : goal.description && <p className="goal-description">{goal.description}</p>}
                       <div className="growth-goal-progress">
                         <label>
                           <span>Progress</span>

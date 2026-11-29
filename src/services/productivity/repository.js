@@ -34,8 +34,9 @@ export async function loadProductivityData(userId) {
   const client = await requireSupabaseUser(userId)
 
   const results = await Promise.all([
-    client.from('tasks').select('*').order('due_at', { ascending: true, nullsFirst: false }).limit(200),
-    client.from('schedules').select('*').order('starts_at', { ascending: true }).limit(200),
+    // Newest first so the row limit trims old history; views sort for display.
+    client.from('tasks').select('*').order('created_at', { ascending: false }).limit(500),
+    client.from('schedules').select('*').order('starts_at', { ascending: false }).limit(500),
     client.from('habits').select('*').eq('archived', false).order('created_at', { ascending: true }).limit(100),
     client.from('habit_logs').select('*').gte('log_date', getRecentDate()).order('log_date', { ascending: false }).limit(1000),
     client.from('goals').select('*').order('target_date', { ascending: true, nullsFirst: false }).limit(100),
@@ -168,6 +169,10 @@ export function removeSchedule(id, userId) {
 
 export function createHabit(input, userId) {
   return insertRecord('habits', 'habits', validateHabit(input), userId)
+}
+
+export function updateHabit(id, input, userId) {
+  return updateRecord('habits', 'habits', id, validateHabit(input), userId)
 }
 
 export async function saveHabitLog(input, userId) {

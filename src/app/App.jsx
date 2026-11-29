@@ -44,13 +44,13 @@ function SetupPage() {
 }
 
 function AppRoutes() {
-  const { mode, loading, user } = useAuth()
+  const { mode, loading, user, recovering } = useAuth()
 
   if (mode === 'incomplete') return <SetupPage />
   if (mode === 'configured' && loading) {
     return <main className="app-loading" role="status">Restoring your secure session…</main>
   }
-  if (mode === 'configured' && !user) return <AuthPage />
+  if (mode === 'configured' && (!user || recovering)) return <AuthPage />
 
   return (
     <Routes>

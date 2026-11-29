@@ -1198,10 +1198,6 @@ a {
   margin-top: 7px;
 }
 
-.goal-progress > span {
-  width: 68%;
-}
-
 .goal-footer {
   display: flex;
   align-items: center;
@@ -3159,4 +3155,33 @@ html[data-theme="dark"] .assistant-welcome-icon {
   .assistant-usage-card {
     flex-direction: column;
   }
+}
+
+.habit-icon-generic {
+  background: #eef4e3;
+  color: #6f8450;
+}
+
+.edit-panel {
+  margin-top: 12px;
+}
+
+.assistant-history-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.assistant-history-row > .assistant-history-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.assistant-history-row > .row-icon-button {
+  flex-shrink: 0;
+}
+
+html[data-theme="dark"] .habit-icon-generic {
+  background: #2a3629;
+  color: #b9cf92;
 }

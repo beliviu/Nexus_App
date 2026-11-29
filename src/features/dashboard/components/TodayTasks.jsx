@@ -37,6 +37,7 @@ export default function TodayTasks({ tasks, onToggle, onAdd }) {
         <span style={{ width: tasks.length ? `${(completedCount / tasks.length) * 100}%` : '0%' }} />
       </div>
       <div className="task-list">
+        {tasks.length === 0 && <p className="empty-copy">No tasks for today yet.</p>}
         {tasks.map((task) => (
           <div className={`task-row${task.done ? ' task-done' : ''}`} key={task.id}>
             <button

@@ -37,6 +37,18 @@ export async function loadAssistantOverview(userId) {
   }
 }
 
+export async function deleteAssistantConversation(userId, conversationId) {
+  const client = await requireClient(userId)
+  const { error } = await client
+    .from('ai_conversations')
+    .delete()
+    .eq('user_id', userId)
+    .eq('id', conversationId)
+    .select('id')
+    .single()
+  throwOnSupabaseError(error, 'Deleting the conversation')
+}
+
 export async function loadAssistantMessages(userId, conversationId) {
   if (!conversationId) return []
   const client = await requireClient(userId)

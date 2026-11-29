@@ -4,6 +4,7 @@ import { useProductivity } from '../../productivity/ProductivityContext.jsx'
 import { createLocalFallback } from '../../../services/ai/contextManager.js'
 import { sendAssistantMessage } from '../../../services/ai/aiRouter.js'
 import {
+  deleteAssistantConversation,
   loadAssistantMessages,
   loadAssistantOverview,
 } from '../../../services/ai/usageTracker.js'
@@ -102,6 +103,18 @@ export function useAssistant() {
     }
   }, [user?.id])
 
+  const removeConversation = useCallback(async (conversationId) => {
+    if (!user?.id || sending) return
+    setError('')
+    try {
+      await deleteAssistantConversation(user.id, conversationId)
+      setConversations((current) => current.filter((item) => item.id !== conversationId))
+      if (conversationId === selectedConversationId) newConversation()
+    } catch (deleteError) {
+      setError(deleteError.message)
+    }
+  }, [newConversation, selectedConversationId, sending, user?.id])
+
   const sendMessage = useCallback(async (rawMessage) => {
     const message = rawMessage.trim()
     if (!message || sending) return
@@ -185,6 +198,7 @@ export function useAssistant() {
     selectedConversationId,
     newConversation,
     openConversation,
+    removeConversation,
     sendMessage,
   }
 }
