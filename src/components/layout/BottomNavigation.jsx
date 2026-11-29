@@ -1,4 +1,4 @@
-import { CalendarDays, CircleCheck, LayoutDashboard, MessageCircle } from 'lucide-react'
+import { BarChart3, CalendarDays, CircleCheck, LayoutDashboard, MessageCircle } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 
 export default function BottomNavigation() {
@@ -19,6 +19,10 @@ export default function BottomNavigation() {
       <NavLink to="/assistant" className={({ isActive }) => `bottom-nav-item${isActive ? ' active' : ''}`}>
         <MessageCircle size={19} />
         <span>Assistant</span>
+      </NavLink>
+      <NavLink to="/analytics" className={({ isActive }) => `bottom-nav-item${isActive ? ' active' : ''}`}>
+        <BarChart3 size={19} />
+        <span>Analytics</span>
       </NavLink>
     </nav>
   )

@@ -15,7 +15,7 @@ function makeSeedData() {
     tasks: [
       { id: 'demo-task-1', title: 'Review biology lecture notes', description: '', due_at: localDateTime(9, 30), priority: 'high', completed: false, goal_id: null },
       { id: 'demo-task-2', title: 'Send project update to Maya', description: '', due_at: localDateTime(11, 0), priority: 'medium', completed: false, goal_id: null },
-      { id: 'demo-task-3', title: 'Read 20 pages', description: '', due_at: localDateTime(15, 30), priority: 'low', completed: true, goal_id: null },
+      { id: 'demo-task-3', title: 'Read 20 pages', description: '', due_at: localDateTime(15, 30), priority: 'low', completed: true, completed_at: new Date().toISOString(), goal_id: null },
     ],
     schedules: [
       { id: 'demo-schedule-1', title: 'Deep work · Biology', description: 'Study block', starts_at: localDateTime(9, 0), ends_at: localDateTime(10, 30) },

@@ -59,8 +59,18 @@ function getRecentDate() {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
+// Mirrors the database trigger that maintains tasks.completed_at.
+function withCompletionTime(collection, record, previous) {
+  if (collection !== 'tasks') return record
+  if (!record.completed) return { ...record, completed_at: null }
+  return {
+    ...record,
+    completed_at: previous?.completed ? previous.completed_at ?? null : new Date().toISOString(),
+  }
+}
+
 function addLocalRecord(collection, input) {
-  const record = { id: createId(), ...input }
+  const record = withCompletionTime(collection, { id: createId(), created_at: new Date().toISOString(), ...input })
   updateLocalProductivityData((data) => ({
     ...data,
     [collection]: [...data[collection], record],
@@ -74,7 +84,7 @@ function updateLocalRecord(collection, id, updates) {
     ...data,
     [collection]: data[collection].map((record) => {
       if (record.id !== id) return record
-      updatedRecord = { ...record, ...updates }
+      updatedRecord = withCompletionTime(collection, { ...record, ...updates }, record)
       return updatedRecord
     }),
   }))

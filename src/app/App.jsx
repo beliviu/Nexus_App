@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom'
 import AppLayout from '../components/layout/AppLayout.jsx'
 import { AuthProvider, useAuth } from '../features/auth/AuthContext.jsx'
+import AnalyticsPage from '../features/analytics/pages/AnalyticsPage.jsx'
 import AssistantPage from '../features/assistant/pages/AssistantPage.jsx'
 import AuthPage from '../features/auth/AuthPage.jsx'
 import DashboardPage from '../features/dashboard/pages/DashboardPage.jsx'
@@ -59,6 +60,7 @@ function AppRoutes() {
         <Route path="assistant" element={<AssistantPage />} />
         <Route path="planner" element={<PlannerPage />} />
         <Route path="growth" element={<GrowthPage />} />
+        <Route path="analytics" element={<AnalyticsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

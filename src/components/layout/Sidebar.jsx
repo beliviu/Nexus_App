@@ -14,12 +14,12 @@ const activeItems = [
   { label: 'Planner', icon: CalendarDays, to: '/planner' },
   { label: 'Growth', icon: CircleCheck, to: '/growth' },
   { label: 'Assistant', icon: MessageCircle, to: '/assistant' },
+  { label: 'Analytics', icon: BarChart3, to: '/analytics' },
 ]
 
 const upcomingItems = [
   { label: 'Second brain', icon: BookOpen },
   { label: 'Finance', icon: Wallet },
-  { label: 'Analytics', icon: BarChart3 },
 ]
 
 export default function Sidebar({ user }) {

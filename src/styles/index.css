@@ -3263,3 +3263,177 @@ html[data-theme="dark"] .proposal-copy strong {
 html[data-theme="dark"] .proposal-warning {
   color: #e29a7c;
 }
+
+/* Analytics. Chart color validated for light (#6f8f3f) and dark (#819f48) surfaces. */
+:root {
+  --chart: #6f8f3f;
+  --chart-track: #edf0e9;
+}
+
+:root[data-theme="dark"] {
+  --chart: #819f48;
+  --chart-track: #2e382f;
+}
+
+.column-chart {
+  margin: 14px 0 0;
+}
+
+.column-chart-plot {
+  display: flex;
+  gap: 2px;
+}
+
+.column-chart-slot {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  justify-items: center;
+  gap: 5px;
+  border-radius: 6px;
+}
+
+.column-chart-track {
+  display: flex;
+  width: 100%;
+  height: 120px;
+  align-items: flex-end;
+  justify-content: center;
+  padding-top: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.column-chart-bar {
+  position: relative;
+  width: min(18px, 70%);
+  border-radius: 4px 4px 0 0;
+  background: var(--chart);
+}
+
+.column-chart-value {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: 50%;
+  color: var(--ink);
+  font-size: 9px;
+  font-weight: 600;
+  transform: translateX(-50%);
+}
+
+.column-chart-day {
+  color: var(--muted);
+  font-size: 8px;
+}
+
+.column-chart-slot:hover,
+.column-chart-slot:focus-visible {
+  background: var(--chart-track);
+}
+
+.column-chart-tip {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  z-index: 2;
+  display: none;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font-size: 9px;
+  pointer-events: none;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.column-chart-slot.tip-start .column-chart-tip {
+  left: 0;
+  transform: none;
+}
+
+.column-chart-slot.tip-end .column-chart-tip {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.column-chart-slot:hover .column-chart-tip,
+.column-chart-slot:focus-visible .column-chart-tip {
+  display: block;
+}
+
+.chart-table {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.chart-table summary {
+  cursor: pointer;
+}
+
+.chart-table table {
+  width: 100%;
+  margin-top: 6px;
+  border-collapse: collapse;
+}
+
+.chart-table th,
+.chart-table td {
+  padding: 3px 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+}
+
+.chart-table td {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.meter-row {
+  margin-top: 13px;
+}
+
+.meter-copy {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 10px;
+}
+
+.meter-copy strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meter-copy span {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.meter-track {
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 4px;
+  background: var(--chart-track);
+}
+
+.meter-track > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--chart);
+}
+
+@media (max-width: 680px) {
+  .bottom-navigation {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}

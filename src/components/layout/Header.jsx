@@ -1,15 +1,16 @@
 import { Bell, LogOut, Moon, Search, Sun } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 
+const pageNames = {
+  '/planner': 'Planner',
+  '/growth': 'Growth',
+  '/assistant': 'Assistant',
+  '/analytics': 'Analytics',
+}
+
 export default function Header({ theme, onToggleTheme, user, onSignOut, isAuthenticated }) {
   const location = useLocation()
-  const pageName = location.pathname === '/planner'
-    ? 'Planner'
-    : location.pathname === '/growth'
-      ? 'Growth'
-      : location.pathname === '/assistant'
-        ? 'Assistant'
-      : 'Overview'
+  const pageName = pageNames[location.pathname] ?? 'Overview'
   const formattedDate = new Intl.DateTimeFormat('en', {
     weekday: 'long',
     month: 'long',
