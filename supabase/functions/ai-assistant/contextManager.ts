@@ -36,6 +36,21 @@ function getDateInTimeZone(date: Date, timeZone: string) {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
+// Formats a timestamp as the user's wall-clock time: YYYY-MM-DDTHH:mm.
+export function getLocalDateTime(date: Date, timeZone: string) {
+  const time = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(date);
+  return `${getDateInTimeZone(date, timeZone)}T${time}`;
+}
+
+function toLocal(value: unknown, timeZone: string) {
+  return typeof value === "string" ? getLocalDateTime(new Date(value), timeZone) : null;
+}
+
 function throwOnQueryError(error: { message: string } | null, label: string) {
   if (error) throw new Error(`Could not retrieve ${label}: ${error.message}`);
 }
@@ -50,7 +65,7 @@ export async function buildPersonalContext(
   const tokens = getTokens(message);
   const mentionsHabits = /\b(habit|habits|routine|routines|kebiasaan|streak)\b/i.test(message);
   const mentionsGoals = /\b(goal|goals|target|targets|objective|objectives|tujuan)\b/i.test(message);
-  const mentionsSchedule = /\b(schedule|calendar|agenda|planner|plan|time|today|tomorrow|week|jadwal|rencana|hari)\b/i.test(message);
+  const mentionsSchedule = /\b(schedule|calendar|agenda|planner|plan|time|today|tomorrow|week|jadwal|rencana|hari|besok|jam|minggu)\b/i.test(message);
 
   const taskQuery = client
     .from("tasks")
@@ -106,13 +121,15 @@ export async function buildPersonalContext(
     localDate: getDateInTimeZone(now, timeZone),
     openTasks: selectRelevant(tasksResult.data ?? [], tokens).map((task) => ({
       ...task,
-      priority: task.priority,
+      due_at: toLocal(task.due_at, timeZone),
     })),
   };
 
   if (mentionsSchedule) {
     context.upcomingSchedule = (schedulesResult.data ?? []).slice(0, 5).map((event) => ({
       ...event,
+      starts_at: toLocal(event.starts_at, timeZone),
+      ends_at: toLocal(event.ends_at, timeZone),
       description: event.description?.slice(0, 180) ?? "",
     }));
   }

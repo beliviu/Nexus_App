@@ -10,6 +10,10 @@ export function toDateTimeLocalValue(date) {
   return localDate.toISOString().slice(0, 16)
 }
 
+export function overlaps(firstStart, firstEnd, secondStart, secondEnd) {
+  return new Date(firstStart) < new Date(secondEnd) && new Date(firstEnd) > new Date(secondStart)
+}
+
 export function formatClock(value) {
   if (!value) return 'Anytime'
   return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(value))

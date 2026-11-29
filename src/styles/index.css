@@ -3185,3 +3185,81 @@ html[data-theme="dark"] .habit-icon-generic {
   background: #2a3629;
   color: #b9cf92;
 }
+
+.proposal-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 11px 12px;
+  border: 1px solid #e3e8df;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.proposal-card.is-dismissed {
+  opacity: .6;
+}
+
+.proposal-icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 8px;
+  background: #eef4e3;
+  color: #6f8450;
+}
+
+.proposal-copy {
+  display: grid;
+  min-width: 150px;
+  flex: 1;
+  gap: 2px;
+  color: #7b8576;
+  font-size: 9px;
+}
+
+.proposal-copy strong {
+  color: #3c473a;
+  font-size: 11px;
+}
+
+.proposal-warning {
+  color: #a75b3d;
+}
+
+.proposal-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.proposal-status {
+  color: #6f8450;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+html[data-theme="dark"] .proposal-card {
+  border-color: #303a31;
+  background: #222a23;
+}
+
+html[data-theme="dark"] .proposal-icon {
+  background: #2a3629;
+  color: #b9cf92;
+}
+
+html[data-theme="dark"] .proposal-copy {
+  color: #9da69a;
+}
+
+html[data-theme="dark"] .proposal-copy strong {
+  color: #e5e9e2;
+}
+
+html[data-theme="dark"] .proposal-warning {
+  color: #e29a7c;
+}

@@ -149,12 +149,19 @@ export function useAssistant() {
         conversationId: selectedConversationId,
       })
       setSelectedConversationId(result.conversationId)
+      const actions = (result.actions ?? []).map((action) => ({
+        ...action,
+        id: crypto.randomUUID(),
+        status: 'pending',
+      }))
       setMessages((current) => [
         ...current,
         {
           id: crypto.randomUUID(),
           role: 'assistant',
-          content: result.answer,
+          // Cards replace the text summary while the proposals are on screen.
+          content: actions.length ? result.reply || 'Here is what I suggest. Save the ones you want.' : result.answer,
+          actions,
           created_at: new Date().toISOString(),
         },
       ])
@@ -180,6 +187,12 @@ export function useAssistant() {
     }
   }, [mode, productivity, refreshOverview, selectedConversationId, sending])
 
+  const resolveAction = useCallback((actionId, status) => {
+    setMessages((current) => current.map((message) => message.actions
+      ? { ...message, actions: message.actions.map((action) => action.id === actionId ? { ...action, status } : action) }
+      : message))
+  }, [])
+
   const tokenTotals = useMemo(() => usage.reduce((totals, entry) => ({
     requests: totals.requests + 1,
     tokens: totals.tokens + Number(entry.input_tokens ?? 0) + Number(entry.output_tokens ?? 0),
@@ -200,5 +213,6 @@ export function useAssistant() {
     openConversation,
     removeConversation,
     sendMessage,
+    resolveAction,
   }
 }

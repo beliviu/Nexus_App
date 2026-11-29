@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import Card from '../../../components/ui/Card.jsx'
+import ProposalCard from '../components/ProposalCard.jsx'
 import { useAssistant } from '../hooks/useAssistant.js'
 
 const suggestions = [
@@ -37,6 +38,7 @@ export default function AssistantPage() {
     openConversation,
     removeConversation,
     sendMessage,
+    resolveAction,
   } = useAssistant()
   const [draft, setDraft] = useState('')
   const [messageError, setMessageError] = useState('')
@@ -215,6 +217,13 @@ export default function AssistantPage() {
                       {message.fallback && <span>LOCAL FALLBACK</span>}
                     </div>
                     <p>{message.content}</p>
+                    {message.actions?.map((action) => (
+                      <ProposalCard
+                        action={action}
+                        key={action.id}
+                        onResolve={(status) => resolveAction(action.id, status)}
+                      />
+                    ))}
                   </div>
                 </article>
               ))

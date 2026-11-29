@@ -2,17 +2,13 @@ import { useMemo, useState } from 'react'
 import { CalendarDays, Check, Clock3, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
 import Badge from '../../../components/ui/Badge.jsx'
 import Card from '../../../components/ui/Card.jsx'
-import { formatClock, formatDate, getLocalDateKey, toDateTimeLocalValue } from '../../../lib/dateUtils.js'
+import { formatClock, formatDate, getLocalDateKey, overlaps, toDateTimeLocalValue } from '../../../lib/dateUtils.js'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
 
 function timeOnDate(dateKey, hour, minute = 0) {
   const date = new Date(`${dateKey}T00:00:00`)
   date.setHours(hour, minute, 0, 0)
   return toDateTimeLocalValue(date)
-}
-
-function overlaps(firstStart, firstEnd, secondStart, secondEnd) {
-  return new Date(firstStart) < new Date(secondEnd) && new Date(firstEnd) > new Date(secondStart)
 }
 
 export default function PlannerPage() {
