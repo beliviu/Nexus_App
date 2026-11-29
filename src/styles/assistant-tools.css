@@ -19,6 +19,13 @@
 
 .capture-fab:hover { transform: translateY(-2px); }
 
+/* Home already has the capture bar on wide screens. */
+@media (min-width: 861px) {
+  .capture-fab.on-home { display: none; }
+}
+
+:root[data-theme="dark"] { --sun: #5d5580; }
+
 .sheet-dialog {
   width: min(600px, calc(100vw - 24px));
   max-height: min(82vh, 760px);

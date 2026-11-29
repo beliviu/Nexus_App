@@ -14,6 +14,11 @@ Without both Supabase frontend settings, the app runs in **local demo mode**. Pr
 ## Features
 
 - Home: greeting, daily focus, today's schedule and tasks, progress, a weekly habit tracker, and quick actions.
+- Quick capture (button, or Ctrl+J): type or speak one sentence in Indonesian or English and review the tasks, events, expenses, income, and notes it produces. Needs Supabase and Gemini. Voice input uses the browser's speech service.
+- What to do now: next event countdown, a suggested task with its reason, deadlines for the next 7 days, and **Plan my day**, which fills free time without using AI.
+- Weekly events (up to 16 weeks), with deletion of one occurrence or the whole series.
+- Installable app with optional phone reminders (see below).
+- Weekly review comparing the last 7 days with the 7 before, with up to three rule-based suggestions computed in the browser.
 - Planner (tasks and time blocks), Growth (habits and goals), and an Analytics page.
 - Planner calendar with Day and Week views. Click an empty hour to plan a block there; click a block to edit it.
 - Knowledge: a sticky-note board in five colors, plus a full editor with pinning and filtering.
@@ -58,10 +63,29 @@ Never put a Supabase service-role key or a Gemini API key in `.env.local`, brows
 
 Model ID is configured in the Edge Function secret, not embedded in frontend code. Never use a service-role key in the browser. Review Google's current [Gemini API terms and data-use settings](https://ai.google.dev/gemini-api/terms) before sending personal information.
 
+## Phone reminders
+
+Reminders need a deployed `send-reminders` function, a schedule that calls it, and a web push key pair.
+
+1. Apply the migrations: `npx supabase db push --remote`.
+2. Generate a key pair once: `npx web-push generate-vapid-keys`.
+3. Set the function secrets. `CRON_SECRET` is any random string of at least 16 characters; `VAPID_SUBJECT` is a `mailto:` address or your site URL.
+
+   ```powershell
+   npx supabase secrets set VAPID_PUBLIC_KEY="..." VAPID_PRIVATE_KEY="..." VAPID_SUBJECT="mailto:you@example.com" CRON_SECRET="..."
+   npx supabase functions deploy send-reminders
+   ```
+
+4. Set `VITE_VAPID_PUBLIC_KEY` to the **public** key in `.env.local` and in the hosting provider, then rebuild or redeploy.
+5. In the Supabase SQL Editor, run `docs/reminders-cron.example.sql` after filling in its placeholders. Do not commit the filled-in copy.
+6. In the app, open the bell icon, choose **Phone reminders**, and turn them on. On iPhone, add NEXUS to the Home Screen first.
+
+Reminders arrive within about five minutes of their set time. Signing out turns them off for that device.
+
 ## What is protected and what is sent
 
 - Productivity tables and AI tables use RLS; records are scoped to the authenticated user.
-- Gemini is called only by `supabase/functions/ai-assistant`. The function verifies the user, checks a 20-request-per-user daily limit, caps message history and output tokens, and logs usage.
+- Gemini is called only by `supabase/functions/ai-assistant`. The function verifies the user, checks a 50-request-per-user daily limit (shared by chat and quick capture), caps message history and output tokens, and logs usage.
 - The server retrieves only a small, relevant subset of open tasks and, when asked, schedules, habits, or goals. It does not send account email, profile, or finance data.
 - Assistant conversations are saved in Supabase when the request succeeds. A local fallback is explicitly labeled and is not saved as a Gemini response.
 - When AI is down, productivity CRUD and deterministic dashboard recommendations remain available.

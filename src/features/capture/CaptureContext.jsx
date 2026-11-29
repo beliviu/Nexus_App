@@ -26,7 +26,7 @@ export function CaptureProvider({ children }) {
     <CaptureContext.Provider value={() => setOpen(true)}>
       {children}
       {showButton && (
-        <button className="capture-fab" onClick={() => setOpen(true)} type="button" aria-label="Quick capture" title="Quick capture (Ctrl+J)">
+        <button className={`capture-fab${location.pathname === '/' ? ' on-home' : ''}`}onClick={() => setOpen(true)} type="button" aria-label="Quick capture" title="Quick capture (Ctrl+J)">
           <Zap size={22} />
         </button>
       )}
