@@ -13,19 +13,29 @@ async function getFunctionError(error) {
   return error.message
 }
 
-export async function sendGeminiMessage({ message, conversationId }) {
+async function invokeAssistant(body) {
   const client = await getSupabaseClient()
   if (!client) throw new Error('Supabase is not configured for the AI assistant.')
 
   const { data, error } = await client.functions.invoke('ai-assistant', {
-    body: {
-      message,
-      conversationId: conversationId ?? undefined,
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-    },
+    body: { ...body, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' },
   })
 
   if (error) throw new Error(await getFunctionError(error))
+  return data
+}
+
+export async function sendGeminiCapture({ message }) {
+  const data = await invokeAssistant({ message, mode: 'capture' })
+  // An older function ignores the mode and returns no proposals list.
+  if (!data || !Array.isArray(data.actions) || typeof data.reply !== 'string') {
+    throw new Error('Quick capture needs the latest assistant function. Run: npx supabase functions deploy ai-assistant')
+  }
+  return data
+}
+
+export async function sendGeminiMessage({ message, conversationId }) {
+  const data = await invokeAssistant({ message, conversationId: conversationId ?? undefined })
   if (!data || typeof data.answer !== 'string' || typeof data.conversationId !== 'string') {
     throw new Error('The assistant endpoint returned an invalid response.')
   }

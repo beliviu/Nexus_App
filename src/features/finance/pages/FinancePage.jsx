@@ -6,10 +6,9 @@ import { useAuth } from '../../auth/AuthContext.jsx'
 import BankCard from '../components/BankCard.jsx'
 import Pockets from '../components/Pockets.jsx'
 import { formatDate, getLocalDateKey } from '../../../lib/dateUtils.js'
+import { money } from '../../../lib/format.js'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
 
-// Amounts are stored as plain numbers; this sets how they are displayed.
-const money = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 })
 const monthLabel = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' })
 const defaultCategories = {
   expense: ['Food', 'Transport', 'Bills', 'Shopping', 'Books', 'Health', 'Fun', 'Other'],

@@ -77,6 +77,7 @@ export function ProductivityProvider({ children }) {
     createSchedule: (input) => runMutation((userId) => repository.createSchedule(input, userId)),
     updateSchedule: (id, input) => runMutation((userId) => repository.updateSchedule(id, input, userId)),
     removeSchedule: (id) => runMutation((userId) => repository.removeSchedule(id, userId)),
+    removeScheduleSeries: (seriesId) => runMutation((userId) => repository.removeScheduleSeries(seriesId, userId)),
     createHabit: (input) => runMutation((userId) => repository.createHabit(input, userId)),
     updateHabit: (id, input) => runMutation((userId) => repository.updateHabit(id, input, userId)),
     saveHabitLog: (input) => runMutation((userId) => repository.saveHabitLog(input, userId)),

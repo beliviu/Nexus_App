@@ -6,6 +6,7 @@ import Sidebar from './Sidebar.jsx'
 import useTheme from '../../hooks/useTheme.js'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
 import { useProductivity } from '../../features/productivity/ProductivityContext.jsx'
+import { CaptureProvider } from '../../features/capture/CaptureContext.jsx'
 
 export default function AppLayout() {
   const { theme, setTheme, toggleTheme } = useTheme()
@@ -24,23 +25,25 @@ export default function AppLayout() {
   }
 
   return (
-    <div className="app-shell">
-      <Sidebar user={accountUser} theme={theme} onSetTheme={setTheme} onSignOut={handleSignOut} />
-      <div className="app-main">
-        <Header
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          onSignOut={handleSignOut}
-          isAuthenticated={Boolean(accountUser)}
-        />
-        {(error || signOutError) && (
-          <div className="app-error-banner" role="alert">{signOutError || error}</div>
-        )}
-        <main className="page-content">
-          <Outlet />
-        </main>
+    <CaptureProvider>
+      <div className="app-shell">
+        <Sidebar user={accountUser} theme={theme} onSetTheme={setTheme} onSignOut={handleSignOut} />
+        <div className="app-main">
+          <Header
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            onSignOut={handleSignOut}
+            isAuthenticated={Boolean(accountUser)}
+          />
+          {(error || signOutError) && (
+            <div className="app-error-banner" role="alert">{signOutError || error}</div>
+          )}
+          <main className="page-content">
+            <Outlet />
+          </main>
+        </div>
+        <BottomNavigation />
       </div>
-      <BottomNavigation />
-    </div>
+    </CaptureProvider>
   )
 }

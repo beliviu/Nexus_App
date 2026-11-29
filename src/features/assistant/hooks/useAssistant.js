@@ -3,6 +3,7 @@ import { useAuth } from '../../auth/AuthContext.jsx'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
 import { createLocalFallback } from '../../../services/ai/contextManager.js'
 import { sendAssistantMessage } from '../../../services/ai/aiRouter.js'
+import { toPendingActions } from '../proposals.js'
 import {
   deleteAssistantConversation,
   loadAssistantMessages,
@@ -149,11 +150,7 @@ export function useAssistant() {
         conversationId: selectedConversationId,
       })
       setSelectedConversationId(result.conversationId)
-      const actions = (result.actions ?? []).map((action) => ({
-        ...action,
-        id: crypto.randomUUID(),
-        status: 'pending',
-      }))
+      const actions = toPendingActions(result.actions)
       setMessages((current) => [
         ...current,
         {

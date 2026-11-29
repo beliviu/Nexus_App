@@ -8,6 +8,7 @@ import {
   validateTask,
   validateTransaction,
 } from '../../lib/productivityValidation.js'
+import { expandWeekly } from '../../lib/recurrence.js'
 
 async function requireSupabaseUser(userId) {
   if (!userId) throw new Error('Sign in before saving productivity data.')
@@ -181,8 +182,36 @@ export function removeTask(id, userId) {
   return deleteRecord('tasks', 'tasks', id, userId)
 }
 
-export function createSchedule(input, userId) {
-  return insertRecord('schedules', 'schedules', validateSchedule(input), userId)
+export async function createSchedule(input, userId) {
+  const events = expandWeekly(validateSchedule(input), input.repeat_weeks)
+  // A single event needs no series id, so it saves even before that migration.
+  if (events.length === 1) return insertRecord('schedules', 'schedules', events[0], userId)
+
+  const seriesId = createId()
+  const rows = events.map((event) => ({ ...event, series_id: seriesId }))
+  if (supabaseConfigState === 'demo') return rows.map((row) => addLocalRecord('schedules', row))[0]
+  const client = await requireSupabaseUser(userId)
+  // One insert statement, so the whole series is saved or none of it.
+  const { data, error } = await client
+    .from('schedules')
+    .insert(rows.map((row) => ({ ...row, user_id: userId })))
+    .select()
+  throwOnSupabaseError(error, 'Creating weekly schedule')
+  return data[0]
+}
+
+export async function removeScheduleSeries(seriesId, userId) {
+  if (!seriesId) throw new Error('That event is not part of a weekly series.')
+  if (supabaseConfigState === 'demo') {
+    updateLocalProductivityData((data) => ({
+      ...data,
+      schedules: data.schedules.filter((event) => event.series_id !== seriesId),
+    }))
+    return
+  }
+  const client = await requireSupabaseUser(userId)
+  const { error } = await client.from('schedules').delete().eq('series_id', seriesId)
+  throwOnSupabaseError(error, 'Deleting weekly schedule')
 }
 
 export function updateSchedule(id, input, userId) {

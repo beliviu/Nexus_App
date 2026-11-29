@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CalendarDays, Check, Clock3, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
+import { CalendarDays, Check, Clock3, Pencil, Plus, Repeat, Save, Trash2, X } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import Badge from '../../../components/ui/Badge.jsx'
 import Card from '../../../components/ui/Card.jsx'
@@ -27,6 +27,7 @@ export default function PlannerPage() {
     createSchedule,
     updateSchedule,
     removeSchedule,
+    removeScheduleSeries,
   } = useProductivity()
   const [selectedDate, setSelectedDate] = useState(getLocalDateKey)
   const [taskTitle, setTaskTitle] = useState('')
@@ -43,6 +44,8 @@ export default function PlannerPage() {
   const [editingScheduleId, setEditingScheduleId] = useState(null)
   const [scheduleEditDraft, setScheduleEditDraft] = useState(null)
   const [pageError, setPageError] = useState('')
+  const [repeatWeeks, setRepeatWeeks] = useState('1')
+  const [seriesDelete, setSeriesDelete] = useState(null)
 
   const location = useLocation()
   const taskTitleRef = useRef(null)
@@ -132,7 +135,9 @@ export default function PlannerPage() {
         description: eventDescription,
         starts_at: new Date(eventStart).toISOString(),
         ends_at: new Date(eventEnd).toISOString(),
+        repeat_weeks: Number(repeatWeeks),
       })
+      setRepeatWeeks('1')
       setSelectedDate(getLocalDateKey(new Date(eventStart)))
       setEventTitle('')
       setEventDescription('')
@@ -236,10 +241,20 @@ export default function PlannerPage() {
   }
 
   async function handleDeleteSchedule(event) {
+    // Weekly events ask which occurrences to remove instead.
+    if (event.series_id) {
+      setSeriesDelete(event.id)
+      return
+    }
     if (!window.confirm(`Delete “${event.title}” from your schedule?`)) return
+    await runScheduleDelete(() => removeSchedule(event.id))
+  }
+
+  async function runScheduleDelete(remove) {
     setPageError('')
     try {
-      await removeSchedule(event.id)
+      await remove()
+      setSeriesDelete(null)
     } catch (error) {
       setPageError(error.message)
     }
@@ -409,6 +424,16 @@ export default function PlannerPage() {
                 <span>Ends</span>
                 <input onChange={(event) => setEventEnd(event.target.value)} required type="datetime-local" value={eventEnd} />
               </label>
+              <label className="field-wide">
+                <span>Repeat</span>
+                <select onChange={(event) => setRepeatWeeks(event.target.value)} value={repeatWeeks}>
+                  <option value="1">Does not repeat</option>
+                  <option value="4">Weekly for 4 weeks</option>
+                  <option value="8">Weekly for 8 weeks</option>
+                  <option value="14">Weekly for 14 weeks (one semester)</option>
+                  <option value="16">Weekly for 16 weeks</option>
+                </select>
+              </label>
               {formConflicts.length > 0 && (
                 <div className="conflict-notice field-wide" role="status">
                   <strong>Time conflict</strong>
@@ -452,11 +477,18 @@ export default function PlannerPage() {
                           <button className="row-icon-button" disabled={saving} type="submit" aria-label="Save schedule"><Save size={15} /></button>
                           <button className="row-icon-button" type="button" onClick={() => setEditingScheduleId(null)} aria-label="Cancel schedule edit"><X size={15} /></button>
                         </form>
+                      ) : seriesDelete === event.id ? (
+                        <div className="series-delete" role="group" aria-label={`Delete ${event.title}`}>
+                          <span>“{event.title}” repeats weekly. Delete which?</span>
+                          <button className="secondary-button" disabled={saving} onClick={() => runScheduleDelete(() => removeSchedule(event.id))} type="button">Only this one</button>
+                          <button className="secondary-button" disabled={saving} onClick={() => runScheduleDelete(() => removeScheduleSeries(event.series_id))} type="button">Whole series</button>
+                          <button className="text-button" onClick={() => setSeriesDelete(null)} type="button">Cancel</button>
+                        </div>
                       ) : (
                         <>
                           <span className="schedule-marker marker-mint" />
                           <div className="management-copy">
-                            <strong>{event.title}</strong>
+                            <strong>{event.title}{event.series_id && <Repeat size={12} aria-label="Repeats weekly" />}</strong>
                             <span><Clock3 size={12} /> {formatClock(event.starts_at)} – {formatClock(event.ends_at)} {event.description && `· ${event.description}`}</span>
                           </div>
                           {conflictingScheduleIds.has(event.id) && <Badge tone="warning">Overlap</Badge>}
