@@ -76,12 +76,20 @@ export function validateHabit(input) {
   }
 }
 
+export const noteColors = ['yellow', 'pink', 'blue', 'green', 'lavender']
+
 export function validateNote(input) {
   const title = String(input.title ?? '').trim()
   if (title.length > 160) throw new Error('Note title must be 160 characters or fewer.')
   const content = String(input.content ?? '')
   if (content.length > 20000) throw new Error('Notes must be 20,000 characters or fewer.')
-  return { title, content, pinned: Boolean(input.pinned) }
+  const note = { title, content, pinned: Boolean(input.pinned) }
+  // Sent only when present, so notes keep saving before the color migration runs.
+  if (input.color !== undefined) {
+    if (!noteColors.includes(input.color)) throw new Error('Choose a valid note color.')
+    note.color = input.color
+  }
+  return note
 }
 
 export function validateTransaction(input) {

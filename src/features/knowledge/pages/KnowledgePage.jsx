@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, BookOpen, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
+import { noteColors } from '../../../lib/productivityValidation.js'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
+import StickyBoard, { stickyColor } from '../components/StickyBoard.jsx'
 
 const emptyDraft = { title: '', content: '', pinned: false }
 const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
@@ -27,6 +29,7 @@ export default function KnowledgePage() {
   const [draft, setDraft] = useState(emptyDraft)
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState('')
+  const [view, setView] = useState('board')
   const titleRef = useRef(null)
 
   const sortedNotes = useMemo(() => [...notes].sort((left, right) =>
@@ -41,12 +44,13 @@ export default function KnowledgePage() {
 
   function openNote(note) {
     setSelectedId(note.id)
-    setDraft({ title: note.title, content: note.content, pinned: note.pinned })
+    setDraft({ title: note.title, content: note.content, pinned: note.pinned, color: note.color })
     setDirty(false)
     setError('')
   }
 
   function startNewNote() {
+    setView('notes')
     setSelectedId('new')
     setDraft(emptyDraft)
     setDirty(false)
@@ -93,6 +97,18 @@ export default function KnowledgePage() {
     if (selectedId !== 'new') await save(nextDraft)
   }
 
+  async function pickColor(color) {
+    const nextDraft = { ...draft, color }
+    setDraft(nextDraft)
+    if (selectedId === 'new') setDirty(true)
+    else await save(nextDraft)
+  }
+
+  function openFromBoard(note) {
+    openNote(note)
+    setView('notes')
+  }
+
   async function handleDelete() {
     if (selectedId === 'new') {
       setSelectedId(null)
@@ -117,18 +133,28 @@ export default function KnowledgePage() {
   if (loading) return <div className="page-loading" role="status">Loading your notes…</div>
 
   const editorOpen = selectedId !== null
+  const draftColor = draft.color ?? (selectedId && selectedId !== 'new' ? stickyColor({ id: selectedId }) : 'yellow')
 
   return (
-    <div className={`module-page knowledge-page${editorOpen ? ' is-editing' : ''}`}>
+    <div className={`module-page knowledge-page${editorOpen && view === 'notes' ? ' is-editing' : ''}`}>
       <div className="module-heading">
         <div>
           <span className="eyebrow"><BookOpen size={14} /> Knowledge</span>
           <h1>Your second brain</h1>
           <p>Capture ideas, lecture notes, and things worth remembering.</p>
         </div>
-        <button className="primary-button" onClick={startNewNote} type="button"><Plus size={16} /> New note</button>
+        <div className="heading-actions">
+          <div className="segmented" role="radiogroup" aria-label="Knowledge view">
+            <button aria-checked={view === 'board'} onClick={() => { if (dirty) void save(); setView('board') }} role="radio" type="button">Board</button>
+            <button aria-checked={view === 'notes'} onClick={() => setView('notes')} role="radio" type="button">Notes</button>
+          </div>
+          <button className="primary-button" onClick={startNewNote} type="button"><Plus size={16} /> New note</button>
+        </div>
       </div>
 
+      {view === 'board' ? (
+        <StickyBoard notes={sortedNotes} onNew={startNewNote} onOpen={openFromBoard} />
+      ) : (
       <div className="knowledge-layout">
         <aside className="card notes-panel">
           <label className="search-input">
@@ -153,7 +179,7 @@ export default function KnowledgePage() {
           {notes.length > 0 && visibleNotes.length === 0 && <p className="empty-copy">Nothing matches “{query.trim()}”.</p>}
         </aside>
 
-        <section className="card note-editor" onKeyDown={handleKeyDown}>
+        <section className={`card note-editor${editorOpen ? ` tint-${draftColor}` : ''}`} onKeyDown={handleKeyDown}>
           {editorOpen ? (
             <>
               <div className="note-toolbar">
@@ -163,6 +189,19 @@ export default function KnowledgePage() {
                 <span className="note-status">
                   {saving ? 'Saving…' : dirty ? 'Unsaved changes' : editedLabel(selectedNote?.updated_at)}
                 </span>
+                <div className="color-swatches" role="radiogroup" aria-label="Sticky color">
+                  {noteColors.map((color) => (
+                    <button
+                      aria-checked={draftColor === color}
+                      aria-label={`${color} sticky`}
+                      className={`swatch sticky-${color}`}
+                      key={color}
+                      onClick={() => pickColor(color)}
+                      role="radio"
+                      type="button"
+                    />
+                  ))}
+                </div>
                 <button className="icon-button" onClick={togglePin} type="button" aria-label={draft.pinned ? 'Unpin note' : 'Pin note'} aria-pressed={draft.pinned}>
                   {draft.pinned ? <PinOff size={16} /> : <Pin size={16} />}
                 </button>
@@ -200,6 +239,7 @@ export default function KnowledgePage() {
           )}
         </section>
       </div>
+      )}
     </div>
   )
 }

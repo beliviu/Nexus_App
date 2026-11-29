@@ -12,6 +12,10 @@ Apply migrations in filename order from the Supabase SQL Editor or with `supabas
 
 6. `20261129000005_knowledge_finance.sql` adds `notes` and `finance_transactions`, each with RLS limited to the owner. They are not granted to `service_role`, so the AI assistant cannot read them.
 
+7. `20261129000006_note_colors.sql` adds a sticky-note `color` to `notes` (yellow, pink, blue, green, or lavender; default yellow). Until it is applied, notes still save, but choosing a color fails.
+
+The app now loads 90 days of habit logs for the Growth heatmap.
+
 If migration 5 is missing, the rest of the app still loads and a banner asks you to apply it.
 
 Migrations 1, 2, and 6 enable RLS on the tables they create. Productivity policies allow signed-in users to manage their own rows. Assistant conversation, message, and usage tables allow users to read only their own rows; writes happen in the authenticated Edge Function using its server-only service-role secret. The Edge Function also filters every administrative query by the verified user's ID.

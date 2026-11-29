@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Pencil, Plus, Save, Trash2, Wallet } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, Pencil, Plus, Save, Trash2, Wallet } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import Card from '../../../components/ui/Card.jsx'
+import { useAuth } from '../../auth/AuthContext.jsx'
+import BankCard from '../components/BankCard.jsx'
+import Pockets from '../components/Pockets.jsx'
 import { formatDate, getLocalDateKey } from '../../../lib/dateUtils.js'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
 
@@ -26,6 +29,8 @@ function emptyForm(kind = 'expense') {
 export default function FinancePage() {
   const { transactions, loading, saving, createTransaction, updateTransaction, removeTransaction } = useProductivity()
   const location = useLocation()
+  const { user } = useAuth()
+  const holder = (user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Personal wallet').toUpperCase()
   const [month, setMonth] = useState(() => getLocalDateKey().slice(0, 7))
   const [form, setForm] = useState(() => emptyForm())
   const [editingId, setEditingId] = useState(null)
@@ -114,16 +119,38 @@ export default function FinancePage() {
       </div>
       {error && <p className="form-message form-message-error" role="alert">{error}</p>}
 
+      <section className="wallet">
+        <BankCard
+          balance={income - spent}
+          holder={holder}
+          money={money}
+          monthKey={month}
+          monthLabel={monthLabel.format(new Date(`${month}-01T12:00:00`))}
+        />
+        <div className="wallet-side">
+          <div className="finance-split">
+            <div className="flow-tile is-income"><span className="flow-icon"><ArrowDownLeft size={16} /></span>Money in<strong>{money.format(income)}</strong></div>
+            <div className="flow-tile is-expense"><span className="flow-icon"><ArrowUpRight size={16} /></span>Money out<strong>{money.format(spent)}</strong></div>
+          </div>
+          <div className="card savings-tile">
+            <div className="meter-copy">
+              <strong>Kept this month</strong>
+              <span>{income > 0 ? `${Math.max(0, Math.round(((income - spent) / income) * 100))}% of income` : 'No income recorded'}</span>
+            </div>
+            <div className="savings-jar" aria-hidden="true">
+              <span style={{ height: `${income > 0 ? Math.min(100, Math.max(0, ((income - spent) / income) * 100)) : 0}%` }} />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <Card className="module-card pockets-card">
+        <div className="card-heading"><h2>Spending pockets</h2><span className="muted-label">Where your money went</span></div>
+        <Pockets categories={byCategory} money={money} spent={spent} />
+      </Card>
+
       <div className="module-grid">
         <div className="module-column">
-          <Card className="module-card finance-summary">
-            <span className="eyebrow">Balance this month</span>
-            <strong className={`finance-balance${income - spent < 0 ? ' is-negative' : ''}`}>{money.format(income - spent)}</strong>
-            <div className="finance-split">
-              <div><span className="legend-dot is-sage" />Income<strong>{money.format(income)}</strong></div>
-              <div><span className="legend-dot is-accent" />Spent<strong>{money.format(spent)}</strong></div>
-            </div>
-          </Card>
 
           <Card className="module-card">
             <div className="card-heading"><h2>Transactions</h2><span className="muted-label">{monthTransactions.length} this month</span></div>
@@ -190,20 +217,6 @@ export default function FinancePage() {
             </form>
           </Card>
 
-          <Card className="module-card">
-            <div className="card-heading"><h2>Spending by category</h2></div>
-            {byCategory.length === 0 ? (
-              <p className="empty-copy">No spending this month.</p>
-            ) : byCategory.map(([category, total]) => (
-              <div className="meter-row" key={category}>
-                <div className="meter-copy">
-                  <strong>{category}</strong>
-                  <span>{money.format(total)} · {Math.round((total / spent) * 100)}%</span>
-                </div>
-                <div className="meter-track" aria-hidden="true"><span style={{ width: `${(total / byCategory[0][1]) * 100}%` }} /></div>
-              </div>
-            ))}
-          </Card>
         </div>
       </div>
     </div>

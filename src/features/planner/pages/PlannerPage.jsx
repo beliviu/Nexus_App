@@ -3,6 +3,7 @@ import { CalendarDays, Check, Clock3, Pencil, Plus, Save, Trash2, X } from 'luci
 import { useLocation } from 'react-router-dom'
 import Badge from '../../../components/ui/Badge.jsx'
 import Card from '../../../components/ui/Card.jsx'
+import CalendarView from '../components/CalendarView.jsx'
 import { formatClock, formatDate, getLocalDateKey, overlaps, toDateTimeLocalValue } from '../../../lib/dateUtils.js'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
 
@@ -244,6 +245,29 @@ export default function PlannerPage() {
     }
   }
 
+  function revealField(element) {
+    window.setTimeout(() => {
+      element?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      element?.focus({ preventScroll: true })
+    }, 0)
+  }
+
+  function pickCalendarSlot(dateKey, hour) {
+    selectDate(dateKey)
+    setEventStart(timeOnDate(dateKey, hour))
+    setEventEnd(timeOnDate(dateKey, hour + 1))
+    setAllowConflict(false)
+    revealField(eventTitleRef.current)
+  }
+
+  function openEventFromCalendar(event) {
+    selectDate(getLocalDateKey(new Date(event.starts_at)))
+    startScheduleEdit(event)
+    window.setTimeout(() => {
+      document.getElementById(`schedule-row-${event.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }, 50)
+  }
+
   if (loading) return <div className="page-loading" role="status">Loading your planner…</div>
 
   return (
@@ -268,6 +292,15 @@ export default function PlannerPage() {
         </div>
       </div>
       {pageError && <p className="form-message form-message-error" role="alert">{pageError}</p>}
+
+      <CalendarView
+        onOpenEvent={openEventFromCalendar}
+        onPickSlot={pickCalendarSlot}
+        onSelectDate={selectDate}
+        schedules={schedules}
+        selectedDate={selectedDate}
+        tasks={tasks}
+      />
 
       <div className="module-grid">
         <div className="module-column">
@@ -403,7 +436,7 @@ export default function PlannerPage() {
               <div className="management-list">
                 {daySchedules.map((event) => {
                   return (
-                    <div className="management-row schedule-management-row" key={event.id}>
+                    <div className="management-row schedule-management-row" id={`schedule-row-${event.id}`} key={event.id}>
                       {editingScheduleId === event.id ? (
                         <form className="schedule-inline-edit" onSubmit={handleScheduleEditSubmit}>
                           <input aria-label="Edit schedule title" maxLength={160} onChange={(change) => setScheduleEditDraft((current) => ({ ...current, title: change.target.value }))} required value={scheduleEditDraft.title} />

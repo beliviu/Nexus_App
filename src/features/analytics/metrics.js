@@ -98,3 +98,24 @@ export function currentWeek(now = new Date()) {
   const offset = (now.getDay() + 6) % 7
   return dayRange(addDays(now, -offset), 7)
 }
+
+export function streakForHabit(habitId, logs, now = new Date()) {
+  return habitStreak(logs.filter((log) => log.habit_id === habitId), now)
+}
+
+// Monday-aligned weeks ending with the current week, oldest first.
+export function habitHeatmap(habits, logs, now = new Date(), weeks = 12) {
+  const start = addDays(currentWeek(now)[0], -7 * (weeks - 1))
+  const today = getLocalDateKey(now)
+  const habitIds = new Set(habits.map((habit) => habit.id))
+  const doneByDay = new Map()
+  logs.forEach((log) => {
+    if (!log.completed || !habitIds.has(log.habit_id)) return
+    doneByDay.set(log.log_date, (doneByDay.get(log.log_date) ?? 0) + 1)
+  })
+  return Array.from({ length: weeks }, (_, week) => dayRange(addDays(start, week * 7), 7).map((date) => {
+    const key = getLocalDateKey(date)
+    const done = doneByDay.get(key) ?? 0
+    return { key, date, done, future: key > today, ratio: habits.length ? done / habits.length : 0 }
+  }))
+}

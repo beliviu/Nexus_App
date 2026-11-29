@@ -4,6 +4,9 @@ import Badge from '../../../components/ui/Badge.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import { formatDate, getLocalDateKey } from '../../../lib/dateUtils.js'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
+import GoalTrail from '../components/GoalTrail.jsx'
+import HabitGarden from '../components/HabitGarden.jsx'
+import HabitHeatmap from '../components/HabitHeatmap.jsx'
 
 export default function GrowthPage() {
   const {
@@ -183,6 +186,12 @@ export default function GrowthPage() {
         <Badge tone="streak"><Flame size={12} /> {completedHabits} {completedHabits === 1 ? "habit" : "habits"} done today</Badge>
       </div>
       {pageError && <p className="form-message form-message-error" role="alert">{pageError}</p>}
+
+      <HabitGarden habits={habits} logs={habitLogs} />
+      <div className="growth-visual-row">
+        <HabitHeatmap habits={habits} logs={habitLogs} />
+        <GoalTrail goals={goals} />
+      </div>
 
       <div className="module-grid">
         <div className="module-column">

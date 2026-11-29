@@ -15,8 +15,10 @@ Without both Supabase frontend settings, the app runs in **local demo mode**. Pr
 
 - Home: greeting, daily focus, today's schedule and tasks, progress, a weekly habit tracker, and quick actions.
 - Planner (tasks and time blocks), Growth (habits and goals), and an Analytics page.
-- Knowledge: personal notes with pinning and filtering.
-- Finance: income and expenses by month, with spending by category (shown in IDR).
+- Planner calendar with Day and Week views. Click an empty hour to plan a block there; click a block to edit it.
+- Knowledge: a sticky-note board in five colors, plus a full editor with pinning and filtering.
+- Finance: a monthly balance card, money in and out, a savings jar, spending pockets by category, and a transaction list (shown in IDR).
+- Growth: a habit garden where plants grow with each streak, a 12-week consistency heatmap, and a goal journey trail.
 - Calm Productivity design: warm white, muted lavender, and sage, in light and dark themes.
 - Search across loaded tasks, schedule, habits, and goals (header button or Ctrl+K).
 - In-app reminders for due tasks, blocks starting within an hour, and unfinished habits after 6 PM. These are not push notifications.

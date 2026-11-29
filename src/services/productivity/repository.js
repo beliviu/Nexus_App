@@ -40,7 +40,7 @@ export async function loadProductivityData(userId) {
     client.from('tasks').select('*').order('created_at', { ascending: false }).limit(500),
     client.from('schedules').select('*').order('starts_at', { ascending: false }).limit(500),
     client.from('habits').select('*').eq('archived', false).order('created_at', { ascending: true }).limit(100),
-    client.from('habit_logs').select('*').gte('log_date', getRecentDate()).order('log_date', { ascending: false }).limit(1000),
+    client.from('habit_logs').select('*').gte('log_date', getRecentDate()).order('log_date', { ascending: false }).limit(3000),
     client.from('goals').select('*').order('target_date', { ascending: true, nullsFirst: false }).limit(100),
   ])
   const names = ['Tasks', 'Schedules', 'Habits', 'Habit logs', 'Goals']
@@ -70,7 +70,7 @@ export async function loadProductivityData(userId) {
 
 function getRecentDate() {
   const date = new Date()
-  date.setDate(date.getDate() - 30)
+  date.setDate(date.getDate() - 90)
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 

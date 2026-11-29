@@ -2,8 +2,9 @@ import { getLocalDateKey } from '../../lib/dateUtils.js'
 
 const STORAGE_KEY = 'nexus-productivity-demo-v1'
 
-function localDateTime(hour, minute) {
+function localDateTime(hour, minute, dayOffset = 0) {
   const date = new Date()
+  date.setDate(date.getDate() + dayOffset)
   date.setHours(hour, minute, 0, 0)
   return date.toISOString()
 }
@@ -21,6 +22,9 @@ function makeSeedData() {
       { id: 'demo-schedule-1', title: 'Deep work · Biology', description: 'Study block', starts_at: localDateTime(9, 0), ends_at: localDateTime(10, 30) },
       { id: 'demo-schedule-2', title: 'Project check-in', description: 'With Maya', starts_at: localDateTime(11, 0), ends_at: localDateTime(11, 30) },
       { id: 'demo-schedule-3', title: 'Gym session', description: 'Strength training', starts_at: localDateTime(14, 30), ends_at: localDateTime(15, 30) },
+      { id: 'demo-schedule-4', title: 'Team meeting', description: 'Weekly sync', starts_at: localDateTime(9, 0, 1), ends_at: localDateTime(10, 0, 1) },
+      { id: 'demo-schedule-5', title: 'Lab session', description: '', starts_at: localDateTime(13, 0, 2), ends_at: localDateTime(15, 0, 2) },
+      { id: 'demo-schedule-6', title: 'Office hours', description: '', starts_at: localDateTime(9, 30, -1), ends_at: localDateTime(10, 30, -1) },
     ],
     habits: [
       { id: 'demo-habit-water', title: 'Drink 2L water', description: '', target_value: 2, unit: 'liters', archived: false },
@@ -30,6 +34,7 @@ function makeSeedData() {
     habit_logs: [
       { id: 'demo-log-water', habit_id: 'demo-habit-water', log_date: today, value: 1.2, completed: false },
       { id: 'demo-log-reading', habit_id: 'demo-habit-reading', log_date: today, value: 20, completed: true },
+      ...makeSeedHistory(),
     ],
     goals: [
       { id: 'demo-goal-1', title: 'Finish the semester strong', description: 'Keep your study rhythm consistent through December.', target_date: `${today.slice(0, 4)}-12-18`, status: 'active', progress: 68 },
@@ -42,9 +47,30 @@ function makeSeedData() {
 function makeSeedNotes() {
   const now = new Date().toISOString()
   return [
-    { id: 'demo-note-1', title: 'Biology: cell respiration', content: 'Glycolysis → Krebs cycle → electron transport chain.\n\nReview the ATP yield of each stage before Friday.', pinned: true, created_at: now, updated_at: now },
-    { id: 'demo-note-2', title: 'Ideas for the project', content: '- Weekly review ritual\n- Calm reminders instead of streak pressure', pinned: false, created_at: now, updated_at: now },
+    { id: 'demo-note-1', title: 'Biology: cell respiration', content: 'Glycolysis → Krebs cycle → electron transport chain.\n\nReview the ATP yield of each stage before Friday.', pinned: true, color: 'yellow', created_at: now, updated_at: now },
+    { id: 'demo-note-2', title: 'Ideas for the project', content: '- Weekly review ritual\n- Calm reminders instead of streak pressure', pinned: false, color: 'lavender', created_at: now, updated_at: now },
+    { id: 'demo-note-3', title: 'Books to read', content: 'Deep Work\nAtomic Habits\nThe Overstory', pinned: false, color: 'green', created_at: now, updated_at: now },
+    { id: 'demo-note-4', title: 'Call mom', content: 'Sunday evening, ask about the trip.', pinned: false, color: 'pink', created_at: now, updated_at: now },
   ]
+}
+
+// A few weeks of past habit check-ins so the garden and heatmap have shape.
+function makeSeedHistory() {
+  const logs = []
+  const habitIds = ['demo-habit-water', 'demo-habit-reading', 'demo-habit-movement']
+  for (let daysAgo = 1; daysAgo <= 60; daysAgo += 1) {
+    const date = new Date()
+    date.setDate(date.getDate() - daysAgo)
+    const dateKey = getLocalDateKey(date)
+    habitIds.forEach((habitId, index) => {
+      // Deterministic pattern: recent days are steadier than older ones.
+      const done = (daysAgo * (index + 3) + index) % (daysAgo < 10 ? 7 : 3) !== 0
+      if (done && !(index === 2 && daysAgo < 3)) {
+        logs.push({ id: `demo-history-${habitId}-${daysAgo}`, habit_id: habitId, log_date: dateKey, value: 1, completed: true })
+      }
+    })
+  }
+  return logs
 }
 
 function makeSeedTransactions(today) {
