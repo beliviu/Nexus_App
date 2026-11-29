@@ -119,3 +119,69 @@ export function habitHeatmap(habits, logs, now = new Date(), weeks = 12) {
     return { key, date, done, future: key > today, ratio: habits.length ? done / habits.length : 0 }
   }))
 }
+
+function sum(values) {
+  return values.reduce((total, value) => total + value, 0)
+}
+
+// The last seven days, including today, compared with the seven before them.
+export function weeklyReview({ tasks, schedules, habits, habit_logs: logs, transactions }, now = new Date()) {
+  const start = getLocalDateKey(addDays(now, -6))
+  const previousStart = getLocalDateKey(addDays(now, -13))
+  const today = getLocalDateKey(now)
+  const inCurrent = (key) => key >= start && key <= today
+  const inPrevious = (key) => key >= previousStart && key < start
+
+  const completions = completedPerDay(tasks, now, 14).map((point) => point.value)
+  const hours = scheduledHoursPerDay(schedules, addDays(now, -13), 14).map((point) => point.value)
+  const habitIds = new Set(habits.map((habit) => habit.id))
+  const checkIns = (within) => logs
+    .filter((log) => log.completed && habitIds.has(log.habit_id) && within(log.log_date)).length
+  const habitRate = (within) => (habits.length ? Math.round((checkIns(within) / (habits.length * 7)) * 100) : 0)
+  const expenses = (within) => transactions.filter((item) => item.kind === 'expense' && within(item.occurred_on))
+  const spentOn = (items) => sum(items.map((item) => Number(item.amount)))
+  const oneDecimal = (value) => Math.round(value * 10) / 10
+
+  const metrics = {
+    tasks: { current: sum(completions.slice(7)), previous: sum(completions.slice(0, 7)) },
+    hours: { current: oneDecimal(sum(hours.slice(7))), previous: oneDecimal(sum(hours.slice(0, 7))) },
+    habits: { current: habitRate(inCurrent), previous: habitRate(inPrevious) },
+    spending: { current: spentOn(expenses(inCurrent)), previous: spentOn(expenses(inPrevious)) },
+  }
+
+  const suggestions = []
+  const pastDue = tasks.filter((task) => !task.completed && task.due_at && new Date(task.due_at) < now).length
+  if (pastDue) {
+    const subject = pastDue === 1 ? 'task is' : 'tasks are'
+    suggestions.push(`${pastDue} ${subject} past due. Finish, reschedule, or drop ${pastDue === 1 ? 'it' : 'them'} so the list stays honest.`)
+  }
+  const { current: spent, previous: spentBefore } = metrics.spending
+  if (spentBefore > 0 && spent >= spentBefore * 1.2) {
+    const byCategory = expenses(inCurrent).reduce((totals, item) => (
+      { ...totals, [item.category]: (totals[item.category] ?? 0) + Number(item.amount) }
+    ), {})
+    const [category] = Object.entries(byCategory).sort((left, right) => right[1] - left[1])[0]
+    suggestions.push(`Spending is up ${Math.round(((spent - spentBefore) / spentBefore) * 100)}% from the week before, mostly ${category}.`)
+  }
+  const weakest = habits
+    .map((habit) => ({
+      title: habit.title,
+      done: new Set(logs
+        .filter((log) => log.habit_id === habit.id && log.completed && inCurrent(log.log_date))
+        .map((log) => log.log_date)).size,
+    }))
+    .sort((left, right) => left.done - right.done)[0]
+  if (weakest && weakest.done < 4) {
+    suggestions.push(`“${weakest.title}” happened ${weakest.done} of 7 days. Try a smaller target or a fixed time for it.`)
+  }
+  if (metrics.tasks.current < metrics.tasks.previous) {
+    suggestions.push('Fewer tasks were finished than the week before. Use Plan my day to give the important ones a time.')
+  }
+  const openTasks = tasks.some((task) => !task.completed)
+  if (openTasks && sum(scheduledHoursPerDay(schedules, addDays(now, 1), 3).map((point) => point.value)) === 0) {
+    suggestions.push('Nothing is scheduled for the next three days. Block some time for your open tasks.')
+  }
+  if (!suggestions.length) suggestions.push('A steady week. Keep the same rhythm.')
+
+  return { ...metrics, suggestions: suggestions.slice(0, 3) }
+}

@@ -13,6 +13,7 @@ import { Zap } from 'lucide-react'
 import { useCapture } from '../../capture/CaptureContext.jsx'
 import TodayPanel from '../../today/TodayPanel.jsx'
 import { rankTasks } from '../../today/planDay.js'
+import WeeklyReview from '../../analytics/components/WeeklyReview.jsx'
 
 function compareDueDate(left, right) {
   if (!left.due_at) return right.due_at ? 1 : 0
@@ -95,6 +96,7 @@ export default function DashboardPage() {
           onAdd={(title) => createTask({ title, priority: 'medium', due_at: new Date().toISOString() })}
         />
         <HabitTracker habits={habits} logs={habitLogs} onToggle={toggleHabit} />
+        <div className="dashboard-wide"><WeeklyReview /></div>
         <div className="dashboard-wide"><QuickActions /></div>
       </div>
     </div>

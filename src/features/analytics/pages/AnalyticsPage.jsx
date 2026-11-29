@@ -2,6 +2,7 @@ import { BarChart3 } from 'lucide-react'
 import Card from '../../../components/ui/Card.jsx'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
 import ColumnChart from '../components/ColumnChart.jsx'
+import WeeklyReview from '../components/WeeklyReview.jsx'
 import { completedPerDay, habitConsistency, openTasksByPriority, scheduledHoursPerDay } from '../metrics.js'
 
 function Meter({ label, detail, percent }) {
@@ -59,6 +60,8 @@ export default function AnalyticsPage() {
           <p>How your tasks, time, habits, and goals are moving.</p>
         </div>
       </div>
+
+      <WeeklyReview />
 
       <section className="stats-grid" aria-label="Summary">
         {stats.map((stat) => (
