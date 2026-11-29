@@ -6,6 +6,7 @@ import './styles/index.css'
 import './styles/features.css'
 import './styles/assistant-tools.css'
 import './styles/review.css'
+import './styles/scenery.css'
 import { registerServiceWorker } from './services/push/push.js'
 
 registerServiceWorker()

@@ -1,0 +1,210 @@
+/* ============================================================
+   Nature scenery: sky by time of day, sun and moon, land.
+   The scene keeps its own colors in both light and dark themes.
+   ============================================================ */
+
+.scenery {
+  --from: 38%;
+  --span: 38%;
+  --horizon: 56%;
+  --rise: 46%;
+  --body-size: 54px;
+
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.scenery[data-phase="dawn"] { background: linear-gradient(180deg, #b9b6e0 0%, #f3cfd0 55%, #fde3c4 100%); }
+.scenery[data-phase="morning"] { background: linear-gradient(180deg, #b6d8f2 0%, #dcecf6 55%, #fdeecf 100%); }
+.scenery[data-phase="day"] { background: linear-gradient(180deg, #8fc6ef 0%, #c3e3f7 60%, #e6f4fb 100%); }
+.scenery[data-phase="dusk"] { background: linear-gradient(180deg, #35315f 0%, #8a5584 52%, #e8916f 100%); }
+.scenery[data-phase="night"] { background: linear-gradient(180deg, #0e1030 0%, #1f2150 55%, #3a3566 100%); }
+
+.scenery-body {
+  position: absolute;
+  /* The lift keeps a rising or setting sun above the treetops. */
+  top: calc(var(--horizon) - (0.25 + 0.75 * var(--altitude)) * var(--rise));
+  left: calc(var(--from) + var(--progress) * var(--span));
+  width: var(--body-size);
+  height: var(--body-size);
+  border-radius: 50%;
+  transition: top 1s var(--ease), left 1s var(--ease);
+}
+
+.scenery-body.is-sun {
+  background: radial-gradient(circle at 40% 40%, #fffdf0, #ffe48a 55%, #ffc95c);
+  box-shadow: 0 0 22px 8px rgb(255 214 110 / 55%), 0 0 70px 30px rgb(255 224 150 / 30%);
+}
+
+.scenery[data-phase="dawn"] .is-sun,
+.scenery[data-phase="dusk"] .is-sun {
+  background: radial-gradient(circle at 40% 40%, #ffe9c4, #ffb066 60%, #f58a54);
+  box-shadow: 0 0 26px 10px rgb(250 150 95 / 45%), 0 0 70px 30px rgb(250 165 110 / 25%);
+}
+
+/* A crescent drawn with an inner shadow. */
+.scenery-body.is-moon {
+  box-shadow: inset -15px 7px 0 0 #f5efd9;
+  filter: drop-shadow(0 0 12px rgb(245 238 210 / 55%));
+}
+
+.scenery-stars {
+  position: absolute;
+  inset: 0 0 35% 0;
+  opacity: 0;
+  background-image:
+    radial-gradient(1.4px 1.4px at 20px 30px, #fff, transparent),
+    radial-gradient(1px 1px at 90px 80px, #fff, transparent),
+    radial-gradient(1.6px 1.6px at 150px 20px, #fff8dc, transparent),
+    radial-gradient(1px 1px at 190px 105px, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 60px 130px, #fff, transparent);
+  background-size: 220px 150px;
+}
+
+.scenery[data-phase="night"] .scenery-stars { opacity: .9; animation: twinkle 4s ease-in-out infinite; }
+.scenery[data-phase="dusk"] .scenery-stars { opacity: .35; }
+
+@keyframes twinkle {
+  50% { opacity: .55; }
+}
+
+.scenery-cloud {
+  position: absolute;
+  width: 110px;
+  height: 26px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 65%);
+  filter: blur(1px);
+  animation: drift 26s ease-in-out infinite alternate;
+}
+
+.scenery-cloud::before {
+  position: absolute;
+  bottom: 8px;
+  left: 24px;
+  width: 48px;
+  height: 38px;
+  border-radius: 50%;
+  background: inherit;
+  content: "";
+}
+
+.scenery-cloud.is-first { top: 18%; left: 52%; }
+.scenery-cloud.is-second { top: 34%; left: 24%; opacity: .6; transform: scale(.7); animation-duration: 34s; }
+.scenery[data-phase="dusk"] .scenery-cloud { background: rgb(255 196 175 / 35%); }
+.scenery[data-phase="night"] .scenery-cloud { background: rgb(190 190 235 / 10%); }
+
+@keyframes drift {
+  to { translate: 60px 0; }
+}
+
+.scenery-land {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 64%;
+  transition: filter 1s var(--ease);
+}
+
+.scenery[data-phase="dawn"] .scenery-land { filter: saturate(.85) brightness(.97); }
+.scenery[data-phase="dusk"] .scenery-land { filter: brightness(.66) saturate(.8) sepia(.18); }
+.scenery[data-phase="night"] .scenery-land { filter: brightness(.38) saturate(.7) hue-rotate(14deg); }
+
+:root[data-theme="dark"] .scenery[data-phase="morning"],
+:root[data-theme="dark"] .scenery[data-phase="day"] { filter: brightness(.9); }
+
+/* Text and glass follow the sky so they stay readable at every hour. */
+.hero {
+  --hero-text: #22202e;
+  --hero-text-2: #3f3c55;
+  --glass: rgb(255 255 255 / 68%);
+  --glass-border: rgb(255 255 255 / 70%);
+}
+
+.hero[data-phase="dusk"],
+.hero[data-phase="night"] {
+  --hero-text: #f7f5ff;
+  --hero-text-2: #e0dcf2;
+  --glass: rgb(18 16 40 / 48%);
+  --glass-border: rgb(255 255 255 / 14%);
+}
+
+.hero[data-phase="dusk"] .hero-content,
+.hero[data-phase="night"] .hero-content { text-shadow: 0 1px 10px rgb(10 8 30 / 55%); }
+
+.hero:not([data-phase="dusk"]):not([data-phase="night"]) .hero-content { text-shadow: 0 1px 10px rgb(255 255 255 / 55%); }
+
+.hero-focus-icon { color: var(--hero-text); }
+
+.scene-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 5px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  color: var(--hero-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-shadow: none;
+}
+
+.scene-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.scene-option {
+  display: grid;
+  gap: 6px;
+  padding: 5px;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+
+.scene-option[aria-checked="true"] { border-color: var(--accent); }
+
+.scene-preview {
+  position: relative;
+  display: block;
+  height: 96px;
+  overflow: hidden;
+  border-radius: 11px;
+}
+
+.scene-preview .scenery { --body-size: 22px; }
+.scene-preview .scenery-cloud { display: none; }
+.scene-preview .is-moon { box-shadow: inset -6px 3px 0 0 #f5efd9; }
+
+.scene-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding-bottom: 2px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+@media (max-width: 860px) {
+  /* Keep the sun and moon to the right of the stacked greeting. */
+  .hero .scenery {
+    --from: 56%;
+    --span: 26%;
+    --horizon: 48%;
+    --rise: 38%;
+    --body-size: 46px;
+  }
+
+  .hero .scenery-land { height: 66%; }
+}
+
+.auth-page .scenery-land { height: 46%; }

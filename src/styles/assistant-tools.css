@@ -24,8 +24,6 @@
   .capture-fab.on-home { display: none; }
 }
 
-:root[data-theme="dark"] { --sun: #5d5580; }
-
 .sheet-dialog {
   width: min(600px, calc(100vw - 24px));
   max-height: min(82vh, 760px);

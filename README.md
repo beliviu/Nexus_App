@@ -14,6 +14,7 @@ Without both Supabase frontend settings, the app runs in **local demo mode**. Pr
 ## Features
 
 - Home: greeting, daily focus, today's schedule and tasks, progress, a weekly habit tracker, and quick actions.
+- Scenery: choose mountain, beach, forest, garden, or rice field on Home (saved per device). The sky, sun, and moon follow local time; sunrise is fixed at 05:30 and sunset at 18:00.
 - Quick capture (button, or Ctrl+J): type or speak one sentence in Indonesian or English and review the tasks, events, expenses, income, and notes it produces. Needs Supabase and Gemini. Voice input uses the browser's speech service.
 - What to do now: next event countdown, a suggested task with its reason, deadlines for the next 7 days, and **Plan my day**, which fills free time without using AI.
 - Weekly events (up to 16 weeks), with deletion of one occurrence or the whole series.

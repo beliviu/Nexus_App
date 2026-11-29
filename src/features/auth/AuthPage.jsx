@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ArrowRight, LockKeyhole, Mail, Sparkle } from 'lucide-react'
+import useScene from '../../components/scenery/useScene.js'
 import Landscape from '../../components/ui/Landscape.jsx'
 import { useAuth } from './AuthContext.jsx'
 
@@ -19,6 +20,7 @@ export default function AuthPage() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [scene] = useScene()
   const mode = recovering && user ? 'reset' : selectedMode
   const isSignUp = mode === 'sign-up'
   const { title, intro, submit } = copy[mode]
@@ -57,7 +59,7 @@ export default function AuthPage() {
 
   return (
     <main className="auth-page">
-      <Landscape />
+      <Landscape scene={scene} />
       <section className="auth-card">
         <a className="brand auth-brand" href="/" aria-label="NEXUS home">
           <Sparkle className="brand-mark" size={22} strokeWidth={1.6} />
