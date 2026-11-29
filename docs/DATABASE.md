@@ -1,0 +1,29 @@
+# NEXUS database
+
+## Setup
+
+Apply migrations in filename order from the Supabase SQL Editor or with `supabase db push`:
+
+1. `20261129000000_initial_productivity.sql` creates profiles, goals, tasks, schedules, habits, and habit logs.
+2. `20261129000001_ai_assistant.sql` creates assistant conversations, messages, usage logs, and the atomic per-user daily request reservation.
+
+Both migrations enable RLS. Productivity policies allow signed-in users to manage their own rows. Assistant conversation, message, and usage tables allow users to read only their own rows; writes happen in the authenticated Edge Function using its server-only service-role secret. The Edge Function also filters every administrative query by the verified user's ID.
+
+The `reserve_ai_request` database function uses a transaction-scoped per-user lock, counts requests since the database day's start, and reserves a slot before any Gemini request. Failed provider calls count against the daily allowance. The current limit is 20 requests per user per database day.
+
+## Frontend configuration
+
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local`. These are browser-visible project settings; the database's RLS policies are the security boundary. Do not use the service-role key in the frontend.
+
+Until a real Supabase project is configured and migrations are applied, NEXUS runs in local demo mode. Local demo data is browser-only and is not database persistence.
+
+## Verification checklist
+
+- Sign up and sign in with a test account.
+- Create and edit a task, schedule block, habit log, and goal; refresh and confirm persistence.
+- Confirm overlapping schedule blocks still require explicit confirmation.
+- Sign in as a second test user and confirm the first user's productivity records and assistant history are not visible.
+- Verify that attempts to read another user's records are blocked by RLS.
+- Check that assistant usage rows are visible only to their owning user.
+
+The repository does not include project credentials; live database, Auth, and RLS verification must be completed against the owner's Supabase project.

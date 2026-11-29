@@ -1,0 +1,4 @@
+project_id = "nexus-personal-os"
+
+[functions.ai-assistant]
+verify_jwt = true

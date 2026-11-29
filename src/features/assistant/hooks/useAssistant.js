@@ -1,0 +1,190 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useAuth } from '../../auth/AuthContext.jsx'
+import { useProductivity } from '../../productivity/ProductivityContext.jsx'
+import { createLocalFallback } from '../../../services/ai/contextManager.js'
+import { sendAssistantMessage } from '../../../services/ai/aiRouter.js'
+import {
+  loadAssistantMessages,
+  loadAssistantOverview,
+} from '../../../services/ai/usageTracker.js'
+
+const emptyUsage = []
+
+export function useAssistant() {
+  const { user, mode } = useAuth()
+  const productivity = useProductivity()
+  const [conversations, setConversations] = useState([])
+  const [messages, setMessages] = useState([])
+  const [usage, setUsage] = useState(emptyUsage)
+  const [selectedConversationId, setSelectedConversationId] = useState(null)
+  const [loading, setLoading] = useState(mode === 'configured')
+  const [loadingMessages, setLoadingMessages] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+  const requestId = useRef(0)
+
+  const refreshOverview = useCallback(async () => {
+    if (mode !== 'configured' || !user?.id) {
+      setConversations([])
+      setUsage(emptyUsage)
+      return
+    }
+    const result = await loadAssistantOverview(user.id)
+    setConversations(result.conversations)
+    setUsage(result.usage)
+  }, [mode, user?.id])
+
+  useEffect(() => {
+    let active = true
+    const currentRequestId = ++requestId.current
+
+    async function loadInitialState() {
+      if (mode !== 'configured' || !user?.id) {
+        setConversations([])
+        setMessages([])
+        setUsage(emptyUsage)
+        setSelectedConversationId(null)
+        setLoading(false)
+        setError('')
+        return
+      }
+
+      setLoading(true)
+      setError('')
+      try {
+        const result = await loadAssistantOverview(user.id)
+        if (!active || currentRequestId !== requestId.current) return
+        setConversations(result.conversations)
+        setUsage(result.usage)
+        const firstConversation = result.conversations[0]
+        if (firstConversation) {
+          const history = await loadAssistantMessages(user.id, firstConversation.id)
+          if (!active || currentRequestId !== requestId.current) return
+          setSelectedConversationId(firstConversation.id)
+          setMessages(history)
+        } else {
+          setSelectedConversationId(null)
+          setMessages([])
+        }
+      } catch (loadError) {
+        if (active && currentRequestId === requestId.current) {
+          setError(loadError.message)
+        }
+      } finally {
+        if (active && currentRequestId === requestId.current) setLoading(false)
+      }
+    }
+
+    loadInitialState()
+    return () => {
+      active = false
+    }
+  }, [mode, user?.id])
+
+  const newConversation = useCallback(() => {
+    setSelectedConversationId(null)
+    setMessages([])
+    setError('')
+  }, [])
+
+  const openConversation = useCallback(async (conversationId) => {
+    if (!user?.id) return
+    setLoadingMessages(true)
+    setError('')
+    try {
+      const history = await loadAssistantMessages(user.id, conversationId)
+      setSelectedConversationId(conversationId)
+      setMessages(history)
+    } catch (loadError) {
+      setError(loadError.message)
+    } finally {
+      setLoadingMessages(false)
+    }
+  }, [user?.id])
+
+  const sendMessage = useCallback(async (rawMessage) => {
+    const message = rawMessage.trim()
+    if (!message || sending) return
+    const userMessage = {
+      id: crypto.randomUUID(),
+      role: 'user',
+      content: message,
+      created_at: new Date().toISOString(),
+    }
+    setMessages((current) => [...current, userMessage])
+    setSending(true)
+    setError('')
+
+    if (mode !== 'configured') {
+      setMessages((current) => [
+        ...current,
+        {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content: createLocalFallback(message, productivity),
+          fallback: true,
+          created_at: new Date().toISOString(),
+        },
+      ])
+      setSending(false)
+      return
+    }
+
+    try {
+      const result = await sendAssistantMessage({
+        message,
+        conversationId: selectedConversationId,
+      })
+      setSelectedConversationId(result.conversationId)
+      setMessages((current) => [
+        ...current,
+        {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content: result.answer,
+          created_at: new Date().toISOString(),
+        },
+      ])
+      try {
+        await refreshOverview()
+      } catch (refreshError) {
+        setError(`Reply received, but usage/history could not refresh: ${refreshError.message}`)
+      }
+    } catch (requestError) {
+      setError(`Gemini did not return a response: ${requestError.message}`)
+      setMessages((current) => [
+        ...current,
+        {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content: createLocalFallback(message, productivity),
+          fallback: true,
+          created_at: new Date().toISOString(),
+        },
+      ])
+    } finally {
+      setSending(false)
+    }
+  }, [mode, productivity, refreshOverview, selectedConversationId, sending])
+
+  const tokenTotals = useMemo(() => usage.reduce((totals, entry) => ({
+    requests: totals.requests + 1,
+    tokens: totals.tokens + Number(entry.input_tokens ?? 0) + Number(entry.output_tokens ?? 0),
+    estimated: totals.estimated || entry.estimated_tokens,
+  }), { requests: 0, tokens: 0, estimated: false }), [usage])
+
+  return {
+    conversations,
+    messages,
+    usage: tokenTotals,
+    mode,
+    loading,
+    loadingMessages,
+    sending,
+    error,
+    selectedConversationId,
+    newConversation,
+    openConversation,
+    sendMessage,
+  }
+}
