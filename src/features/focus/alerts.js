@@ -27,7 +27,7 @@ export function playChime() {
 
 export function endMessage(finished) {
   return finished === 'focus'
-    ? { title: 'Focus session complete', body: 'You planted a tree. Time for a break.' }
+    ? { title: 'Focus session complete', body: 'Nice work. Time for a break.' }
     : { title: 'Break is over', body: 'Ready for the next focus session?' }
 }
 

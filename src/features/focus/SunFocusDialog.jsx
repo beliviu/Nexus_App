@@ -18,7 +18,7 @@ function sessionSky(mode, progress) {
   return { phase, body: 'sun', progress, altitude }
 }
 
-export default function FocusDialog({ onClose }) {
+export default function SunFocusDialog({ onClose }) {
   const focus = useFocusTimer()
   const { tasks } = useProductivity()
   const navigate = useNavigate()

@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { playChime, prepareSound, showEndNotification } from './alerts.js'
-import FocusDialog from './FocusDialog.jsx'
+import InkFocusDialog from './InkFocusDialog.jsx'
+import SunFocusDialog from './SunFocusDialog.jsx'
 import * as timer from './timer.js'
 
 const FocusContext = createContext(null)
@@ -131,7 +132,9 @@ export function FocusProvider({ children }) {
   return (
     <FocusContext.Provider value={value}>
       {children}
-      {open && <FocusDialog onClose={() => setOpen(false)} />}
+      {open && (settings.style === 'sun'
+        ? <SunFocusDialog onClose={() => setOpen(false)} />
+        : <InkFocusDialog onClose={() => setOpen(false)} />)}
     </FocusContext.Provider>
   )
 }

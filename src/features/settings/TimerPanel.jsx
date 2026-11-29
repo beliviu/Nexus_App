@@ -9,6 +9,12 @@ const lengths = [
   { key: 'longEvery', label: 'Long break after', unit: 'sessions' },
 ]
 
+const inkColors = [
+  { id: 'emerald', label: 'Emerald' },
+  { id: 'navy', label: 'Navy' },
+  { id: 'black', label: 'Ink black' },
+]
+
 const toggles = [
   { key: 'autoStartBreak', label: 'Start breaks automatically' },
   { key: 'autoStartFocus', label: 'Start focus automatically after a break' },
@@ -39,7 +45,24 @@ export default function TimerPanel() {
 
   return (
     <>
-      <div className="productivity-form">
+      <span className="settings-label">Timer style</span>
+      <div className="segmented" role="radiogroup" aria-label="Timer style">
+        <button aria-checked={settings.style === 'ink'} onClick={() => updateSettings({ style: 'ink' })} role="radio" type="button">Ink</button>
+        <button aria-checked={settings.style === 'sun'} onClick={() => updateSettings({ style: 'sun' })} role="radio" type="button">Sun</button>
+      </div>
+      {settings.style === 'ink' && (
+        <>
+          <span className="settings-label">Ink color</span>
+          <div className="ink-swatches" role="radiogroup" aria-label="Ink color">
+            {inkColors.map((item) => (
+              <button aria-checked={settings.inkColor === item.id} className={`ink-swatch is-${item.id}`} key={item.id} onClick={() => updateSettings({ inkColor: item.id })} role="radio" type="button">
+                <span aria-hidden="true" />{item.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="productivity-form timer-lengths">
         {lengths.map((item) => (
           <label key={item.key}>
             <span>{item.label}</span>

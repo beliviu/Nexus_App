@@ -14,7 +14,7 @@ Without both Supabase frontend settings, the app runs in **local demo mode**. Pr
 ## Features
 
 - Home: greeting, daily focus, today's schedule and tasks, progress, a weekly habit tracker, and quick actions.
-- Sun timer (header icon): a Pomodoro timer where the sun crosses your chosen scenery during focus and the moon shows during breaks. Each finished session plants a tree. Sessions are stored in this browser only. If a phone locks or closes the app, the end alert appears when it is opened again.
+- Ink Focus (header icon): a full-screen Pomodoro timer. Ink drifts through a glass bowl as the session runs, settles when it is paused or done, and clears during the break. Ink color (emerald, navy, ink black) and an alternative Sun style, where the sun crosses your scenery, are in Settings. Sessions are stored in this browser only. If a phone locks or closes the app, the end alert appears when it is opened again.
 - Settings (gear icon): theme, scenery, focus timer, phone reminders, name, password, and sign out.
 - Scenery: choose mountain, beach, forest, garden, or rice field in Settings (saved per device). The sky, sun, and moon follow local time; sunrise is fixed at 05:30 and sunset at 18:00.
 - Quick capture (button, or Ctrl+J): type or speak one sentence in Indonesian or English and review the tasks, events, expenses, income, and notes it produces. Needs Supabase and Gemini. Voice input uses the browser's speech service.

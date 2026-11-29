@@ -14,6 +14,8 @@ export const settingChoices = {
   shortMinutes: [3, 5, 10, 15],
   longMinutes: [10, 15, 20, 30],
   longEvery: [2, 3, 4, 5, 6],
+  style: ['ink', 'sun'],
+  inkColor: ['emerald', 'navy', 'black'],
 }
 
 export const defaultSettings = {
@@ -27,6 +29,8 @@ export const defaultSettings = {
   vibrate: true,
   notify: false,
   keepAwake: false,
+  style: 'ink',
+  inkColor: 'emerald',
 }
 
 export const initialState = {
@@ -138,7 +142,16 @@ export function focusStats(history, now = new Date()) {
   const todays = history.filter((entry) => entry.date === today)
   const week = history.filter((entry) => entry.date >= firstDay && entry.date <= today)
   const minutes = (entries) => entries.reduce((total, entry) => total + entry.minutes, 0)
-  return { todaySessions: todays.length, todayMinutes: minutes(todays), weekMinutes: minutes(week) }
+  // Days in a row with at least one session, counting today once it has one.
+  const days = new Set(history.map((entry) => entry.date))
+  const cursor = new Date(now)
+  if (!days.has(today)) cursor.setDate(cursor.getDate() - 1)
+  let streak = 0
+  while (days.has(getLocalDateKey(cursor))) {
+    streak += 1
+    cursor.setDate(cursor.getDate() - 1)
+  }
+  return { todaySessions: todays.length, todayMinutes: minutes(todays), weekMinutes: minutes(week), streak }
 }
 
 export function formatCountdown(milliseconds) {
