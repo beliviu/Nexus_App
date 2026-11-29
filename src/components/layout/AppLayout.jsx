@@ -7,10 +7,11 @@ import useTheme from '../../hooks/useTheme.js'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
 import { useProductivity } from '../../features/productivity/ProductivityContext.jsx'
 import { CaptureProvider } from '../../features/capture/CaptureContext.jsx'
+import { FocusProvider } from '../../features/focus/FocusContext.jsx'
 import { disableReminders } from '../../services/push/push.js'
 
 export default function AppLayout() {
-  const { theme, setTheme, toggleTheme } = useTheme()
+  const { theme, setTheme } = useTheme()
   const { user, mode: authMode, signOut } = useAuth()
   const { error } = useProductivity()
   const [signOutError, setSignOutError] = useState('')
@@ -28,25 +29,22 @@ export default function AppLayout() {
   }
 
   return (
-    <CaptureProvider>
-      <div className="app-shell">
-        <Sidebar user={accountUser} theme={theme} onSetTheme={setTheme} onSignOut={handleSignOut} />
-        <div className="app-main">
-          <Header
-            theme={theme}
-            onToggleTheme={toggleTheme}
-            onSignOut={handleSignOut}
-            isAuthenticated={Boolean(accountUser)}
-          />
-          {(error || signOutError) && (
-            <div className="app-error-banner" role="alert">{signOutError || error}</div>
-          )}
-          <main className="page-content">
-            <Outlet />
-          </main>
+    <FocusProvider>
+      <CaptureProvider>
+        <div className="app-shell">
+          <Sidebar user={accountUser} />
+          <div className="app-main">
+            <Header />
+            {(error || signOutError) && (
+              <div className="app-error-banner" role="alert">{signOutError || error}</div>
+            )}
+            <main className="page-content">
+              <Outlet context={{ theme, setTheme, onSignOut: handleSignOut }} />
+            </main>
+          </div>
+          <BottomNavigation />
         </div>
-        <BottomNavigation />
-      </div>
-    </CaptureProvider>
+      </CaptureProvider>
+    </FocusProvider>
   )
 }

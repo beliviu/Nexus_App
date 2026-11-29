@@ -10,6 +10,7 @@ import GrowthPage from '../features/growth/pages/GrowthPage.jsx'
 import KnowledgePage from '../features/knowledge/pages/KnowledgePage.jsx'
 import PlannerPage from '../features/planner/pages/PlannerPage.jsx'
 import { ProductivityProvider } from '../features/productivity/ProductivityContext.jsx'
+import SettingsPage from '../features/settings/SettingsPage.jsx'
 
 function NotFoundPage() {
   return (
@@ -64,6 +65,7 @@ function AppRoutes() {
         <Route path="analytics" element={<AnalyticsPage />} />
         <Route path="knowledge" element={<KnowledgePage />} />
         <Route path="finance" element={<FinancePage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

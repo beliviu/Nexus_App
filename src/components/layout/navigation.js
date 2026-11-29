@@ -19,5 +19,6 @@ export const navigationItems = [
 ]
 
 export function getPageName(pathname) {
+  if (pathname === '/settings') return 'Settings'
   return navigationItems.find((item) => item.to === pathname)?.label ?? 'Home'
 }

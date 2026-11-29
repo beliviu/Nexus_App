@@ -14,7 +14,9 @@ Without both Supabase frontend settings, the app runs in **local demo mode**. Pr
 ## Features
 
 - Home: greeting, daily focus, today's schedule and tasks, progress, a weekly habit tracker, and quick actions.
-- Scenery: choose mountain, beach, forest, garden, or rice field on Home (saved per device). The sky, sun, and moon follow local time; sunrise is fixed at 05:30 and sunset at 18:00.
+- Sun timer (header icon): a Pomodoro timer where the sun crosses your chosen scenery during focus and the moon shows during breaks. Each finished session plants a tree. Sessions are stored in this browser only. If a phone locks or closes the app, the end alert appears when it is opened again.
+- Settings (gear icon): theme, scenery, focus timer, phone reminders, name, password, and sign out.
+- Scenery: choose mountain, beach, forest, garden, or rice field in Settings (saved per device). The sky, sun, and moon follow local time; sunrise is fixed at 05:30 and sunset at 18:00.
 - Quick capture (button, or Ctrl+J): type or speak one sentence in Indonesian or English and review the tasks, events, expenses, income, and notes it produces. Needs Supabase and Gemini. Voice input uses the browser's speech service.
 - What to do now: next event countdown, a suggested task with its reason, deadlines for the next 7 days, and **Plan my day**, which fills free time without using AI.
 - Weekly events (up to 16 weeks), with deletion of one occurrence or the whole series.
@@ -79,7 +81,7 @@ Reminders need a deployed `send-reminders` function, a schedule that calls it, a
 
 4. Set `VITE_VAPID_PUBLIC_KEY` to the **public** key in `.env.local` and in the hosting provider, then rebuild or redeploy.
 5. In the Supabase SQL Editor, run `docs/reminders-cron.example.sql` after filling in its placeholders. Do not commit the filled-in copy.
-6. In the app, open the bell icon, choose **Phone reminders**, and turn them on. On iPhone, add NEXUS to the Home Screen first.
+6. In the app, open **Settings → Phone reminders** and turn them on. On iPhone, add NEXUS to the Home Screen first.
 
 Reminders arrive within about five minutes of their set time. Signing out turns them off for that device.
 

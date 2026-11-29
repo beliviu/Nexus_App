@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { LogOut, Moon, Search, Sparkle, Sun } from 'lucide-react'
-import { Link, useLocation } from 'react-router-dom'
+import { Search, Settings, Sparkle } from 'lucide-react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import FocusButton from '../../features/focus/FocusButton.jsx'
 import NotificationMenu from '../../features/notifications/NotificationMenu.jsx'
 import SearchDialog from '../../features/search/SearchDialog.jsx'
 import { getPageName } from './navigation.js'
 
-export default function Header({ theme, onToggleTheme, onSignOut, isAuthenticated }) {
+export default function Header() {
   const location = useLocation()
   const [searching, setSearching] = useState(false)
 
@@ -37,20 +38,11 @@ export default function Header({ theme, onToggleTheme, onSignOut, isAuthenticate
           <span>Search</span>
           <kbd>Ctrl K</kbd>
         </button>
+        <FocusButton />
         <NotificationMenu />
-        <button
-          className="icon-button mobile-only"
-          type="button"
-          onClick={onToggleTheme}
-          aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-        >
-          {theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
-        </button>
-        {isAuthenticated && (
-          <button className="icon-button mobile-only" type="button" onClick={onSignOut} aria-label="Sign out">
-            <LogOut size={16} />
-          </button>
-        )}
+        <NavLink className="icon-button" to="/settings" aria-label="Settings" title="Settings">
+          <Settings size={18} />
+        </NavLink>
       </div>
       {searching && <SearchDialog onClose={() => setSearching(false)} />}
     </header>

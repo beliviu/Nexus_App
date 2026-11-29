@@ -1,9 +1,10 @@
 import { scenes } from '../scenery/scenes.jsx'
 import { getSky } from '../scenery/sky.js'
 
-// Decorative nature scene. The sky, sun, and moon follow the time of day.
-export default function Landscape({ scene = 'mountain', now = new Date() }) {
-  const { phase, body, progress, altitude } = getSky(now)
+// Decorative nature scene. The sky, sun, and moon follow the time of day,
+// unless a caller (the focus timer) supplies its own sky.
+export default function Landscape({ scene = 'mountain', now = new Date(), sky }) {
+  const { phase, body, progress, altitude } = sky ?? getSky(now)
   const { Land } = scenes.find((item) => item.id === scene) ?? scenes[0]
 
   return (

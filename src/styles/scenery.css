@@ -139,22 +139,6 @@
 
 .hero-focus-icon { color: var(--hero-text); }
 
-.scene-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 12px;
-  padding: 5px 12px;
-  border: 1px solid var(--glass-border);
-  border-radius: 999px;
-  background: var(--glass);
-  backdrop-filter: blur(12px);
-  color: var(--hero-text);
-  font-size: 13px;
-  font-weight: 600;
-  text-shadow: none;
-}
-
 .scene-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

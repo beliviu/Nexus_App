@@ -22,9 +22,5 @@ export default function useTheme() {
     }
   }, [theme])
 
-  function toggleTheme() {
-    setTheme((currentTheme) => currentTheme === 'light' ? 'dark' : 'light')
-  }
-
-  return { theme, setTheme, toggleTheme }
+  return { theme, setTheme }
 }

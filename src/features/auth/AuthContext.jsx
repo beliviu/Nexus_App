@@ -127,6 +127,17 @@ export function AuthProvider({ children }) {
     setRecovering(false)
   }
 
+  async function updateDisplayName(displayName) {
+    const client = await getSupabaseClient()
+    if (!client) throw new Error('Supabase authentication is not configured.')
+    const normalizedName = displayName.trim()
+    if (!normalizedName || normalizedName.length > 80) {
+      throw new Error('Your name is required and must be 80 characters or fewer.')
+    }
+    const { error } = await client.auth.updateUser({ data: { display_name: normalizedName } })
+    if (error) throw new Error(error.message)
+  }
+
   async function signOut() {
     const client = await getSupabaseClient()
     if (!client) return
@@ -146,6 +157,7 @@ export function AuthProvider({ children }) {
     recovering,
     requestPasswordReset,
     updatePassword,
+    updateDisplayName,
   }), [session, loading, authError, recovering])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

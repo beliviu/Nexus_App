@@ -1,0 +1,233 @@
+/* ---------- Header and sidebar entry points ---------- */
+
+.topbar-actions .icon-button.active { background: var(--accent-soft); color: var(--accent-strong); }
+
+.focus-pill {
+  display: inline-flex;
+  height: 34px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-strong);
+  color: var(--on-accent);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.focus-pill.is-break { background: var(--sage); }
+.focus-pill.is-paused { background: var(--surface-3); color: var(--text-2); }
+
+a.profile-row {
+  border-radius: 0 0 12px 12px;
+  transition: background .2s var(--ease);
+}
+
+a.profile-row:hover { background: var(--sidebar-hover); }
+a.profile-row > svg { flex-shrink: 0; }
+
+/* ---------- Sun timer ---------- */
+
+.focus-dialog { width: min(540px, calc(100vw - 24px)); }
+.focus-heading-actions { display: flex; gap: 2px; }
+
+.segmented.focus-modes {
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 14px;
+}
+
+.focus-stage {
+  position: relative;
+  height: 300px;
+  overflow: hidden;
+  border-radius: 20px;
+}
+
+/* A wide arc so the sun's position reads as time passed. */
+.focus-stage .scenery {
+  --from: 5%;
+  --span: 78%;
+  --horizon: 48%;
+  --rise: 40%;
+  --body-size: 46px;
+}
+
+.focus-stage .scenery-cloud { display: none; }
+
+.focus-clock {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  display: grid;
+  min-width: 220px;
+  justify-items: center;
+  padding: 10px 22px 14px;
+  border: 1px solid rgb(255 255 255 / 55%);
+  border-radius: 20px;
+  background: rgb(255 255 255 / 76%);
+  backdrop-filter: blur(14px);
+  color: #22202e;
+  transform: translateX(-50%);
+}
+
+.focus-stage[data-phase="dusk"] .focus-clock,
+.focus-stage[data-phase="night"] .focus-clock {
+  border-color: rgb(255 255 255 / 14%);
+  background: rgb(18 16 40 / 66%);
+  color: #f7f5ff;
+}
+
+.focus-clock strong {
+  font-size: 52px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: .01em;
+  line-height: 1.1;
+}
+
+.focus-clock span { font-size: 13px; font-weight: 600; opacity: .8; }
+
+.focus-progress {
+  width: 100%;
+  height: 5px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(127 120 160 / 28%);
+}
+
+.focus-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: currentcolor;
+  transition: width .5s linear;
+}
+
+.focus-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 18px 0;
+}
+
+.focus-main-button {
+  display: inline-flex;
+  min-width: 150px;
+  height: 52px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-strong);
+  box-shadow: 0 12px 26px -12px rgb(60 45 120 / 70%);
+  color: var(--on-accent);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.focus-side-button {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-2);
+}
+
+.focus-side-button:disabled { opacity: .4; }
+
+.focus-task {
+  display: grid;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.focus-task select {
+  height: 42px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.focus-harvest {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  text-align: center;
+}
+
+.focus-trees {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--sage);
+}
+
+.focus-trees .is-empty { color: var(--border-strong); }
+.focus-harvest p { margin: 6px 0 0; color: var(--text-2); font-size: 13px; }
+
+/* ---------- Settings ---------- */
+
+.settings-section { scroll-margin-top: 80px; }
+
+.settings-label {
+  display: block;
+  margin: 4px 0 8px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.segmented + .settings-label { margin-top: 20px; }
+.segmented button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+
+.settings-note { margin: 12px 0; color: var(--text-3); font-size: 13px; }
+.settings-toggles { margin-top: 16px; }
+
+.settings-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.settings-inline-form label { display: grid; min-width: 180px; flex: 1; gap: 6px; }
+.settings-inline-form label span { color: var(--text-2); font-size: 13px; font-weight: 600; }
+
+.settings-inline-form input {
+  height: 40px;
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.settings-sign-out { margin-top: 8px; color: var(--warn); }
+
+@media (max-width: 560px) {
+  .focus-stage { height: 260px; }
+  .focus-clock strong { font-size: 44px; }
+}
+
+@media (max-width: 380px) {
+  .topbar-actions { gap: 0; }
+  .mobile-brand span { display: none; }
+}
