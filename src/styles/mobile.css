@@ -422,18 +422,3 @@
   .focus-main-button { height: 48px; }
   .focus-harvest { margin-top: 10px; padding: 10px 12px; }
 }
-
-/* Ink timer on phones: the play controls sit right under the bowl, ahead
-   of the stats and task cards, so Start is on screen without scrolling. */
-@media (max-width: 860px) {
-  .ink-room { grid-template-rows: repeat(7, auto); }
-  .ink-stage { display: contents; }
-
-  .ink-room > .ink-top { grid-row: 1; }
-  .ink-room > .ink-modes { grid-row: 2; }
-  .ink-centre { grid-row: 3; margin-top: 8px; }
-  .ink-bottom { grid-row: 4; margin-top: 2px; }
-  .ink-finished { grid-row: 5; }
-  .ink-stats { grid-row: 6; margin-top: 12px; }
-  .ink-task { grid-row: 7; margin-top: 6px; }
-}

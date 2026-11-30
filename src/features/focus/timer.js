@@ -14,8 +14,7 @@ export const settingChoices = {
   shortMinutes: [3, 5, 10, 15],
   longMinutes: [10, 15, 20, 30],
   longEvery: [2, 3, 4, 5, 6],
-  style: ['ink', 'sun'],
-  inkColor: ['emerald', 'navy', 'black'],
+  style: ['hourglass', 'sun'],
 }
 
 export const defaultSettings = {
@@ -29,8 +28,7 @@ export const defaultSettings = {
   vibrate: true,
   notify: false,
   keepAwake: false,
-  style: 'ink',
-  inkColor: 'emerald',
+  style: 'hourglass',
 }
 
 export const initialState = {
@@ -49,7 +47,8 @@ export const initialState = {
 export function readSettings(value) {
   const settings = { ...defaultSettings }
   Object.keys(settings).forEach((key) => {
-    const stored = value?.[key]
+    // The hourglass replaced the ink bowl; keep that choice for old settings.
+    const stored = key === 'style' && value?.style === 'ink' ? 'hourglass' : value?.[key]
     if (settingChoices[key] ? settingChoices[key].includes(stored) : typeof stored === 'boolean') {
       settings[key] = stored
     }

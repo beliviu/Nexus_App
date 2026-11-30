@@ -8,7 +8,7 @@ import './styles/assistant-tools.css'
 import './styles/review.css'
 import './styles/scenery.css'
 import './styles/focus.css'
-import './styles/ink.css'
+import './styles/hourglass.css'
 import './styles/mobile.css'
 import { registerServiceWorker } from './services/push/push.js'
 
