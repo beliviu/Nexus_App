@@ -24,7 +24,7 @@ function preview(note) {
 }
 
 export default function KnowledgePage() {
-  const { notes, loading, saving, createNote, updateNote, removeNote } = useProductivity()
+  const { notes, loading, saving, createNote, updateNote, removeNote, moveNotes } = useProductivity()
   const location = useLocation()
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState(null)
@@ -226,7 +226,21 @@ export default function KnowledgePage() {
       </div>
 
       {view === 'board' ? (
-        <StickyBoard notes={sortedNotes} onNew={startNewNote} onOpen={openFromBoard} />
+        <>
+          {error && <p className="form-message form-message-error" role="alert">{error}</p>}
+          <StickyBoard
+            notes={sortedNotes}
+            onMove={(moves) => {
+              setError('')
+              return moveNotes(moves).catch((moveError) => {
+                setError(`Could not move the sticky: ${moveError.message}`)
+                throw moveError
+              })
+            }}
+            onNew={startNewNote}
+            onOpen={openFromBoard}
+          />
+        </>
       ) : (
       <div className="knowledge-layout">
         <aside className="card notes-panel">

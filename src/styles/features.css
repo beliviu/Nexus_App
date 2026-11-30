@@ -283,12 +283,35 @@
 
 .heading-actions .segmented { width: 170px; }
 
+/* A free board: stickies sit where they were dropped. It scrolls when a
+   layout is wider than the screen. */
+.board-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 12px;
+}
+
+.board-tidy { display: inline-flex; align-items: center; gap: 6px; height: 36px; font-size: 13.5px; }
+.board-tip { margin-left: auto; color: var(--text-3); font-size: 12.5px; }
+
+.board-canvas { position: relative; }
+
+.board-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--text-3);
+  font-size: 14px;
+}
+
 .sticky-board {
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 30px 24px;
-  padding: 34px 28px;
+  overflow: auto;
+  overscroll-behavior-x: contain;
   border: 1px solid var(--border);
   border-radius: 22px;
   background-color: var(--board);
@@ -361,6 +384,7 @@
   min-height: 200px;
   flex-direction: column;
   gap: 8px;
+  overflow: hidden;
   padding: 30px 18px 20px;
   border: 0;
   border-radius: 3px 3px 22px 3px;
@@ -370,6 +394,24 @@
   transform: rotate(var(--tilt, 0deg));
   transition: transform .3s var(--ease), box-shadow .3s var(--ease);
 }
+
+.board-canvas .sticky-note {
+  position: absolute;
+  min-height: 0;
+  cursor: grab;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+/* Picked up: straightened, lifted, and following the pointer exactly. */
+.board-canvas .sticky-note.is-moving {
+  z-index: 1;
+  box-shadow: 0 4px 8px rgb(0 0 0 / 12%), 0 28px 44px -14px rgb(20 15 40 / 55%);
+  cursor: grabbing;
+  transform: rotate(0deg) scale(1.04);
+}
+
+.sticky-board.is-dragging { cursor: grabbing; }
 
 .sticky-note:hover {
   z-index: 1;
@@ -924,13 +966,6 @@
   .calendar-frame.is-week > * { min-width: 680px; }
   .calendar-scroll { max-height: 460px; }
 
-  .sticky-board {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 24px 16px;
-    padding: 26px 16px;
-  }
-
-  .sticky-note { min-height: 160px; }
   .color-swatches { gap: 4px; margin-right: 2px; }
   .swatch { width: 18px; height: 18px; }
 }

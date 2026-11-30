@@ -4,6 +4,7 @@ import {
   validateGoal,
   validateHabit,
   validateNote,
+  validateNotePosition,
   validateSchedule,
   validateTask,
   validateTransaction,
@@ -102,6 +103,10 @@ function updateLocalRecord(collection, id, updates) {
     [collection]: data[collection].map((record) => {
       if (record.id !== id) return record
       updatedRecord = withCompletionTime(collection, { ...record, ...updates }, record)
+      // Like the notes trigger: moving a sticky is not an edit.
+      if (collection === 'notes' && !['title', 'content', 'pinned', 'color'].some((field) => field in updates)) {
+        updatedRecord.updated_at = record.updated_at
+      }
       return updatedRecord
     }),
   }))
@@ -302,6 +307,18 @@ export function createNote(input, userId) {
 
 export function updateNote(id, input, userId) {
   return updateRecord('notes', 'notes', id, validateNote(input), userId)
+}
+
+// Moves stickies on the board. Only the position is written, so a move
+// never counts as an edit of the note.
+export async function moveNotes(moves, userId) {
+  const updates = moves.map(({ id, ...position }) => ({ id, position: validateNotePosition(position) }))
+  if (supabaseConfigState === 'demo') return updates.map(({ id, position }) => updateLocalRecord('notes', id, position))
+  const client = await requireSupabaseUser(userId)
+  const results = await Promise.all(updates.map(({ id, position }) =>
+    client.from('notes').update(position).eq('id', id).select('id').single()))
+  results.forEach(({ error }) => throwOnSupabaseError(error, 'Moving notes'))
+  return results.map(({ data }) => data)
 }
 
 export function removeNote(id, userId) {

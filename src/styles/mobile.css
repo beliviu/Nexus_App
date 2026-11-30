@@ -425,17 +425,11 @@
 
 /* ---------- Knowledge board ---------- */
 
-/* Two columns on phones: smaller stickies, and strings cross the board
-   instead of running down one line through every note. */
+/* Phones draw the board smaller (see StickyBoard scaleFor); the text
+   stays readable instead of shrinking with it. */
 @media (max-width: 560px) {
-  .sticky-board {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px 12px;
-    padding: 24px 12px;
-  }
-
-  .sticky-note { min-height: 150px; padding: 26px 12px 16px; }
-  .sticky-new { grid-column: 1 / -1; min-height: 64px; flex-direction: row; }
-  .sticky-note strong { font-size: 14px; }
-  .sticky-body { font-size: 12.5px; -webkit-line-clamp: 6; }
+  .board-canvas .sticky-note { gap: 5px; padding: 22px 10px 10px; }
+  .board-canvas .sticky-note strong { font-size: 13.5px; line-height: 1.25; }
+  .board-canvas .sticky-body { font-size: 12px; line-height: 1.45; -webkit-line-clamp: 5; }
+  .board-tip { width: 100%; margin-left: 0; }
 }
