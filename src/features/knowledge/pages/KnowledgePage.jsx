@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, BookOpen, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react'
+import { ArrowLeft, BookOpen, MoreHorizontal, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
+import useMediaQuery from '../../../hooks/useMediaQuery.js'
 import { noteColors } from '../../../lib/productivityValidation.js'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
 import StickyBoard, { stickyColor } from '../components/StickyBoard.jsx'
@@ -31,6 +32,28 @@ export default function KnowledgePage() {
   const [error, setError] = useState('')
   const [view, setView] = useState('board')
   const titleRef = useRef(null)
+  // Phones get a short toolbar; colour, pin and delete move into a menu.
+  const compact = useMediaQuery('(max-width: 860px)')
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef(null)
+
+  useEffect(() => setMenuOpen(false), [selectedId])
+
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    function handlePointerDown(event) {
+      if (!menuRef.current?.contains(event.target)) setMenuOpen(false)
+    }
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [menuOpen])
 
   const sortedNotes = useMemo(() => [...notes].sort((left, right) =>
     Number(right.pinned) - Number(left.pinned)
@@ -134,6 +157,21 @@ export default function KnowledgePage() {
 
   const editorOpen = selectedId !== null
   const draftColor = draft.color ?? (selectedId && selectedId !== 'new' ? stickyColor({ id: selectedId }) : 'yellow')
+  const swatches = (
+    <div className="color-swatches" role="radiogroup" aria-label="Sticky color">
+      {noteColors.map((color) => (
+        <button
+          aria-checked={draftColor === color}
+          aria-label={`${color} sticky`}
+          className={`swatch sticky-${color}`}
+          key={color}
+          onClick={() => pickColor(color)}
+          role="radio"
+          type="button"
+        />
+      ))}
+    </div>
+  )
 
   return (
     <div className={`module-page knowledge-page${editorOpen && view === 'notes' ? ' is-editing' : ''}`}>
@@ -189,24 +227,37 @@ export default function KnowledgePage() {
                 <span className="note-status">
                   {saving ? 'Saving…' : dirty ? 'Unsaved changes' : editedLabel(selectedNote?.updated_at)}
                 </span>
-                <div className="color-swatches" role="radiogroup" aria-label="Sticky color">
-                  {noteColors.map((color) => (
-                    <button
-                      aria-checked={draftColor === color}
-                      aria-label={`${color} sticky`}
-                      className={`swatch sticky-${color}`}
-                      key={color}
-                      onClick={() => pickColor(color)}
-                      role="radio"
-                      type="button"
-                    />
-                  ))}
-                </div>
-                <button className="icon-button" onClick={togglePin} type="button" aria-label={draft.pinned ? 'Unpin note' : 'Pin note'} aria-pressed={draft.pinned}>
-                  {draft.pinned ? <PinOff size={16} /> : <Pin size={16} />}
-                </button>
-                <button className="icon-button" onClick={handleDelete} type="button" aria-label="Delete note"><Trash2 size={16} /></button>
-                <button className="secondary-button" disabled={!dirty || saving} onClick={() => save()} type="button">Save</button>
+                {compact ? (
+                  <>
+                    <button className="secondary-button" disabled={!dirty || saving} onClick={() => save()} type="button">Save</button>
+                    <div className="note-menu" ref={menuRef}>
+                      <button aria-expanded={menuOpen} aria-label="Note options" className="icon-button" onClick={() => setMenuOpen((open) => !open)} type="button">
+                        <MoreHorizontal size={18} />
+                      </button>
+                      {menuOpen && (
+                        <div className="note-menu-panel">
+                          <span className="note-menu-label">Colour</span>
+                          {swatches}
+                          <button className="note-menu-item" onClick={() => { setMenuOpen(false); togglePin() }} type="button">
+                            {draft.pinned ? <PinOff size={16} /> : <Pin size={16} />} {draft.pinned ? 'Unpin note' : 'Pin note'}
+                          </button>
+                          <button className="note-menu-item is-danger" onClick={() => { setMenuOpen(false); handleDelete() }} type="button">
+                            <Trash2 size={16} /> Delete note
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {swatches}
+                    <button className="icon-button" onClick={togglePin} type="button" aria-label={draft.pinned ? 'Unpin note' : 'Pin note'} aria-pressed={draft.pinned}>
+                      {draft.pinned ? <PinOff size={16} /> : <Pin size={16} />}
+                    </button>
+                    <button className="icon-button" onClick={handleDelete} type="button" aria-label="Delete note"><Trash2 size={16} /></button>
+                    <button className="secondary-button" disabled={!dirty || saving} onClick={() => save()} type="button">Save</button>
+                  </>
+                )}
               </div>
               {error && <p className="inline-form-error" role="alert">{error}</p>}
               <input
@@ -228,7 +279,7 @@ export default function KnowledgePage() {
                 placeholder="Start writing…"
                 value={draft.content}
               />
-              <p className="note-hint">Saves when you leave the editor · Ctrl+S to save now</p>
+              <p className="note-hint">{compact ? 'Saves when you leave the editor' : 'Saves when you leave the editor · Ctrl+S to save now'}</p>
             </>
           ) : (
             <div className="note-empty">

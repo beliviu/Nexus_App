@@ -303,3 +303,86 @@
     font-size: 14px;
   }
 }
+
+/* ---------- Knowledge editor ---------- */
+
+@media (max-width: 860px) {
+  /* Writing gets the whole screen: no tab bar or capture button over it. */
+  body:has(.knowledge-page.is-editing) :is(.bottom-navigation, .capture-fab) { display: none; }
+  body:has(.knowledge-page.is-editing) .page-content { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .knowledge-page.is-editing .note-editor { min-height: calc(100vh - 94px); }
+
+  /* Back, status, Save and the options menu stay in reach while writing. */
+  .note-toolbar {
+    position: sticky;
+    top: 58px;
+    z-index: 5;
+    flex-wrap: nowrap;
+    margin: -12px -18px 4px;
+    padding: 10px 12px 10px 8px;
+    border-radius: var(--radius) var(--radius) 0 0;
+    background: inherit;
+  }
+
+  .note-status {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .note-toolbar .secondary-button { height: 38px; padding: 0 16px; }
+
+  .note-menu { position: relative; }
+
+  .note-menu-panel {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 10;
+    display: grid;
+    width: 220px;
+    gap: 2px;
+    padding: 10px 8px 8px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: var(--shadow-lifted);
+    animation: rise .15s var(--ease) both;
+  }
+
+  .note-menu-label { padding: 0 8px; color: var(--text-3); font-size: 12px; font-weight: 500; }
+
+  .note-menu-panel .color-swatches {
+    display: flex;
+    gap: 10px;
+    margin: 0 0 6px;
+    padding: 8px 8px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .note-menu-panel .swatch { width: 28px; height: 28px; }
+
+  .note-menu-item {
+    display: flex;
+    height: 44px;
+    align-items: center;
+    gap: 10px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text);
+    font-size: 14.5px;
+    text-align: left;
+  }
+
+  .note-menu-item:active { background: var(--surface-2); }
+  .note-menu-item.is-danger { color: var(--warn); }
+}
+
+@supports (height: 100dvh) {
+  @media (max-width: 860px) {
+    .knowledge-page.is-editing .note-editor { min-height: calc(100dvh - 94px); }
+  }
+}
