@@ -15,6 +15,17 @@ export function noteTags(content) {
   return [...new Set([...content.matchAll(tagPattern)].map((match) => match[2].toLocaleLowerCase()))]
 }
 
+// Tags as written (#ProyekA stays #ProyekA), once each, for display.
+export function tagLabels(content) {
+  const seen = new Set()
+  return [...content.matchAll(tagPattern)].map((match) => match[2]).filter((tag) => {
+    const key = tag.toLocaleLowerCase()
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 // For previews: [[Title]] reads as plain Title.
 export function plainText(content) {
   return content.replace(linkPattern, '$1')

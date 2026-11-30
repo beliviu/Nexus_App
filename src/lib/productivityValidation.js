@@ -89,7 +89,43 @@ export function validateNote(input) {
     if (!noteColors.includes(input.color)) throw new Error('Choose a valid note color.')
     note.color = input.color
   }
+  // Board components (migration 10). Each is sent only when present.
+  if (input.kind !== undefined) {
+    if (!noteKinds.includes(input.kind)) throw new Error('Choose a valid board item type.')
+    note.kind = input.kind
+  }
+  if (input.mark !== undefined) {
+    if (input.mark !== null && !noteMarks.includes(input.mark)) throw new Error('Choose a valid marker.')
+    note.mark = input.mark
+  }
+  if (input.image_path !== undefined) note.image_path = validateImagePath(input.image_path)
+  if (input.details !== undefined) note.details = validateNoteDetails(input.details)
   return note
+}
+
+export const noteKinds = ['sticky', 'photo', 'clipping', 'person']
+export const noteMarks = ['circle', 'cross']
+
+// A storage path ("<user id>/<file>.jpg"), or in the local demo a small
+// inline image.
+function validateImagePath(value) {
+  if (value === null) return null
+  const path = String(value)
+  if (path.startsWith('data:image/') && path.length <= 400_000) return path
+  if (/^[0-9a-f-]{36}\/[\w.-]{1,120}$/i.test(path)) return path
+  throw new Error('That photo could not be attached. Try uploading it again.')
+}
+
+const detailLimits = { role: 80, contact: 120, source: 120 }
+
+function validateNoteDetails(value) {
+  const details = {}
+  Object.entries(detailLimits).forEach(([key, limit]) => {
+    const text = String(value?.[key] ?? '').trim()
+    if (text.length > limit) throw new Error(`${key[0].toUpperCase()}${key.slice(1)} must be ${limit} characters or fewer.`)
+    if (text) details[key] = text
+  })
+  return details
 }
 
 // A sticky's place on the Knowledge board; null clears it back to the grid.

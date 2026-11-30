@@ -1,44 +1,38 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { LayoutGrid, Pin, Plus } from 'lucide-react'
-import { noteColors } from '../../../lib/productivityValidation.js'
-import { noteConnections, plainText } from '../links.js'
+import { LayoutGrid, Plus } from 'lucide-react'
+import { noteConnections } from '../links.js'
+import { boardKinds, kindOf } from '../noteKinds.js'
+import BoardItem, { stickyColor } from './BoardItem.jsx'
 
-// Notes saved before colors existed get a stable color from their id.
-export function stickyColor(note) {
-  if (noteColors.includes(note.color)) return note.color
-  return noteColors[hashOf(note.id) % noteColors.length]
-}
-
-function hashOf(value) {
-  return [...String(value)].reduce((sum, character) => sum + character.charCodeAt(0), 0)
-}
+export { stickyColor }
 
 // Board units: positions are stored in these, so a layout made on a
 // laptop keeps its shape on a phone, where the board is drawn smaller.
-const noteWidth = 210
-const noteHeight = 200
+// Each grid slot fits the largest item; items sit centred in their slot.
+const cell = { width: 230, height: 250 }
 const gapX = 20
-const gapY = 30
+const gapY = 40
 const pad = 16
+const tagRoom = 34
 const maxCoord = 20000
 const pinOffset = 12
 const holdMs = 300
-const tilts = [-1.6, 1.1, -0.6, 1.7, -1.2, 0.5]
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value))
+const sizeOf = (note) => boardKinds[kindOf(note)]
 
 // Phones fit two columns; wider boards use real size.
 function scaleFor(width) {
   if (width >= 600) return 1
-  return clamp(width / (2 * noteWidth + gapX + 2 * pad), 0.55, 1)
+  return clamp(width / (2 * cell.width + gapX + 2 * pad), 0.55, 1)
 }
 
 function overlaps(a, b) {
-  return a.x < b.x + noteWidth + gapX / 2 && b.x < a.x + noteWidth + gapX / 2
-    && a.y < b.y + noteHeight + gapY / 2 && b.y < a.y + noteHeight + gapY / 2
+  return a.x < b.x + b.width + gapX / 2 && b.x < a.x + a.width + gapX / 2
+    && a.y < b.y + b.height + gapY / 2 && b.y < a.y + a.height + gapY / 2
 }
 
-// Placed notes keep their spot; the rest fill grid slots that are free.
+// Placed items keep their spot; the rest fill grid slots that are free.
 function layoutNotes(notes, overrides, columns) {
   const positions = {}
   const taken = []
@@ -46,20 +40,21 @@ function layoutNotes(notes, overrides, columns) {
     const override = overrides[note.id]
     if (override) positions[note.id] = override
     else if (note.board_x != null && note.board_y != null) positions[note.id] = { x: note.board_x, y: note.board_y }
-    if (positions[note.id]) taken.push(positions[note.id])
+    if (positions[note.id]) taken.push({ ...positions[note.id], ...sizeOf(note) })
   })
   let slot = 0
   notes.forEach((note) => {
     if (positions[note.id]) return
+    const size = sizeOf(note)
     for (;;) {
       const spot = {
-        x: pad + (slot % columns) * (noteWidth + gapX),
-        y: pad + Math.floor(slot / columns) * (noteHeight + gapY),
+        x: pad + (slot % columns) * (cell.width + gapX) + (cell.width - size.width) / 2,
+        y: pad + Math.floor(slot / columns) * (cell.height + gapY),
       }
       slot += 1
-      if (!taken.some((other) => overlaps(spot, other))) {
+      if (!taken.some((other) => overlaps({ ...spot, ...size }, other))) {
         positions[note.id] = spot
-        taken.push(spot)
+        taken.push({ ...spot, ...size })
         break
       }
     }
@@ -79,8 +74,9 @@ function stringPath(from, to) {
   return `M${from.x} ${from.y} Q${midX} ${midY} ${to.x} ${to.y}`
 }
 
-export default function StickyBoard({ notes, onOpen, onNew, onMove }) {
+export default function StickyBoard({ notes, onOpen, onAdd, onMove }) {
   const boardRef = useRef(null)
+  const addRef = useRef(null)
   const dragRef = useRef(null)
   const holdTimer = useRef(null)
   const keyTimer = useRef(null)
@@ -90,10 +86,11 @@ export default function StickyBoard({ notes, onOpen, onNew, onMove }) {
   const [dragging, setDragging] = useState(null)
   const [lifted, setLifted] = useState(null)
   const [active, setActive] = useState(null)
+  const [addOpen, setAddOpen] = useState(false)
 
   const scale = scaleFor(boardWidth)
   // The epsilon keeps an exact fit (two columns on a phone) from rounding down to one.
-  const columns = Math.max(1, Math.floor((boardWidth / scale - 2 * pad + gapX) / (noteWidth + gapX) + 1e-6))
+  const columns = Math.max(1, Math.floor((boardWidth / scale - 2 * pad + gapX) / (cell.width + gapX) + 1e-6))
   // Grid slots follow creation order (pinned first), so editing a note
   // never reshuffles the board.
   const ordered = useMemo(() => [...notes].sort((left, right) =>
@@ -106,10 +103,14 @@ export default function StickyBoard({ notes, onOpen, onNew, onMove }) {
     return placed
   }, [ordered, overrides, columns, dragging])
 
-  const bounds = Object.values(positions).reduce((edge, spot) => ({
-    right: Math.max(edge.right, spot.x + noteWidth + pad),
-    bottom: Math.max(edge.bottom, spot.y + noteHeight + pad),
-  }), { right: 0, bottom: noteHeight + 2 * pad })
+  const bounds = ordered.reduce((edge, note) => {
+    const spot = positions[note.id]
+    const size = sizeOf(note)
+    return {
+      right: Math.max(edge.right, spot.x + size.width + pad),
+      bottom: Math.max(edge.bottom, spot.y + size.height + tagRoom + pad),
+    }
+  }, { right: 0, bottom: cell.height + 2 * pad })
   const canvasWidth = Math.max(boardWidth, bounds.right * scale)
   const canvasHeight = bounds.bottom * scale
 
@@ -134,7 +135,7 @@ export default function StickyBoard({ notes, onOpen, onNew, onMove }) {
     })
   }, [notes])
 
-  // While a sticky is held, the page must not scroll under the finger.
+  // While an item is held, the page must not scroll under the finger.
   useEffect(() => {
     const board = boardRef.current
     const stopScroll = (event) => { if (dragRef.current?.armed) event.preventDefault() }
@@ -146,6 +147,18 @@ export default function StickyBoard({ notes, onOpen, onNew, onMove }) {
     window.clearTimeout(holdTimer.current)
     window.clearTimeout(keyTimer.current)
   }, [])
+
+  useEffect(() => {
+    if (!addOpen) return undefined
+    const close = (event) => { if (!addRef.current?.contains(event.target)) setAddOpen(false) }
+    const escape = (event) => { if (event.key === 'Escape') setAddOpen(false) }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [addOpen])
 
   function save(id, spot) {
     setOverrides((current) => ({ ...current, [id]: spot }))
@@ -160,13 +173,13 @@ export default function StickyBoard({ notes, onOpen, onNew, onMove }) {
 
   function handlePointerDown(event, note) {
     if (event.button !== 0) return
-    const origin = positions[note.id]
     dragRef.current = {
       id: note.id,
+      size: sizeOf(note),
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      origin,
+      origin: positions[note.id],
       // A mouse drags at once; a finger has to hold first so a swipe still scrolls.
       armed: event.pointerType !== 'touch',
       moved: false,
@@ -199,8 +212,8 @@ export default function StickyBoard({ notes, onOpen, onNew, onMove }) {
       event.currentTarget.setPointerCapture(event.pointerId)
     }
     drag.last = {
-      x: Math.round(clamp(drag.origin.x + dx / scale, 0, maxCoord - noteWidth)),
-      y: Math.round(clamp(drag.origin.y + dy / scale, 0, maxCoord - noteHeight)),
+      x: Math.round(clamp(drag.origin.x + dx / scale, 0, maxCoord - drag.size.width)),
+      y: Math.round(clamp(drag.origin.y + dy / scale, 0, maxCoord - drag.size.height)),
     }
     setDragging({ id: drag.id, ...drag.last })
   }
@@ -223,9 +236,10 @@ export default function StickyBoard({ notes, onOpen, onNew, onMove }) {
     event.preventDefault()
     const distance = event.shiftKey ? 60 : 12
     const from = positions[note.id]
+    const size = sizeOf(note)
     const spot = {
-      x: clamp(from.x + step[0] * distance, 0, maxCoord - noteWidth),
-      y: clamp(from.y + step[1] * distance, 0, maxCoord - noteHeight),
+      x: clamp(from.x + step[0] * distance, 0, maxCoord - size.width),
+      y: clamp(from.y + step[1] * distance, 0, maxCoord - size.height),
     }
     setOverrides((current) => ({ ...current, [note.id]: spot }))
     window.clearTimeout(keyTimer.current)
@@ -234,68 +248,77 @@ export default function StickyBoard({ notes, onOpen, onNew, onMove }) {
 
   function tidyUp() {
     const placed = notes.filter((note) => note.board_x != null || overrides[note.id])
-    if (!placed.length || !window.confirm('Put every sticky back in a tidy grid?')) return
+    if (!placed.length || !window.confirm('Put everything back in a tidy grid?')) return
     setOverrides({})
     // The page shows the error; nothing else to undo here.
     Promise.resolve(onMove(placed.map((note) => ({ id: note.id, board_x: null, board_y: null })))).catch(() => {})
   }
 
-  const pinAt = (id) => positions[id] && {
-    x: (positions[id].x + noteWidth / 2) * scale,
-    y: positions[id].y * scale + pinOffset,
+  // Pins go at the top centre, except on a person card, where the centre
+  // is the name: there the pin holds the photo.
+  const pinAt = (note) => positions[note.id] && {
+    x: (positions[note.id].x + (kindOf(note) === 'person' ? 50 : sizeOf(note).width / 2)) * scale,
+    y: positions[note.id].y * scale + pinOffset,
   }
+  const byId = new Map(ordered.map((note) => [note.id, note]))
   const touches = (edge) => active && (edge.from === active || edge.to === active)
   const hasPlaced = notes.some((note) => note.board_x != null) || Object.keys(overrides).length > 0
 
   return (
     <>
       <div className="board-toolbar">
-        <button className="secondary-button" onClick={onNew} type="button"><Plus size={16} /> New sticky</button>
+        <div className="board-add" ref={addRef}>
+          <button aria-expanded={addOpen} className="primary-button" onClick={() => setAddOpen((open) => !open)} type="button">
+            <Plus size={16} /> Add
+          </button>
+          {addOpen && (
+            <div className="board-add-menu" role="menu">
+              {Object.entries(boardKinds).map(([kind, { label, icon: Icon }]) => (
+                <button key={kind} onClick={() => { setAddOpen(false); onAdd(kind) }} role="menuitem" type="button">
+                  <span className={`board-add-icon is-${kind}`}><Icon size={17} strokeWidth={1.8} /></span>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         {hasPlaced && <button className="text-button board-tidy" onClick={tidyUp} type="button"><LayoutGrid size={15} /> Tidy up</button>}
-        <span className="board-tip">{matchMedia('(pointer: coarse)').matches ? 'Hold a sticky to move it' : 'Drag stickies to arrange them'}</span>
+        <span className="board-tip">{matchMedia('(pointer: coarse)').matches ? 'Hold an item to move it' : 'Drag items to arrange them'}</span>
       </div>
 
       <div className={`sticky-board${active ? ' has-active' : ''}${dragging ? ' is-dragging' : ''}`} ref={boardRef}>
         <div className="board-canvas" style={{ width: canvasWidth, height: canvasHeight, '--scale': scale }}>
-          {notes.map((note) => {
+          {ordered.map((note) => {
             const spot = positions[note.id]
-            if (!spot) return null
-            const moving = dragging?.id === note.id || lifted === note.id
+            const size = sizeOf(note)
             return (
-              <button
-                aria-label={`${note.title || 'Untitled'}. Arrow keys move it.`}
-                className={`sticky-note sticky-${stickyColor(note)}${moving ? ' is-moving' : ''}`}
+              <BoardItem
+                handlers={{
+                  onMouseEnter: () => setActive(note.id),
+                  onMouseLeave: () => setActive(null),
+                  onPointerCancel: (event) => finishDrag(event, true),
+                  onPointerDown: (event) => handlePointerDown(event, note),
+                  onPointerMove: handlePointerMove,
+                  onPointerUp: finishDrag,
+                }}
+                height={size.height}
                 key={note.id}
-                onBlur={() => setActive(null)}
-                onClick={() => {
+                moving={dragging?.id === note.id || lifted === note.id}
+                note={note}
+                onFocusChange={setActive}
+                onKeyMove={(event) => handleKeyDown(event, note)}
+                onOpen={() => {
                   if (skipClick.current) {
                     skipClick.current = false
                     return
                   }
                   onOpen(note)
                 }}
-                onContextMenu={(event) => event.preventDefault()}
-                onFocus={() => setActive(note.id)}
-                onKeyDown={(event) => handleKeyDown(event, note)}
-                onMouseEnter={() => setActive(note.id)}
-                onMouseLeave={() => setActive(null)}
-                onPointerCancel={(event) => finishDrag(event, true)}
-                onPointerDown={(event) => handlePointerDown(event, note)}
-                onPointerMove={handlePointerMove}
-                onPointerUp={finishDrag}
-                style={{
-                  left: spot.x * scale,
-                  top: spot.y * scale,
-                  width: noteWidth * scale,
-                  height: noteHeight * scale,
-                  '--tilt': `${tilts[hashOf(note.id) % tilts.length]}deg`,
-                }}
-                type="button"
-              >
-                {note.pinned && <Pin className="sticky-starred" size={14} aria-label="Pinned to the top" />}
-                <strong>{note.title || 'Untitled'}</strong>
-                <span className="sticky-body">{plainText(note.content) || 'Empty note'}</span>
-              </button>
+                scale={scale}
+                width={size.width}
+                x={spot.x}
+                y={spot.y}
+              />
             )
           })}
 
@@ -308,14 +331,14 @@ export default function StickyBoard({ notes, onOpen, onNew, onMove }) {
               </radialGradient>
             </defs>
             {edges.map((edge) => {
-              const from = pinAt(edge.from)
-              const to = pinAt(edge.to)
+              const from = pinAt(byId.get(edge.from))
+              const to = pinAt(byId.get(edge.to))
               if (!from || !to) return null
               const state = active ? (touches(edge) ? ' is-active' : ' is-dim') : ''
               return <path className={`board-string is-${edge.kind}${state}`} d={stringPath(from, to)} key={`${edge.from}-${edge.to}`} />
             })}
-            {notes.map((note) => {
-              const pin = pinAt(note.id)
+            {ordered.map((note) => {
+              const pin = pinAt(note)
               return pin && (
                 <g className="board-pin" key={note.id} transform={`translate(${pin.x} ${pin.y})`}>
                   <ellipse cx="1.5" cy="3.5" rx="6" ry="3" />
@@ -325,7 +348,7 @@ export default function StickyBoard({ notes, onOpen, onNew, onMove }) {
             })}
           </svg>
 
-          {notes.length === 0 && <p className="board-empty">No stickies yet. Add one to start your board.</p>}
+          {notes.length === 0 && <p className="board-empty">Nothing here yet. Use Add to pin your first idea.</p>}
         </div>
       </div>
       <p className="board-hint">
