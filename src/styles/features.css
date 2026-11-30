@@ -10,7 +10,9 @@
 
   --sticky-yellow: #fcefb4; --sticky-pink: #fbdbe2; --sticky-blue: #d8e9f8;
   --sticky-green: #dcefdc; --sticky-lavender: #e7e1f8; --sticky-ink: #2d2a33;
-  --board: var(--surface-2);
+  --board: #e4e2dc;
+  --board-dot: rgb(40 36 30 / 13%);
+  --string: #c9362b;
 
   --leaf: #79b08c; --stem: #5f8f70; --petal: #a99ce6; --bloom-center: #f1cd6a;
   --seed: #8a6a52; --pot: #cf987b; --pot-rim: #bb8164;
@@ -24,6 +26,9 @@
 
   --sticky-yellow: #e6d68f; --sticky-pink: #e5bcc7; --sticky-blue: #b8d2ea;
   --sticky-green: #bddcbf; --sticky-lavender: #ccc2ec; --sticky-ink: #25222b;
+  --board: #17161c;
+  --board-dot: rgb(255 255 255 / 7%);
+  --string: #e0493c;
 
   --leaf: #6fa883; --stem: #5b8c6c; --petal: #b3a8ec;
   --pot: #a5715a; --pot-rim: #8f604b;
@@ -279,6 +284,7 @@
 .heading-actions .segmented { width: 170px; }
 
 .sticky-board {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 30px 24px;
@@ -286,8 +292,67 @@
   border: 1px solid var(--border);
   border-radius: 22px;
   background-color: var(--board);
-  background-image: radial-gradient(var(--border-strong) 1px, transparent 1.2px);
+  background-image: radial-gradient(var(--board-dot) 1px, transparent 1.2px);
   background-size: 22px 22px;
+}
+
+/* ---------- Strings and pins (detective board) ---------- */
+
+.board-strings {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.board-string {
+  fill: none;
+  stroke: var(--string);
+  stroke-linecap: round;
+  stroke-width: 1.6;
+  filter: drop-shadow(0 2px 1.5px rgb(0 0 0 / 28%));
+  transition: opacity .25s var(--ease), stroke-width .25s var(--ease);
+}
+
+.board-string.is-tag { stroke-dasharray: 5 5; stroke-opacity: .55; stroke-width: 1.1; }
+.board-string.is-active { stroke-opacity: 1; stroke-width: 2.2; }
+.board-string.is-dim { opacity: .18; }
+
+.board-pin ellipse { fill: rgb(0 0 0 / 30%); }
+
+.board-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 12px 4px 0;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.board-hint code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.board-key {
+  display: inline-block;
+  width: 22px;
+  border-top: 2px solid var(--string);
+}
+
+.board-key.is-tag { margin-left: 8px; border-top: 2px dashed color-mix(in srgb, var(--string) 60%, transparent); }
+
+.sticky-starred {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  opacity: .55;
 }
 
 .sticky-note {
@@ -296,7 +361,7 @@
   min-height: 200px;
   flex-direction: column;
   gap: 8px;
-  padding: 26px 18px 20px;
+  padding: 30px 18px 20px;
   border: 0;
   border-radius: 3px 3px 22px 3px;
   box-shadow: 0 1px 2px rgb(0 0 0 / 7%), 0 12px 24px -10px rgb(40 30 60 / 30%);
@@ -877,3 +942,97 @@
   .pockets { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .note-toolbar { flex-wrap: wrap; }
 }
+
+/* ---------- Note links (editor) ---------- */
+
+.link-picker {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 10px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lifted);
+}
+
+.link-picker-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 6px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-3);
+}
+
+.link-picker-search input {
+  min-width: 0;
+  flex: 1;
+  height: 36px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.link-picker ul {
+  display: grid;
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.link-picker li button {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+}
+
+.link-picker li button:hover,
+.link-picker li button:focus-visible { background: var(--surface-2); }
+
+.link-dot { width: 10px; height: 10px; flex-shrink: 0; border-radius: 3px; }
+
+.note-connections {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border-strong);
+}
+
+.note-connections-label { color: var(--text-3); font-size: 12.5px; font-weight: 600; }
+.note-connections > div { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.note-connection {
+  display: inline-flex;
+  min-height: 32px;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-connection.is-link svg { color: var(--string); }
+.note-connection.is-tag svg { color: var(--text-3); }
+.note-connection:hover { border-color: var(--accent); }

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, BookOpen, MoreHorizontal, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react'
+import { ArrowLeft, BookOpen, Hash, Link2, MoreHorizontal, Pin, PinOff, Plus, Search, Trash2, X } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import useMediaQuery from '../../../hooks/useMediaQuery.js'
 import { noteColors } from '../../../lib/productivityValidation.js'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
 import StickyBoard, { stickyColor } from '../components/StickyBoard.jsx'
+import { connectedNotes, plainText } from '../links.js'
 
 const emptyDraft = { title: '', content: '', pinned: false }
 const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
@@ -19,7 +20,7 @@ function editedLabel(value) {
 }
 
 function preview(note) {
-  return note.content.split('\n').find((line) => line.trim())?.replace(/^[-#*>\s]+/, '') || 'No content'
+  return plainText(note.content).split('\n').find((line) => line.trim())?.replace(/^[-#*>\s]+/, '') || 'No content'
 }
 
 export default function KnowledgePage() {
@@ -32,12 +33,22 @@ export default function KnowledgePage() {
   const [error, setError] = useState('')
   const [view, setView] = useState('board')
   const titleRef = useRef(null)
+  const bodyRef = useRef(null)
+  // Where the cursor was in the note body, so a link lands there.
+  const caretRef = useRef(null)
+  const [linkPickerOpen, setLinkPickerOpen] = useState(false)
+  const [linkQuery, setLinkQuery] = useState('')
   // Phones get a short toolbar; colour, pin and delete move into a menu.
   const compact = useMediaQuery('(max-width: 860px)')
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
 
-  useEffect(() => setMenuOpen(false), [selectedId])
+  useEffect(() => {
+    setMenuOpen(false)
+    setLinkPickerOpen(false)
+    setLinkQuery('')
+    caretRef.current = null
+  }, [selectedId])
 
   useEffect(() => {
     if (!menuOpen) return undefined
@@ -109,6 +120,22 @@ export default function KnowledgePage() {
     }
   }
 
+  function insertLink(target) {
+    const text = draft.content
+    const at = Math.min(caretRef.current ?? text.length, text.length)
+    const before = text.slice(0, at)
+    const insert = `${before && !/\s$/.test(before) ? ' ' : ''}[[${target.title.trim()}]]`
+    edit('content', before + insert + text.slice(at))
+    setLinkPickerOpen(false)
+    setLinkQuery('')
+    const caret = at + insert.length
+    caretRef.current = caret
+    window.setTimeout(() => {
+      bodyRef.current?.focus()
+      bodyRef.current?.setSelectionRange(caret, caret)
+    }, 0)
+  }
+
   function edit(field, value) {
     setDraft((current) => ({ ...current, [field]: value }))
     setDirty(true)
@@ -157,6 +184,14 @@ export default function KnowledgePage() {
 
   const editorOpen = selectedId !== null
   const draftColor = draft.color ?? (selectedId && selectedId !== 'new' ? stickyColor({ id: selectedId }) : 'yellow')
+  // Connections follow what is typed, before it is saved.
+  const liveNote = selectedId ? { ...(selectedNote ?? { id: 'new' }), ...draft } : null
+  const liveNotes = selectedNote ? notes.map((note) => (note.id === selectedId ? liveNote : note)) : [...notes, ...(liveNote ? [liveNote] : [])]
+  const connections = connectedNotes(liveNote, liveNotes)
+  const linkWords = linkQuery.trim().toLocaleLowerCase()
+  const linkCandidates = sortedNotes.filter((note) => note.id !== selectedId && note.title.trim()
+    && note.title.toLocaleLowerCase().includes(linkWords))
+
   const swatches = (
     <div className="color-swatches" role="radiogroup" aria-label="Sticky color">
       {noteColors.map((color) => (
@@ -236,6 +271,9 @@ export default function KnowledgePage() {
                       </button>
                       {menuOpen && (
                         <div className="note-menu-panel">
+                          <button className="note-menu-item" onClick={() => { setMenuOpen(false); setLinkPickerOpen(true) }} type="button">
+                            <Link2 size={16} /> Link a note
+                          </button>
                           <span className="note-menu-label">Colour</span>
                           {swatches}
                           <button className="note-menu-item" onClick={() => { setMenuOpen(false); togglePin() }} type="button">
@@ -250,6 +288,9 @@ export default function KnowledgePage() {
                   </>
                 ) : (
                   <>
+                    <button aria-expanded={linkPickerOpen} aria-label="Link a note" className="icon-button" onClick={() => setLinkPickerOpen((open) => !open)} title="Link a note" type="button">
+                      <Link2 size={16} />
+                    </button>
                     {swatches}
                     <button className="icon-button" onClick={togglePin} type="button" aria-label={draft.pinned ? 'Unpin note' : 'Pin note'} aria-pressed={draft.pinned}>
                       {draft.pinned ? <PinOff size={16} /> : <Pin size={16} />}
@@ -260,6 +301,32 @@ export default function KnowledgePage() {
                 )}
               </div>
               {error && <p className="inline-form-error" role="alert">{error}</p>}
+              {linkPickerOpen && (
+                <div className="link-picker">
+                  <label className="link-picker-search">
+                    <Link2 size={15} />
+                    <input
+                      aria-label="Find a note to link"
+                      autoFocus
+                      onChange={(event) => setLinkQuery(event.target.value)}
+                      placeholder="Link to which note?"
+                      value={linkQuery}
+                    />
+                    <button className="icon-button" onClick={() => setLinkPickerOpen(false)} type="button" aria-label="Close link picker"><X size={16} /></button>
+                  </label>
+                  <ul>
+                    {linkCandidates.slice(0, 40).map((note) => (
+                      <li key={note.id}>
+                        <button onClick={() => insertLink(note)} type="button">
+                          <span className={`link-dot sticky-${stickyColor(note)}`} aria-hidden="true" />
+                          {note.title}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {linkCandidates.length === 0 && <p className="empty-copy">{notes.length > 1 ? 'No note title matches.' : 'Write another note to link to it.'}</p>}
+                </div>
+              )}
               <input
                 aria-label="Note title"
                 className="note-title-input"
@@ -274,11 +341,32 @@ export default function KnowledgePage() {
                 aria-label="Note content"
                 className="note-body-input"
                 maxLength={20000}
-                onBlur={() => save()}
+                onBlur={(event) => {
+                  caretRef.current = event.target.selectionStart
+                  save()
+                }}
                 onChange={(event) => edit('content', event.target.value)}
-                placeholder="Start writing…"
+                placeholder="Start writing… Link ideas with [[Note title]] or #tags."
+                ref={bodyRef}
                 value={draft.content}
               />
+              {connections.length > 0 && (
+                <div className="note-connections">
+                  <span className="note-connections-label">Connected notes</span>
+                  <div>
+                    {connections.map(({ note, kind }) => (
+                      <button
+                        className={`note-connection is-${kind}`}
+                        key={note.id}
+                        onClick={() => { if (dirty) void save(); openNote(note) }}
+                        type="button"
+                      >
+                        {kind === 'link' ? <Link2 size={13} /> : <Hash size={13} />} {note.title || 'Untitled'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <p className="note-hint">{compact ? 'Saves when you leave the editor' : 'Saves when you leave the editor · Ctrl+S to save now'}</p>
             </>
           ) : (
