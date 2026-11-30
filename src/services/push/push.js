@@ -29,6 +29,16 @@ function decodeKey(value) {
   return Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))
 }
 
+// A subscription made with an earlier VAPID key looks valid in the browser,
+// but the push service rejects every message signed with the current key.
+function matchesCurrentKey(subscription) {
+  const current = subscription.options?.applicationServerKey
+  if (!current || !publicKey) return true
+  const expected = decodeKey(publicKey)
+  const actual = new Uint8Array(current)
+  return actual.length === expected.length && actual.every((byte, index) => byte === expected[index])
+}
+
 async function requireClient() {
   const client = await getSupabaseClient()
   if (!client) throw new Error('Reminders need a connected Supabase account.')
@@ -54,7 +64,8 @@ export async function loadReminderState(userId) {
   check(error, 'Loading reminder settings')
   const subscription = await currentSubscription()
   let enabled = false
-  if (subscription) {
+  // A stale subscription counts as off, so turning reminders on replaces it.
+  if (subscription && matchesCurrentKey(subscription)) {
     const result = await client.from('push_subscriptions').select('id').eq('endpoint', subscription.endpoint).maybeSingle()
     check(result.error, 'Checking this device')
     enabled = Boolean(result.data)
@@ -87,11 +98,15 @@ export async function enableReminders(userId, settings) {
   }
   await navigator.serviceWorker.register('/sw.js')
   const registration = await navigator.serviceWorker.ready
-  const subscription = await registration.pushManager.getSubscription()
-    ?? await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: decodeKey(publicKey),
-    })
+  let subscription = await registration.pushManager.getSubscription()
+  if (subscription && !matchesCurrentKey(subscription)) {
+    await subscription.unsubscribe()
+    subscription = null
+  }
+  subscription ??= await registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: decodeKey(publicKey),
+  })
   await saveReminderSettings(userId, settings)
   const { keys, endpoint } = subscription.toJSON()
   const client = await requireClient()
@@ -112,4 +127,26 @@ export async function disableReminders() {
   const client = await requireClient()
   const { error } = await client.from('push_subscriptions').delete().eq('endpoint', endpoint)
   check(error, 'Removing this device')
+}
+
+// Asks the server to push one notification to this account's devices now.
+// Resolves to { devices, delivered, statuses } with the push service's
+// HTTP status for each device.
+export async function sendTestReminder() {
+  const client = await requireClient()
+  const { data, error } = await client.functions.invoke('send-reminders', { body: { test: true } })
+  if (!error) return data
+  const status = error.context?.status
+  let message = ''
+  try {
+    message = (await error.context.json()).error ?? ''
+  } catch {
+    // The body was not JSON; fall back to the status below.
+  }
+  // A function deployed before the test path existed rejects the call
+  // (401 without a cron secret, or a failed CORS preflight).
+  if (error.name === 'FunctionsFetchError' || (status === 401 && message === 'Unauthorized.')) {
+    throw new Error('The reminder service on Supabase is an older version. Deploy send-reminders again, then retry.')
+  }
+  throw new Error(message || `The test could not be sent (${status ?? error.message}).`)
 }
