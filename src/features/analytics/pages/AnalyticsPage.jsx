@@ -17,11 +17,13 @@ function Meter({ label, detail, percent }) {
   )
 }
 
-function Panel({ eyebrow, title, children }) {
+// `summary` shows only on phones, where the matching stat card is hidden.
+function Panel({ eyebrow, title, summary, children }) {
   return (
     <Card className="module-card">
       <div className="module-card-heading">
         <div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2></div>
+        {summary && <span className="muted-label phone-only">{summary}</span>}
       </div>
       {children}
     </Card>
@@ -45,10 +47,11 @@ export default function AnalyticsPage() {
   const trackedGoals = goals.filter((goal) => goal.status !== 'paused')
 
   const stats = [
-    { label: 'Completed', value: completedTotal, note: 'Tasks in the last 14 days' },
+    // On phones the Weekly Review and the charts below already carry these two.
+    { label: 'Completed', value: completedTotal, note: 'Tasks in the last 14 days', wideOnly: true },
     { label: 'Open', value: openTotal, note: 'Tasks still to do' },
     { label: 'Past due', value: overdueTotal, note: 'Still open after the due date' },
-    { label: 'Planned', value: `${hoursTotal}h`, note: 'Next 7 days' },
+    { label: 'Planned', value: `${hoursTotal}h`, note: 'Next 7 days', wideOnly: true },
   ]
 
   return (
@@ -65,7 +68,7 @@ export default function AnalyticsPage() {
 
       <section className="stats-grid" aria-label="Summary">
         {stats.map((stat) => (
-          <Card className="stat-card" key={stat.label}>
+          <Card className={`stat-card${stat.wideOnly ? ' wide-only' : ''}`} key={stat.label}>
             <span className="stat-label">{stat.label}</span>
             <strong>{stat.value}</strong>
             <span className="stat-footnote">{stat.note}</span>
@@ -75,14 +78,14 @@ export default function AnalyticsPage() {
 
       <div className="module-grid">
         <div className="module-column">
-          <Panel eyebrow="Last 14 days" title="Tasks completed per day">
+          <Panel eyebrow="Last 14 days" summary={`${completedTotal} completed`} title="Tasks completed per day">
             {completedTotal ? (
               <ColumnChart caption="Tasks completed per day, last 14 days" points={completions} unit="tasks" />
             ) : (
               <p className="empty-copy">Complete a task and it will show up here.</p>
             )}
           </Panel>
-          <Panel eyebrow="Next 7 days" title="Scheduled hours">
+          <Panel eyebrow="Next 7 days" summary={`${hoursTotal} h planned`} title="Scheduled hours">
             {hoursTotal ? (
               <ColumnChart caption="Scheduled hours per day, next 7 days" points={hours} unit="hours" />
             ) : (
