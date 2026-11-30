@@ -370,7 +370,7 @@ export default function PlannerPage() {
               <Badge>{dayTasks.filter((task) => task.completed).length} done</Badge>
             </div>
             {dayTasks.length === 0 ? (
-              <p className="empty-copy">No tasks due today. Add something above to get started.</p>
+              <p className="empty-copy">No tasks due today. Use “Add a task” to get started.</p>
             ) : (
               <div className="management-list">
                 {dayTasks.map((task) => (
@@ -460,7 +460,7 @@ export default function PlannerPage() {
               <Badge>{daySchedules.length} blocks</Badge>
             </div>
             {daySchedules.length === 0 ? (
-              <p className="empty-copy">Your calendar is open. Add a time block above.</p>
+              <p className="empty-copy">Your calendar is open. Use “Add to your schedule” to block out time.</p>
             ) : (
               <div className="management-list">
                 {daySchedules.map((event) => {

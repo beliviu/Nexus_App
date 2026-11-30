@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Check, Flame, Pencil, Plus, Save, Target, Trash2 } from 'lucide-react'
 import Badge from '../../../components/ui/Badge.jsx'
 import Card from '../../../components/ui/Card.jsx'
+import CollapsibleCard from '../../../components/ui/CollapsibleCard.jsx'
 import { formatDate, getLocalDateKey } from '../../../lib/dateUtils.js'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
 import GoalTrail from '../components/GoalTrail.jsx'
@@ -35,6 +36,9 @@ export default function GrowthPage() {
   const [pageError, setPageError] = useState('')
   const [habitEdit, setHabitEdit] = useState(null)
   const [goalEdit, setGoalEdit] = useState(null)
+  // Null until toggled: the create forms start open only when the list is empty.
+  const [habitFormOpen, setHabitFormOpen] = useState(null)
+  const [goalFormOpen, setGoalFormOpen] = useState(null)
 
   function getTodayLog(habitId) {
     return habitLogs.find((log) => log.habit_id === habitId && log.log_date === today)
@@ -251,7 +255,7 @@ export default function GrowthPage() {
                           <span>{habit.unit}</span>
                         </label>
                         <button className="secondary-button" disabled={saving} onClick={() => saveHabitProgress(habit)} type="button">
-                          <Check size={14} /> Save progress
+                          <Check size={14} /> Save<span className="wide-only"> progress</span>
                         </button>
                       </div>
                     </div>
@@ -261,10 +265,11 @@ export default function GrowthPage() {
             )}
           </Card>
 
-          <Card className="module-card">
-            <div className="module-card-heading">
-              <div><h2>Create a habit</h2></div>
-            </div>
+          <CollapsibleCard
+            onToggle={() => setHabitFormOpen(!(habitFormOpen ?? habits.length === 0))}
+            open={habitFormOpen ?? habits.length === 0}
+            title="Create a habit"
+          >
             <form className="productivity-form" onSubmit={handleHabitSubmit}>
               <label className="field-wide">
                 <span>Habit name</span>
@@ -282,7 +287,7 @@ export default function GrowthPage() {
                 <Plus size={16} /> {saving ? 'Saving…' : 'Create habit'}
               </button>
             </form>
-          </Card>
+          </CollapsibleCard>
         </div>
 
         <div className="module-column">
@@ -368,10 +373,11 @@ export default function GrowthPage() {
             )}
           </Card>
 
-          <Card className="module-card">
-            <div className="module-card-heading">
-              <div><h2>Create a goal</h2></div>
-            </div>
+          <CollapsibleCard
+            onToggle={() => setGoalFormOpen(!(goalFormOpen ?? goals.length === 0))}
+            open={goalFormOpen ?? goals.length === 0}
+            title="Create a goal"
+          >
             <form className="productivity-form" onSubmit={handleGoalSubmit}>
               <label className="field-wide">
                 <span>Goal title</span>
@@ -389,7 +395,7 @@ export default function GrowthPage() {
                 <Plus size={16} /> {saving ? 'Saving…' : 'Create goal'}
               </button>
             </form>
-          </Card>
+          </CollapsibleCard>
         </div>
       </div>
     </div>

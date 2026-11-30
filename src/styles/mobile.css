@@ -227,3 +227,37 @@
     -webkit-line-clamp: 2;
   }
 }
+
+/* ---------- Growth ---------- */
+
+@media (max-width: 860px) {
+  .card-heading { flex-wrap: wrap; row-gap: 4px; }
+
+  /* Three small plants per row instead of one tall one. */
+  .garden {
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 6px;
+  }
+
+  .garden-plot { padding: 4px 2px 10px; }
+  .plant { width: 72px; height: 90px; }
+  .garden-plot strong { font-size: 13px; line-height: 1.3; }
+  .garden-plot > span { font-size: 12px; }
+  .garden-plot > .garden-watered { padding: 1px 6px; font-size: 11.5px; }
+
+  /* Rows may not widen the list past the card's padding. */
+  .growth-habit-list,
+  .growth-goal-list { grid-template-columns: minmax(0, 1fr); }
+
+  .habit-entry-row label { min-width: 0; flex: 1; }
+  .habit-entry-row input { width: auto; min-width: 0; flex: 1; }
+  .habit-entry-row .wide-only { display: none; }
+
+  /* Twelve weeks fit a 360px screen, so this week is never cut off. */
+  .heatmap { gap: 6px; }
+  .heatmap-rows,
+  .heatmap-week { grid-template-rows: repeat(7, 16px); gap: 3px; }
+  .heatmap-grid { gap: 3px; }
+  .heatmap-cell { width: 16px; height: 16px; border-radius: 4px; }
+  .heatmap-rows span { line-height: 16px; }
+}
