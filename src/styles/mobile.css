@@ -261,3 +261,45 @@
   .heatmap-cell { width: 16px; height: 16px; border-radius: 4px; }
   .heatmap-rows span { line-height: 16px; }
 }
+
+/* ---------- Finance ---------- */
+
+/* Reads the typed amount back as money, so 250000 is not mistaken for 25000. */
+.amount-preview {
+  color: var(--text-3);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 860px) {
+  .finance-heading-actions { width: 100%; flex-wrap: nowrap; }
+  .finance-heading-actions .month-switcher { min-width: 0; flex: 1; justify-content: space-between; }
+  .finance-heading-actions .month-switcher strong { min-width: 0; }
+  .finance-heading-actions .primary-button { height: 46px; }
+
+  .wallet .finance-split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wallet .finance-split strong { font-size: 15px; }
+
+  /* Each row opens its edit sheet. */
+  .tx-row { position: relative; min-height: 58px; }
+
+  .tx-open {
+    position: absolute;
+    inset: 0 -8px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+  }
+
+  .tx-open:active { background: color-mix(in srgb, var(--text) 6%, transparent); }
+
+  .sheet-delete {
+    display: inline-flex;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    color: var(--warn);
+    font-size: 14px;
+  }
+}

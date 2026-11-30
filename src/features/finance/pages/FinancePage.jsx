@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, Pencil, Plus, Save, Trash2, Wallet } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
+import BottomSheet from '../../../components/ui/BottomSheet.jsx'
 import Card from '../../../components/ui/Card.jsx'
+import useMediaQuery from '../../../hooks/useMediaQuery.js'
 import { useAuth } from '../../auth/AuthContext.jsx'
 import BankCard from '../components/BankCard.jsx'
 import Pockets from '../components/Pockets.jsx'
@@ -35,9 +37,14 @@ export default function FinancePage() {
   const [editingId, setEditingId] = useState(null)
   const [error, setError] = useState('')
   const amountRef = useRef(null)
+  // On phones the form lives in a sheet instead of below the whole list.
+  const compact = useMediaQuery('(max-width: 860px)')
+  const [sheetOpen, setSheetOpen] = useState(false)
 
   useEffect(() => {
-    if (new URLSearchParams(location.search).get('new')) amountRef.current?.focus()
+    if (!new URLSearchParams(location.search).get('new')) return
+    if (compact) setSheetOpen(true)
+    else amountRef.current?.focus()
   }, [location.key, loading])
 
   const monthTransactions = useMemo(() => transactions
@@ -68,12 +75,24 @@ export default function FinancePage() {
     setEditingId(item.id)
     setForm({ kind: item.kind, amount: String(item.amount), category: item.category, note: item.note, occurred_on: item.occurred_on })
     setError('')
-    amountRef.current?.focus()
+    if (compact) setSheetOpen(true)
+    else amountRef.current?.focus()
   }
 
   function resetForm() {
     setEditingId(null)
     setForm((current) => emptyForm(current.kind))
+  }
+
+  function openAddSheet() {
+    resetForm()
+    setError('')
+    setSheetOpen(true)
+  }
+
+  function closeSheet() {
+    setSheetOpen(false)
+    resetForm()
   }
 
   async function handleSubmit(event) {
@@ -84,6 +103,7 @@ export default function FinancePage() {
       else await createTransaction(form)
       setMonth(form.occurred_on.slice(0, 7))
       resetForm()
+      setSheetOpen(false)
     } catch (submitError) {
       setError(submitError.message)
     }
@@ -94,13 +114,55 @@ export default function FinancePage() {
     setError('')
     try {
       await removeTransaction(item.id)
-      if (editingId === item.id) resetForm()
+      if (editingId === item.id) closeSheet()
     } catch (deleteError) {
       setError(deleteError.message)
     }
   }
 
   if (loading) return <div className="page-loading" role="status">Loading your finances…</div>
+
+  const editingItem = editingId ? transactions.find((item) => item.id === editingId) : null
+  const transactionForm = (
+    <form className="productivity-form" onSubmit={handleSubmit}>
+      <div className="segmented field-wide" role="radiogroup" aria-label="Type">
+        {['expense', 'income'].map((kind) => (
+          <button aria-checked={form.kind === kind} key={kind} onClick={() => update('kind', kind)} role="radio" type="button">
+            {kind === 'expense' ? 'Expense' : 'Income'}
+          </button>
+        ))}
+      </div>
+      <label className="field-wide">
+        <span>Amount</span>
+        <input autoFocus={compact && !editingId} inputMode="decimal" min="0.01" onChange={(event) => update('amount', event.target.value)} placeholder="0" ref={amountRef} required step="any" type="number" value={form.amount} />
+        {Number(form.amount) > 0 && <small className="amount-preview">{money.format(Number(form.amount))}</small>}
+      </label>
+      <label>
+        <span>Category</span>
+        <input list="finance-categories" maxLength={40} onChange={(event) => update('category', event.target.value)} placeholder={defaultCategories[form.kind][0]} required value={form.category} />
+        <datalist id="finance-categories">
+          {categoryOptions.map((category) => <option key={category} value={category} />)}
+        </datalist>
+      </label>
+      <label>
+        <span>Date</span>
+        <input onChange={(event) => update('occurred_on', event.target.value)} required type="date" value={form.occurred_on} />
+      </label>
+      <label className="field-wide">
+        <span>Note (optional)</span>
+        <input maxLength={500} onChange={(event) => update('note', event.target.value)} placeholder="What was it for?" value={form.note} />
+      </label>
+      <button className="primary-button" disabled={saving} type="submit">
+        {editingId ? <><Save size={15} /> Save changes</> : <><Plus size={15} /> Add {form.kind}</>}
+      </button>
+      {editingId && <button className="secondary-button" onClick={compact ? closeSheet : resetForm} type="button">Cancel</button>}
+      {compact && editingItem && (
+        <button className="text-button sheet-delete field-wide" disabled={saving} onClick={() => handleDelete(editingItem)} type="button">
+          <Trash2 size={15} /> Delete this {editingItem.kind}
+        </button>
+      )}
+    </form>
+  )
 
   return (
     <div className="module-page">
@@ -110,10 +172,13 @@ export default function FinancePage() {
           <h1>Money, made simple</h1>
           <p>See where it comes from and where it goes.</p>
         </div>
-        <div className="month-switcher">
-          <button className="icon-button" onClick={() => setMonth(shiftMonth(month, -1))} type="button" aria-label="Previous month"><ChevronLeft size={17} /></button>
-          <strong>{monthLabel.format(new Date(`${month}-01T12:00:00`))}</strong>
-          <button className="icon-button" onClick={() => setMonth(shiftMonth(month, 1))} type="button" aria-label="Next month"><ChevronRight size={17} /></button>
+        <div className="heading-actions finance-heading-actions">
+          <div className="month-switcher">
+            <button className="icon-button" onClick={() => setMonth(shiftMonth(month, -1))} type="button" aria-label="Previous month"><ChevronLeft size={17} /></button>
+            <strong>{monthLabel.format(new Date(`${month}-01T12:00:00`))}</strong>
+            <button className="icon-button" onClick={() => setMonth(shiftMonth(month, 1))} type="button" aria-label="Next month"><ChevronRight size={17} /></button>
+          </div>
+          {compact && <button className="primary-button" onClick={openAddSheet} type="button"><Plus size={16} /> Add</button>}
         </div>
       </div>
       {error && <p className="form-message form-message-error" role="alert">{error}</p>}
@@ -169,8 +234,15 @@ export default function FinancePage() {
                       <span className={`tx-amount is-${item.kind}`}>
                         {item.kind === 'income' ? '+' : '−'}{money.format(item.amount)}
                       </span>
-                      <button className="row-icon-button" onClick={() => startEdit(item)} type="button" aria-label={`Edit ${item.category} ${item.kind}`}><Pencil size={14} /></button>
-                      <button className="row-icon-button" onClick={() => handleDelete(item)} type="button" aria-label={`Delete ${item.category} ${item.kind}`}><Trash2 size={14} /></button>
+                      {compact ? (
+                        // The whole row opens the edit sheet, which also holds Delete.
+                        <button className="tx-open" onClick={() => startEdit(item)} type="button" aria-label={`Edit ${item.category} ${item.kind}, ${money.format(item.amount)}`} />
+                      ) : (
+                        <>
+                          <button className="row-icon-button" onClick={() => startEdit(item)} type="button" aria-label={`Edit ${item.category} ${item.kind}`}><Pencil size={14} /></button>
+                          <button className="row-icon-button" onClick={() => handleDelete(item)} type="button" aria-label={`Delete ${item.category} ${item.kind}`}><Trash2 size={14} /></button>
+                        </>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -179,45 +251,22 @@ export default function FinancePage() {
           </Card>
         </div>
 
-        <div className="module-column">
-          <Card className="module-card">
-            <div className="card-heading"><h2>{editingId ? 'Edit transaction' : 'Add transaction'}</h2></div>
-            <form className="productivity-form" onSubmit={handleSubmit}>
-              <div className="segmented field-wide" role="radiogroup" aria-label="Type">
-                {['expense', 'income'].map((kind) => (
-                  <button aria-checked={form.kind === kind} key={kind} onClick={() => update('kind', kind)} role="radio" type="button">
-                    {kind === 'expense' ? 'Expense' : 'Income'}
-                  </button>
-                ))}
-              </div>
-              <label className="field-wide">
-                <span>Amount</span>
-                <input inputMode="decimal" min="0.01" onChange={(event) => update('amount', event.target.value)} placeholder="0" ref={amountRef} required step="any" type="number" value={form.amount} />
-              </label>
-              <label>
-                <span>Category</span>
-                <input list="finance-categories" maxLength={40} onChange={(event) => update('category', event.target.value)} placeholder={defaultCategories[form.kind][0]} required value={form.category} />
-                <datalist id="finance-categories">
-                  {categoryOptions.map((category) => <option key={category} value={category} />)}
-                </datalist>
-              </label>
-              <label>
-                <span>Date</span>
-                <input onChange={(event) => update('occurred_on', event.target.value)} required type="date" value={form.occurred_on} />
-              </label>
-              <label className="field-wide">
-                <span>Note (optional)</span>
-                <input maxLength={500} onChange={(event) => update('note', event.target.value)} placeholder="What was it for?" value={form.note} />
-              </label>
-              <button className="primary-button" disabled={saving} type="submit">
-                {editingId ? <><Save size={15} /> Save changes</> : <><Plus size={15} /> Add {form.kind}</>}
-              </button>
-              {editingId && <button className="secondary-button" onClick={resetForm} type="button">Cancel</button>}
-            </form>
-          </Card>
-
-        </div>
+        {!compact && (
+          <div className="module-column">
+            <Card className="module-card">
+              <div className="card-heading"><h2>{editingId ? 'Edit transaction' : 'Add transaction'}</h2></div>
+              {transactionForm}
+            </Card>
+          </div>
+        )}
       </div>
+
+      {compact && sheetOpen && (
+        <BottomSheet onClose={closeSheet} title={editingId ? 'Edit transaction' : 'Add transaction'}>
+          {error && <p className="inline-form-error" role="alert">{error}</p>}
+          {transactionForm}
+        </BottomSheet>
+      )}
     </div>
   )
 }
