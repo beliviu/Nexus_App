@@ -54,6 +54,12 @@ export default function FinancePage() {
 
   const income = monthTransactions.filter((item) => item.kind === 'income').reduce((sum, item) => sum + Number(item.amount), 0)
   const spent = monthTransactions.filter((item) => item.kind === 'expense').reduce((sum, item) => sum + Number(item.amount), 0)
+  // What is left from every earlier month rolls into this one, so the card
+  // shows a running balance instead of starting from zero each month.
+  const carriedOver = transactions
+    .filter((item) => item.occurred_on < `${month}-01`)
+    .reduce((sum, item) => sum + (item.kind === 'income' ? 1 : -1) * Number(item.amount), 0)
+  const previousMonthLabel = monthLabel.format(new Date(`${shiftMonth(month, -1)}-01T12:00:00`)).split(' ')[0]
   const byCategory = Object.entries(monthTransactions
     .filter((item) => item.kind === 'expense')
     .reduce((totals, item) => ({ ...totals, [item.category]: (totals[item.category] ?? 0) + Number(item.amount) }), {}))
@@ -185,7 +191,9 @@ export default function FinancePage() {
 
       <section className="wallet">
         <BankCard
-          balance={income - spent}
+          balance={carriedOver + income - spent}
+          carriedOver={carriedOver}
+          carriedFrom={previousMonthLabel}
           holder={holder}
           money={money}
           monthKey={month}

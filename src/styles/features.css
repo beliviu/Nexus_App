@@ -497,6 +497,13 @@
 
 .bank-card-balance strong.is-negative { color: #ffd2c1; }
 
+.bank-card-carry {
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  opacity: .8;
+}
+
 .bank-card-bottom {
   display: flex;
   justify-content: space-between;
