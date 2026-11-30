@@ -120,3 +120,110 @@
   /* The full review, with suggestions, lives in Analytics. */
   .dashboard-page .review-suggestions { display: none; }
 }
+
+/* ---------- Folding form cards (CollapsibleCard) ---------- */
+
+.collapse-toggle,
+.calendar-week-strip { display: none; }
+
+@media (max-width: 860px) {
+  .collapsible-card .module-card-heading { position: relative; }
+
+  .collapse-toggle {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+
+  /* The whole heading row is the tap target. */
+  .collapse-toggle::after {
+    position: absolute;
+    inset: -8px;
+    content: "";
+  }
+
+  .collapse-toggle svg { transition: transform .2s var(--ease); }
+  .collapsible-card.is-open .collapse-toggle { background: var(--surface-2); color: var(--text-2); }
+  .collapsible-card.is-open .collapse-toggle svg { transform: rotate(45deg); }
+
+  .collapsible-card:not(.is-open) { padding-top: 14px; padding-bottom: 14px; }
+  .collapsible-card:not(.is-open) .module-card-heading { margin-bottom: 0; }
+  .collapsible-card:not(.is-open) .collapsible-body { display: none; }
+
+  /* What is already planned comes before the form that adds to it. */
+  .module-column > .list-first { order: -1; }
+}
+
+/* ---------- Planner ---------- */
+
+@media (max-width: 860px) {
+  .calendar-card { padding: 16px 14px 12px; }
+  .calendar-toolbar { margin-bottom: 12px; }
+
+  .calendar-week-strip {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+    margin-bottom: 10px;
+  }
+
+  .calendar-strip-day {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    padding: 6px 0 5px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+  }
+
+  .calendar-strip-day small { color: var(--text-3); font-size: 12px; font-weight: 500; }
+
+  .calendar-strip-day strong {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    border-radius: 50%;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .calendar-strip-day i {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+  }
+
+  .calendar-strip-day i.is-busy { background: var(--accent); }
+  .calendar-strip-day.is-today strong { color: var(--accent-strong); }
+  .calendar-strip-day[aria-pressed="true"] strong { background: var(--accent-strong); color: var(--on-accent); }
+
+  /* The strip already names the day, so the single column head goes. */
+  .calendar-frame.is-day .calendar-head > span:first-child,
+  .calendar-frame.is-day .calendar-day-head { display: none; }
+  .calendar-frame.is-day .calendar-task-lane { border-top: 0; }
+
+  /* A shorter inner scroll leaves room to scroll the page past it. */
+  .calendar-scroll { max-height: 380px; }
+
+  /* Let the time and notes flow as text so the clock icon never sits
+     alone on its own line. */
+  .management-copy > span { display: block; line-height: 1.55; }
+  .management-copy > span > svg { display: inline; margin-right: 4px; vertical-align: -1px; }
+  .management-copy > span > span { display: inline-block; margin-left: 6px; }
+
+  .management-copy > strong {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}

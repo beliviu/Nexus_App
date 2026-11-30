@@ -66,6 +66,7 @@ function layoutDay(events) {
 export default function CalendarView({ schedules, tasks, selectedDate, onSelectDate, onPickSlot, onOpenEvent }) {
   const [view, setView] = useState(() => (window.matchMedia('(min-width: 900px)').matches ? 'week' : 'day'))
   const [now, setNow] = useState(() => new Date())
+  const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches)
   const scrollRef = useRef(null)
   const todayKey = getLocalDateKey(now)
   const dayKeys = view === 'week' ? weekKeys(selectedDate) : [selectedDate]
@@ -129,6 +130,30 @@ export default function CalendarView({ schedules, tasks, selectedDate, onSelectD
           </div>
         </div>
       </div>
+
+      {view === 'day' && (
+        // Phones only: a week at a glance for jumping between days.
+        <div className="calendar-week-strip" role="group" aria-label="Days this week">
+          {weekKeys(selectedDate).map((key) => {
+            const date = dateFromKey(key)
+            const busy = schedules.some((event) => getLocalDateKey(new Date(event.starts_at)) === key)
+            return (
+              <button
+                aria-label={`${slotLabel.format(date)}${busy ? ', has events' : ''}`}
+                aria-pressed={key === selectedDate}
+                className={`calendar-strip-day${key === todayKey ? ' is-today' : ''}`}
+                key={key}
+                onClick={() => onSelectDate(key)}
+                type="button"
+              >
+                <small>{weekday.format(date)}</small>
+                <strong>{date.getDate()}</strong>
+                <i className={busy ? 'is-busy' : ''} aria-hidden="true" />
+              </button>
+            )
+          })}
+        </div>
+      )}
 
       <div className={`calendar-frame is-${view}`}>
         <div className="calendar-head" style={{ gridTemplateColumns: `56px repeat(${days.length}, minmax(0, 1fr))` }}>
@@ -205,7 +230,7 @@ export default function CalendarView({ schedules, tasks, selectedDate, onSelectD
           </div>
         </div>
       </div>
-      <p className="calendar-hint">Click an empty hour to plan something there · click a block to edit it</p>
+      <p className="calendar-hint">{touch ? 'Tap' : 'Click'} an empty hour to plan something there · {touch ? 'tap' : 'click'} a block to edit it</p>
     </Card>
   )
 }

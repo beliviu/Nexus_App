@@ -3,6 +3,7 @@ import { CalendarDays, Check, Clock3, Pencil, Plus, Repeat, Save, Trash2, X } fr
 import { useLocation } from 'react-router-dom'
 import Badge from '../../../components/ui/Badge.jsx'
 import Card from '../../../components/ui/Card.jsx'
+import CollapsibleCard from '../../../components/ui/CollapsibleCard.jsx'
 import CalendarView from '../components/CalendarView.jsx'
 import { formatClock, formatDate, getLocalDateKey, overlaps, toDateTimeLocalValue } from '../../../lib/dateUtils.js'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
@@ -46,6 +47,8 @@ export default function PlannerPage() {
   const [pageError, setPageError] = useState('')
   const [repeatWeeks, setRepeatWeeks] = useState('1')
   const [seriesDelete, setSeriesDelete] = useState(null)
+  const [taskFormOpen, setTaskFormOpen] = useState(false)
+  const [eventFormOpen, setEventFormOpen] = useState(false)
 
   const location = useLocation()
   const taskTitleRef = useRef(null)
@@ -66,11 +69,16 @@ export default function PlannerPage() {
     }
     // Quick actions on Home link here with ?new=task or ?new=event.
     const requested = new URLSearchParams(location.search).get('new')
-    const field = requested === 'event' ? eventTitleRef.current : requested === 'task' ? taskTitleRef.current : null
-    if (field) {
-      field.scrollIntoView({ block: 'center' })
-      field.focus({ preventScroll: true })
-    }
+    if (requested === 'event') setEventFormOpen(true)
+    if (requested === 'task') setTaskFormOpen(true)
+    // The form may have just unfolded, so reach the field after it renders.
+    window.setTimeout(() => {
+      const field = requested === 'event' ? eventTitleRef.current : requested === 'task' ? taskTitleRef.current : null
+      if (field) {
+        field.scrollIntoView({ block: 'center' })
+        field.focus({ preventScroll: true })
+      }
+    }, 0)
   }, [location.key])
 
   const dayTasks = useMemo(() => tasks.filter((task) => {
@@ -260,8 +268,9 @@ export default function PlannerPage() {
     }
   }
 
-  function revealField(element) {
+  function revealField(getElement) {
     window.setTimeout(() => {
+      const element = getElement()
       element?.scrollIntoView({ behavior: 'smooth', block: 'center' })
       element?.focus({ preventScroll: true })
     }, 0)
@@ -272,7 +281,8 @@ export default function PlannerPage() {
     setEventStart(timeOnDate(dateKey, hour))
     setEventEnd(timeOnDate(dateKey, hour + 1))
     setAllowConflict(false)
-    revealField(eventTitleRef.current)
+    setEventFormOpen(true)
+    revealField(() => eventTitleRef.current)
   }
 
   function openEventFromCalendar(event) {
@@ -319,10 +329,7 @@ export default function PlannerPage() {
 
       <div className="module-grid">
         <div className="module-column">
-          <Card className="module-card">
-            <div className="module-card-heading">
-              <div><h2>Add a task</h2></div>
-            </div>
+          <CollapsibleCard onToggle={() => setTaskFormOpen((open) => !open)} open={taskFormOpen} title="Add a task">
             <form className="productivity-form" onSubmit={handleTaskSubmit}>
               <label className="field-wide">
                 <span>Task title</span>
@@ -355,9 +362,9 @@ export default function PlannerPage() {
                 <Plus size={16} /> {saving ? 'Saving…' : 'Add task'}
               </button>
             </form>
-          </Card>
+          </CollapsibleCard>
 
-          <Card className="module-card">
+          <Card className="module-card list-first">
             <div className="module-card-heading">
               <div><h2>Tasks and carry-over</h2></div>
               <Badge>{dayTasks.filter((task) => task.completed).length} done</Badge>
@@ -403,10 +410,7 @@ export default function PlannerPage() {
         </div>
 
         <div className="module-column">
-          <Card className="module-card">
-            <div className="module-card-heading">
-              <div><h2>Add to your schedule</h2></div>
-            </div>
+          <CollapsibleCard onToggle={() => setEventFormOpen((open) => !open)} open={eventFormOpen} title="Add to your schedule">
             <form className="productivity-form" onSubmit={handleScheduleSubmit}>
               <label className="field-wide">
                 <span>Event title</span>
@@ -448,9 +452,9 @@ export default function PlannerPage() {
                 <Plus size={16} /> {saving ? 'Saving…' : 'Add schedule block'}
               </button>
             </form>
-          </Card>
+          </CollapsibleCard>
 
-          <Card className="module-card">
+          <Card className="module-card list-first">
             <div className="module-card-heading">
               <div><h2>Schedule</h2></div>
               <Badge>{daySchedules.length} blocks</Badge>
