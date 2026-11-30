@@ -14,6 +14,15 @@ export default function BottomNavigation() {
 
   useEffect(() => setMoreOpen(false), [location.key])
 
+  useEffect(() => {
+    if (!moreOpen) return undefined
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') setMoreOpen(false)
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [moreOpen])
+
   return (
     <>
       {moreOpen && (

@@ -1,0 +1,122 @@
+/* ============================================================
+   Mobile polish
+   Loaded last. Everything phone-specific lives in the media queries
+   below; the few global rules only add safe-area room on notched
+   screens and change nothing on a desktop.
+   ============================================================ */
+
+/* ---------- Safe areas (index.html sets viewport-fit=cover) ---------- */
+
+.sidebar { padding-left: max(16px, env(safe-area-inset-left)); }
+.page-content { padding-right: max(40px, env(safe-area-inset-right)); }
+
+@media (max-width: 860px) {
+  .topbar,
+  .page-content {
+    padding-right: max(16px, env(safe-area-inset-right));
+    padding-left: max(16px, env(safe-area-inset-left));
+  }
+
+  .bottom-navigation {
+    padding-right: max(8px, env(safe-area-inset-right));
+    padding-left: max(8px, env(safe-area-inset-left));
+  }
+
+  .sheet-dialog { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+}
+
+/* ---------- Fields: no zoom on focus, keyboard gets the room ---------- */
+
+@media (max-width: 860px) {
+  /* iOS zooms into any field under 16px. `html body` outranks the
+     per-form rules (up to one class and two elements). */
+  html body :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="range"], [type="color"]) {
+    font-size: 16px;
+  }
+
+  .knowledge-page .note-title-input { font-size: 24px; }
+
+  /* While the keyboard is up, the fixed bar and button would float over
+     what is being typed. Pickers (select, date) are left out: they keep
+     focus after closing, which would leave the navigation hidden. */
+  body:has(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="date"], [type="datetime-local"], [type="time"], [type="month"]), textarea):focus)
+    :is(.bottom-navigation, .capture-fab) {
+    display: none;
+  }
+}
+
+/* 100vh is the tallest the screen gets on a phone, taller than what is
+   visible while the browser bars show. */
+@supports (height: 100dvh) {
+  @media (max-width: 860px) {
+    .note-editor { min-height: calc(100dvh - 190px); }
+    .assistant-chat-card { height: calc(100dvh - 290px); }
+  }
+}
+
+/* ---------- Touch targets ---------- */
+
+@media (max-width: 860px) {
+  .topbar .icon-button { width: 40px; height: 40px; }
+  .row-icon-button { width: 36px; height: 36px; }
+  .segmented button { height: 38px; }
+  .calendar-today { height: 38px; }
+
+  /* Checkboxes keep their 20px look; the tappable area grows to 44px. */
+  .check-button,
+  .task-check { position: relative; }
+
+  .check-button::after,
+  .task-check::after {
+    position: absolute;
+    inset: -12px;
+    content: "";
+  }
+}
+
+/* ---------- Bottom navigation and quick capture ---------- */
+
+@media (max-width: 860px) {
+  .bottom-nav-item svg {
+    box-sizing: content-box;
+    padding: 4px 14px;
+    border-radius: 999px;
+    transition: background .2s var(--ease);
+  }
+
+  .bottom-nav-item.active { font-weight: 600; }
+  .bottom-nav-item.active svg { background: var(--accent-soft); }
+
+  .capture-fab {
+    right: max(16px, env(safe-area-inset-right));
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
+  }
+
+  .capture-fab svg { width: 20px; height: 20px; }
+}
+
+/* ---------- Home ---------- */
+
+@media (max-width: 860px) {
+  /* The button in the corner captures on phones; the bar would repeat it. */
+  .dashboard-page .capture-bar { display: none; }
+
+  /* "Work on this" just below already names the same task. */
+  .hero-focus { display: none; }
+
+  .hero { margin-bottom: 18px; padding: 22px 18px 18px; }
+  .hero-content { gap: 12px; }
+  .hero-clock strong { font-size: 34px; }
+  .hero-cards { margin-top: 18px; }
+  .hero-quote { padding: 12px 14px; }
+  .hero-quote blockquote { font-size: 13.5px; }
+
+  .today-panel { gap: 12px; margin-bottom: 18px; }
+  .dashboard-grid { gap: 16px; }
+
+  /* The full review, with suggestions, lives in Analytics. */
+  .dashboard-page .review-suggestions { display: none; }
+}
