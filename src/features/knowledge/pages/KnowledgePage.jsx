@@ -154,8 +154,19 @@ export default function KnowledgePage() {
     if (new URLSearchParams(location.search).get('new')) startNewNote()
   }, [location.key])
 
+  // /knowledge?note=<id> opens that note, as the sidebar's Pinned list does.
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get('note')
+    const note = id && notes.find((item) => item.id === id)
+    if (!note) return
+    openNote(note)
+    setView('notes')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key, loading])
+
   // Open the most recent note on desktop so the editor is never empty.
   useEffect(() => {
+    if (new URLSearchParams(location.search).get('note')) return
     if (!loading && selectedId === null && sortedNotes[0] && window.matchMedia('(min-width: 900px)').matches) {
       openNote(sortedNotes[0])
     }

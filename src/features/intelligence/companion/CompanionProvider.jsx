@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAssistant } from '../../assistant/hooks/useAssistant.js'
 import { useCapture } from '../../capture/CaptureContext.jsx'
@@ -12,14 +12,16 @@ import { maxMessageLength } from '../components/Composer.jsx'
 import CompanionMenu from './CompanionMenu.jsx'
 import CompanionPanel from './CompanionPanel.jsx'
 import { pageCommands, pageFocus, useOpenNote } from './pageFocus.js'
+import useLongPress from './useLongPress.js'
 
-const holdDelay = 450
+const CompanionContext = createContext(null)
 
-// The NEXUS Companion: one orb in the corner of every page except NEXUS Core
-// itself. Tap opens a chat that knows which page it came from; holding it
-// (or right-click, or the context-menu key) opens quick commands, including
-// Quick capture, which the orb replaces.
-export default function CompanionProvider() {
+// The NEXUS Companion: a chat that knows which page it was opened from.
+// Phones open it from the orb in the middle of the bottom bar (the Core
+// Dock); wide screens from the orb in the corner. Tap opens the panel;
+// holding the dock orb starts the microphone, holding the corner orb opens
+// quick commands. Hidden on NEXUS Core, which has its own message box.
+export default function CompanionProvider({ children }) {
   const location = useLocation()
   const openCapture = useCapture()
   const assistant = useAssistant({ restore: false })
@@ -29,8 +31,6 @@ export default function CompanionProvider() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const [pendingAsk, setPendingAsk] = useState(null)
-  const holdTimer = useRef(null)
-  const held = useRef(false)
   const orbRef = useRef(null)
   const speech = useSpeechInput((heard) => setDraft((current) => `${current} ${heard}`.trim().slice(0, maxMessageLength)))
 
@@ -38,12 +38,12 @@ export default function CompanionProvider() {
   const noteId = useOpenNote()
   const commands = pageCommands(page.focus, noteId)
   const { tasks, schedules, habits, habit_logs: habitLogs, goals, transactions } = productivity
-  const attention = useMemo(
+  const attentionCount = useMemo(
     () => buildInsights({ tasks, schedules, habits, habit_logs: habitLogs, goals, transactions })
-      .some((insight) => insight.tone === 'attention'),
+      .filter((insight) => insight.tone === 'attention').length,
     [tasks, schedules, habits, habitLogs, goals, transactions],
   )
-  const core = useCoreState({ sending, listening: speech.listening, attention })
+  const core = useCoreState({ sending, listening: speech.listening, attention: attentionCount > 0 })
   const onCorePage = location.pathname.startsWith('/assistant')
 
   useEffect(() => {
@@ -77,47 +77,31 @@ export default function CompanionProvider() {
     ask(prompt)
   }
 
-  function startHold(event) {
-    if (event.button !== undefined && event.button !== 0) return
-    held.current = false
-    clearTimeout(holdTimer.current)
-    holdTimer.current = setTimeout(() => {
-      held.current = true
-      setMenuOpen(true)
-      navigator.vibrate?.(12)
-    }, holdDelay)
-  }
-
-  function endHold() {
-    clearTimeout(holdTimer.current)
-  }
-
-  function handleClick() {
-    // The click that ends a long press must not also open the chat.
-    if (held.current) {
-      held.current = false
-      return
-    }
+  function open() {
     setMenuOpen(false)
     setPanelOpen(true)
   }
 
-  useEffect(() => () => clearTimeout(holdTimer.current), [])
+  // Hold to talk: open the panel with the microphone already listening.
+  function openListening() {
+    setMenuOpen(false)
+    setPanelOpen(true)
+    if (speech.supported && !speech.listening && !sending) speech.toggle()
+  }
+
+  const cornerPress = useLongPress({ onTap: open, onHold: () => setMenuOpen(true) })
+  const value = { open, openListening, core, attentionCount, onCorePage }
 
   return (
-    <>
+    <CompanionContext.Provider value={value}>
+      {children}
       {!onCorePage && (
         <button
+          {...cornerPress}
           aria-expanded={menuOpen}
           aria-haspopup="menu"
           aria-label={`NEXUS Companion: ${core.label}. Hold for quick commands.`}
           className={`capture-fab companion-orb is-${core.state}`}
-          onClick={handleClick}
-          onContextMenu={(event) => { event.preventDefault(); endHold(); setMenuOpen(true) }}
-          onPointerCancel={endHold}
-          onPointerDown={startHold}
-          onPointerLeave={endHold}
-          onPointerUp={endHold}
           ref={orbRef}
           title="NEXUS Companion · hold for quick commands"
           type="button"
@@ -145,7 +129,10 @@ export default function CompanionProvider() {
           onAsk={ask}
           onCancelShare={() => setPendingAsk(null)}
           onCapture={() => { setPanelOpen(false); openCapture() }}
-          onClose={() => setPanelOpen(false)}
+          onClose={() => {
+            if (speech.listening) speech.toggle()
+            setPanelOpen(false)
+          }}
           onDraft={setDraft}
           onShareAndAsk={shareAndAsk}
           page={page}
@@ -153,6 +140,10 @@ export default function CompanionProvider() {
           speech={speech}
         />
       )}
-    </>
+    </CompanionContext.Provider>
   )
+}
+
+export function useCompanion() {
+  return useContext(CompanionContext)
 }

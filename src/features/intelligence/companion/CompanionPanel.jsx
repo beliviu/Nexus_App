@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CircleAlert, Maximize2, Plus, ShieldCheck, Sparkles, X, Zap } from 'lucide-react'
+import { ArrowRight, CircleAlert, Maximize2, Plus, ShieldCheck, Sparkles, X, Zap } from 'lucide-react'
 import CoreOrb from '../CoreOrb.jsx'
 import Composer, { maxMessageLength } from '../components/Composer.jsx'
 import ReplyBlocks from '../components/ReplyBlocks.jsx'
@@ -116,6 +116,9 @@ export default function CompanionPanel({
                 <Zap size={13} /> Quick capture
               </button>
             </div>
+            <button className="companion-core-link" onClick={openInCore} type="button">
+              Open NEXUS Core <ArrowRight size={14} />
+            </button>
           </div>
         )}
 

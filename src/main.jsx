@@ -11,6 +11,7 @@ import './styles/focus.css'
 import './styles/hourglass.css'
 import './styles/intelligence.css'
 import './styles/mobile.css'
+import './styles/shell.css'
 import { registerServiceWorker } from './services/push/push.js'
 
 registerServiceWorker()

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import BottomNavigation from './BottomNavigation.jsx'
 import Header from './Header.jsx'
@@ -11,12 +11,43 @@ import CompanionProvider from '../../features/intelligence/companion/CompanionPr
 import { FocusProvider } from '../../features/focus/FocusContext.jsx'
 import { disableReminders } from '../../services/push/push.js'
 
+const sidebarKey = 'nexus-sidebar-collapsed'
+
+function readCollapsed() {
+  try {
+    return window.localStorage.getItem(sidebarKey) === 'true'
+  } catch {
+    return false
+  }
+}
+
 export default function AppLayout() {
   const { theme, setTheme } = useTheme()
   const { user, mode: authMode, signOut } = useAuth()
   const { error } = useProductivity()
   const [signOutError, setSignOutError] = useState('')
   const accountUser = authMode === 'configured' ? user : null
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(sidebarKey, String(collapsed))
+    } catch {
+      // Storage can be blocked; the choice still holds for this visit.
+    }
+  }, [collapsed])
+
+  // Ctrl+B (Cmd+B) folds the sidebar, except while typing.
+  useEffect(() => {
+    function handleShortcut(event) {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'b') return
+      if (event.target.closest?.('input, textarea, select, [contenteditable="true"]')) return
+      event.preventDefault()
+      setCollapsed((current) => !current)
+    }
+    document.addEventListener('keydown', handleShortcut)
+    return () => document.removeEventListener('keydown', handleShortcut)
+  }, [])
 
   async function handleSignOut() {
     setSignOutError('')
@@ -32,20 +63,28 @@ export default function AppLayout() {
   return (
     <FocusProvider>
       <CaptureProvider>
-        <div className="app-shell">
-          <Sidebar user={accountUser} />
-          <div className="app-main">
-            <Header />
-            {(error || signOutError) && (
-              <div className="app-error-banner" role="alert">{signOutError || error}</div>
-            )}
-            <main className="page-content">
-              <Outlet context={{ theme, setTheme, onSignOut: handleSignOut }} />
-            </main>
+        <CompanionProvider>
+          <div className={`app-shell${collapsed ? ' sidebar-is-collapsed' : ''}`}>
+            <Sidebar
+              collapsed={collapsed}
+              onSignOut={handleSignOut}
+              onTheme={setTheme}
+              onToggle={() => setCollapsed((current) => !current)}
+              theme={theme}
+              user={accountUser}
+            />
+            <div className="app-main">
+              <Header />
+              {(error || signOutError) && (
+                <div className="app-error-banner" role="alert">{signOutError || error}</div>
+              )}
+              <main className="page-content">
+                <Outlet context={{ theme, setTheme, onSignOut: handleSignOut }} />
+              </main>
+            </div>
+            <BottomNavigation />
           </div>
-          <BottomNavigation />
-        </div>
-        <CompanionProvider />
+        </CompanionProvider>
       </CaptureProvider>
     </FocusProvider>
   )

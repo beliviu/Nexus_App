@@ -1,0 +1,253 @@
+/* ============================================================
+   App shell: the floating sidebar on wide screens and the floating
+   Core Dock on phones. Loaded last, after mobile.css.
+   ============================================================ */
+
+/* ---------- Floating sidebar ---------- */
+
+@media (min-width: 861px) {
+  .sidebar {
+    top: 12px;
+    width: 248px;
+    height: calc(100vh - 24px);
+    margin: 12px 0 12px 12px;
+    padding: 18px 12px 14px;
+    border-radius: 22px;
+    box-shadow: 0 18px 40px -24px rgb(20 16 40 / 60%), inset 0 0 0 1px rgb(255 255 255 / 5%);
+    transition: width .25s var(--ease), padding .25s var(--ease);
+  }
+}
+
+.sidebar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sidebar-top .brand { padding: 0 8px; }
+
+.sidebar-toggle {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--sidebar-text);
+  transition: background .2s var(--ease), color .2s var(--ease);
+}
+
+.sidebar-toggle:hover { background: var(--sidebar-hover); color: var(--sidebar-strong); }
+.sidebar-toggle:focus-visible { outline: 2px solid var(--sidebar-accent); outline-offset: 2px; }
+
+.sidebar .side-nav { margin-top: 26px; }
+
+.sidebar-middle {
+  display: grid;
+  min-height: 0;
+  align-content: start;
+  gap: 16px;
+  margin-top: 22px;
+  overflow-y: auto;
+}
+
+.sidebar-core {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px 10px 8px;
+  border: 1px solid rgb(255 255 255 / 6%);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 3.5%);
+  color: var(--sidebar-text);
+  transition: background .2s var(--ease);
+}
+
+.sidebar-core:hover { background: rgb(255 255 255 / 7%); }
+.sidebar-core-copy { display: grid; min-width: 0; }
+.sidebar-core-copy strong { color: var(--sidebar-strong); font-size: 13px; font-weight: 650; letter-spacing: .06em; }
+
+.sidebar-core-copy small {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #e8b07a;
+}
+
+.sidebar-pinned { display: grid; gap: 1px; }
+
+.sidebar-pinned h2 {
+  margin: 0 0 4px;
+  padding: 0 12px;
+  color: #8f8b9c;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.sidebar-pinned-item {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  transition: background .2s var(--ease), color .2s var(--ease);
+}
+
+.sidebar-pinned-item:hover { background: var(--sidebar-hover); color: var(--sidebar-strong); }
+.sidebar-pinned-item svg { flex-shrink: 0; color: var(--sidebar-accent); }
+.sidebar-pinned-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.sidebar .sidebar-bottom { position: relative; padding-top: 12px; }
+
+.sidebar .profile-row {
+  width: 100%;
+  padding: 12px 8px 0;
+  border: 0;
+  border-top: 1px solid rgb(255 255 255 / 8%);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar .profile-row > svg { flex-shrink: 0; opacity: .7; }
+.sidebar .profile-row:hover > svg { opacity: 1; }
+.sidebar .profile-row:focus-visible { outline: 2px solid var(--sidebar-accent); outline-offset: 2px; border-radius: 10px; }
+
+.account-menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 50;
+  display: grid;
+  min-width: 210px;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lifted);
+  color: var(--text);
+  animation: rise .18s var(--ease) both;
+}
+
+.account-menu-item {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+}
+
+.account-menu-item:is(:hover, :focus-visible) { outline: none; background: var(--surface-2); }
+.account-menu-item svg { color: var(--accent-strong); }
+.account-menu-item.is-danger,
+.account-menu-item.is-danger svg { color: var(--warn); }
+
+/* Collapsed: icons only, with their names as tooltips. */
+@media (min-width: 861px) {
+  .sidebar.is-collapsed { width: 76px; padding: 16px 10px 14px; }
+  .sidebar.is-collapsed .sidebar-top { flex-direction: column; gap: 12px; }
+  .sidebar.is-collapsed .brand { padding: 0; }
+
+  .sidebar.is-collapsed :is(.brand-name, .nav-item span, .sidebar-core-copy, .profile-copy, .profile-row > svg) {
+    display: none;
+  }
+
+  .sidebar.is-collapsed .nav-item { justify-content: center; padding: 11px 0; }
+  .sidebar.is-collapsed .sidebar-core { justify-content: center; padding: 8px 0; }
+  .sidebar.is-collapsed .profile-row { justify-content: center; padding: 12px 0 0; }
+}
+
+/* ---------- Core Dock (phones) ---------- */
+
+@media (max-width: 860px) {
+  /* The dock's orb replaces the corner orb on phones. */
+  .capture-fab.companion-orb { display: none; }
+
+  .bottom-navigation {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    left: max(12px, env(safe-area-inset-left));
+    height: 64px;
+    padding: 0 4px;
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    background: color-mix(in srgb, var(--surface) 86%, transparent);
+    box-shadow: 0 14px 34px -14px rgb(20 16 40 / 50%);
+    backdrop-filter: blur(18px) saturate(1.2);
+  }
+
+  .bottom-nav-item svg { padding: 4px 12px; }
+
+  .bottom-nav-core {
+    position: relative;
+    display: grid;
+    align-content: end;
+    justify-items: center;
+    gap: 3px;
+    padding: 0 0 9px;
+    border: 0;
+    background: transparent;
+    color: var(--text-3);
+    font-size: 12px;
+    font-weight: 600;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+    user-select: none;
+  }
+
+  .bottom-nav-core.active { color: var(--accent-strong); }
+
+  .bottom-nav-core-orb {
+    display: grid;
+    width: 58px;
+    height: 58px;
+    margin-top: -28px;
+    place-items: center;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 40%, #2a2740, #15141b 72%);
+    box-shadow:
+      0 0 0 4px var(--bg),
+      0 0 0 5px rgb(157 144 224 / 28%),
+      0 12px 26px -8px rgb(40 30 90 / 70%);
+    transition: transform .2s var(--ease), box-shadow .2s var(--ease);
+  }
+
+  .bottom-nav-core:active .bottom-nav-core-orb { transform: scale(.94); }
+
+  .bottom-nav-core.is-attention .bottom-nav-core-orb {
+    box-shadow:
+      0 0 0 4px var(--bg),
+      0 0 0 6px rgb(223 157 124 / 60%),
+      0 12px 26px -8px rgb(40 30 90 / 70%);
+  }
+
+  .bottom-nav-core:focus-visible { outline: none; }
+  .bottom-nav-core:focus-visible .bottom-nav-core-orb { outline: 2px solid var(--accent); outline-offset: 6px; }
+
+  .more-sheet { bottom: calc(86px + env(safe-area-inset-bottom)); }
+  .page-content { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+}

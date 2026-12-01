@@ -1121,3 +1121,16 @@
 .companion-body:focus { outline: none; }
 
 .core-footnote a { color: var(--accent-strong); font-weight: 600; }
+
+.companion-core-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-strong);
+  font-size: 13.5px;
+  font-weight: 600;
+}
