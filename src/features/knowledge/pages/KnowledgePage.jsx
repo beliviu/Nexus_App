@@ -10,6 +10,7 @@ import StickyBoard, { stickyColor } from '../components/StickyBoard.jsx'
 import { connectedNotes, plainText } from '../links.js'
 import { boardKinds, boardMarks, initials, kindOf } from '../noteKinds.js'
 import useNoteImage from '../useNoteImage.js'
+import { setOpenNote } from '../../intelligence/companion/pageFocus.js'
 
 const emptyDraft = { title: '', content: '', pinned: false, kind: 'sticky', mark: null, image_path: null, details: {} }
 
@@ -91,6 +92,12 @@ export default function KnowledgePage() {
     setLinkQuery('')
     caretRef.current = null
   }, [selectedId])
+
+  // Lets the Companion offer "Summarize this note" for the open note.
+  useEffect(() => {
+    setOpenNote(view === 'notes' && selectedId && selectedId !== 'new' ? selectedId : null)
+    return () => setOpenNote(null)
+  }, [selectedId, view])
 
   useEffect(() => {
     if (!menuOpen) return undefined

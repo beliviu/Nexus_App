@@ -101,9 +101,6 @@
 /* ---------- Home ---------- */
 
 @media (max-width: 860px) {
-  /* The button in the corner captures on phones; the bar would repeat it. */
-  .dashboard-page .capture-bar { display: none; }
-
   /* "Work on this" just below already names the same task. */
   .hero-focus { display: none; }
 

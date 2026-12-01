@@ -7,6 +7,7 @@ import useTheme from '../../hooks/useTheme.js'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
 import { useProductivity } from '../../features/productivity/ProductivityContext.jsx'
 import { CaptureProvider } from '../../features/capture/CaptureContext.jsx'
+import CompanionProvider from '../../features/intelligence/companion/CompanionProvider.jsx'
 import { FocusProvider } from '../../features/focus/FocusContext.jsx'
 import { disableReminders } from '../../services/push/push.js'
 
@@ -44,6 +45,7 @@ export default function AppLayout() {
           </div>
           <BottomNavigation />
         </div>
+        <CompanionProvider />
       </CaptureProvider>
     </FocusProvider>
   )

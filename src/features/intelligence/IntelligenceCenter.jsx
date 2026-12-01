@@ -96,10 +96,13 @@ export default function IntelligenceCenter() {
   // Other pages hand over a question through the router state.
   useEffect(() => {
     const request = location.state?.ask
-    if (!request?.prompt || handledRequest.current === location.key) return
+    const conversationId = location.state?.open
+    if ((!request?.prompt && !conversationId) || handledRequest.current === location.key) return
     handledRequest.current = location.key
     navigate(location.pathname, { replace: true, state: null })
-    ask(request.prompt, { focus: request.focus ?? null, noteId: request.noteId ?? null })
+    // The Companion's "Open in NEXUS Core" continues its conversation here.
+    if (conversationId) handleOpenConversation(conversationId)
+    else ask(request.prompt, { focus: request.focus ?? null, noteId: request.noteId ?? null })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key])
 

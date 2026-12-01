@@ -25,7 +25,7 @@ What is read from a shared module:
 - **Finance:** when the question mentions money or comes from Finance, a summary computed by the function: balance, amount carried over from earlier months, this month's income and spending, spending on the same days last month, spending by category, and the latest ten transactions of the month (category, amount, date, and the first 80 characters of the note). The model is told to quote these figures, not compute them.
 - **Knowledge:** the open note (first 5,000 characters) when the question is about a specific note (`noteId`), otherwise excerpts of up to five notes that match the question's words.
 
-`focus` (`home`, `planner`, `growth`, `finance`, `knowledge`, `analytics`) names the part of the app a question comes from. If a question needs a module that is not shared, the context says so (`notShared`) and the reply tells the user where to share it; the app also asks before sending such a question from a command or insight.
+`focus` (`home`, `planner`, `growth`, `finance`, `knowledge`, `analytics`) names the part of the app a question comes from. The NEXUS Companion (the orb in the corner of every page except NEXUS Core) sends the focus of the page it was opened on, and in Knowledge's Notes view the open note's id. It starts a fresh conversation, which is saved like any other and can be continued in NEXUS Core. If a question needs a module that is not shared, the context says so (`notShared`) and the reply tells the user where to share it; the app also asks before sending such a question from a command or insight.
 
 ## Quick capture
 

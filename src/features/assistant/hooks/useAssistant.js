@@ -14,14 +14,16 @@ import {
 
 const emptyUsage = []
 
-export function useAssistant() {
+// `restore: false` is for the Companion: it starts empty and does not load
+// the saved conversation list or the latest chat.
+export function useAssistant({ restore = true } = {}) {
   const { user, mode } = useAuth()
   const productivity = useProductivity()
   const [conversations, setConversations] = useState([])
   const [messages, setMessages] = useState([])
   const [usage, setUsage] = useState(emptyUsage)
   const [selectedConversationId, setSelectedConversationId] = useState(null)
-  const [loading, setLoading] = useState(mode === 'configured')
+  const [loading, setLoading] = useState(restore && mode === 'configured')
   const [loadingMessages, setLoadingMessages] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
@@ -32,6 +34,7 @@ export function useAssistant() {
   const accountKey = `${mode}:${user?.id ?? ''}`
 
   const refreshOverview = useCallback(async () => {
+    if (!restore) return
     if (mode !== 'configured' || !user?.id) {
       setConversations([])
       setUsage(emptyUsage)
@@ -40,7 +43,7 @@ export function useAssistant() {
     const result = await loadAssistantOverview(user.id)
     setConversations(result.conversations)
     setUsage(result.usage)
-  }, [mode, user?.id])
+  }, [mode, restore, user?.id])
 
   useEffect(() => {
     let active = true
@@ -48,6 +51,14 @@ export function useAssistant() {
 
     async function loadInitialState() {
       const acted = () => actedFor.current === accountKey
+      if (!restore) {
+        if (!acted()) {
+          setMessages([])
+          setSelectedConversationId(null)
+        }
+        setLoading(false)
+        return
+      }
       if (mode !== 'configured' || !user?.id) {
         setConversations([])
         if (!acted()) setMessages([])
@@ -90,7 +101,7 @@ export function useAssistant() {
       active = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, user?.id])
+  }, [mode, restore, user?.id])
 
   const newConversation = useCallback(() => {
     actedFor.current = accountKey
