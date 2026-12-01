@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, CircleAlert, Clock3, History, Plus, Sparkles } from 'lucide-react'
+import { ChevronLeft, CircleAlert, Clock3, History, Plus, ShieldCheck, Sparkles } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import Card from '../../components/ui/Card.jsx'
 import BottomSheet from '../../components/ui/BottomSheet.jsx'
 import ProposalCard from '../assistant/components/ProposalCard.jsx'
@@ -8,6 +9,7 @@ import useSpeechInput from '../capture/useSpeechInput.js'
 import { useProductivity } from '../productivity/ProductivityContext.jsx'
 import CoreOrb from './CoreOrb.jsx'
 import useCoreState from './useCoreState.js'
+import { coreModules, readSharedModules, setModuleShared } from './coreModules.js'
 import { buildInsights, systemOverview } from './insights.js'
 import { CoreHero, InsightList, QuickCommands, SystemOverview } from './components/CorePanels.jsx'
 import Composer, { maxMessageLength } from './components/Composer.jsx'
@@ -40,7 +42,11 @@ export default function IntelligenceCenter() {
   const [messageError, setMessageError] = useState('')
   const [report, setReport] = useState(null)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [pendingAsk, setPendingAsk] = useState(null)
+  const location = useLocation()
+  const navigate = useNavigate()
   const messageEndRef = useRef(null)
+  const handledRequest = useRef(null)
   const speech = useSpeechInput((heard) => setDraft((current) => `${current} ${heard}`.trim().slice(0, maxMessageLength)))
 
   const { tasks, schedules, habits, habit_logs: habitLogs, goals, transactions } = productivity
@@ -66,12 +72,36 @@ export default function IntelligenceCenter() {
   }
 
   // Commands, insights and the Core message box start a fresh conversation.
-  function ask(prompt, { fresh = true } = {}) {
+  // A question about a module that is not shared asks before sending it.
+  function ask(prompt, { fresh = true, focus = null, noteId = null } = {}) {
+    const needs = coreModules.find((module) => module.id === focus)
+    if (needs && !readSharedModules().includes(needs.id)) {
+      setPendingAsk({ prompt, fresh, focus, noteId, module: needs })
+      return
+    }
+    setReport(null)
     setDraft('')
     setMessageError('')
     showChat()
-    void sendMessage(prompt, { fresh })
+    void sendMessage(prompt, { fresh, focus, noteId })
   }
+
+  function shareAndAsk() {
+    const { module, ...request } = pendingAsk
+    setModuleShared(module.id, true)
+    setPendingAsk(null)
+    ask(request.prompt, request)
+  }
+
+  // Other pages hand over a question through the router state.
+  useEffect(() => {
+    const request = location.state?.ask
+    if (!request?.prompt || handledRequest.current === location.key) return
+    handledRequest.current = location.key
+    navigate(location.pathname, { replace: true, state: null })
+    ask(request.prompt, { focus: request.focus ?? null, noteId: request.noteId ?? null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key])
 
   function submitFrom(fresh) {
     return (event) => {
@@ -293,7 +323,22 @@ export default function IntelligenceCenter() {
           <ConversationList {...listProps} />
         </BottomSheet>
       )}
-      {report === 'money' && <MoneyReport onClose={() => setReport(null)} transactions={transactions} />}
+      {report === 'money' && <MoneyReport disabled={sending} onAsk={ask} onClose={() => setReport(null)} transactions={transactions} />}
+      {pendingAsk && (
+        <BottomSheet icon={<ShieldCheck size={17} />} onClose={() => setPendingAsk(null)} title={`Share ${pendingAsk.module.label}?`}>
+          <div className="core-share">
+            <p>
+              This question needs your {pendingAsk.module.label} data, which is kept on this device right now.
+              Sharing lets NEXUS Core send the relevant part of it to Gemini when you ask something.
+              You can turn it off again on this page at any time.
+            </p>
+            <div className="core-share-actions">
+              <button className="primary-button" onClick={shareAndAsk} type="button">Share and ask</button>
+              <button className="secondary-button" onClick={() => setPendingAsk(null)} type="button">Not now</button>
+            </div>
+          </div>
+        </BottomSheet>
+      )}
     </div>
   )
 }

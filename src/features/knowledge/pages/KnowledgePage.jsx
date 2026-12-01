@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, BookOpen, Camera, Hash, Link2, MoreHorizontal, Pin, PinOff, Plus, Search, Trash2, X } from 'lucide-react'
-import { useLocation } from 'react-router-dom'
+import { ArrowLeft, BookOpen, Camera, Hash, Link2, MoreHorizontal, Pin, PinOff, Plus, Search, Sparkles, Trash2, X } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import useMediaQuery from '../../../hooks/useMediaQuery.js'
 import { noteColors } from '../../../lib/productivityValidation.js'
 import { removeNoteImage, uploadNoteImage } from '../../../services/productivity/noteImages.js'
@@ -67,6 +67,7 @@ export default function KnowledgePage() {
   const photoIntent = useRef('replace')
   const [uploading, setUploading] = useState(false)
   const location = useLocation()
+  const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState(null)
   const [draft, setDraft] = useState(emptyDraft)
@@ -168,6 +169,21 @@ export default function KnowledgePage() {
     } catch (saveError) {
       setError(saveError.message)
     }
+  }
+
+  // Hands the saved note to NEXUS Core, which reads it only if Knowledge is shared.
+  async function askAboutNote() {
+    if (dirty) await save()
+    const title = draft.title.trim() || 'Untitled'
+    navigate('/assistant', {
+      state: {
+        ask: {
+          prompt: `Summarize my note “${title}” in a few lines, then suggest next steps or related ideas from my other notes.`,
+          focus: 'knowledge',
+          noteId: selectedId,
+        },
+      },
+    })
   }
 
   function insertLink(target) {
@@ -414,6 +430,11 @@ export default function KnowledgePage() {
                       </button>
                       {menuOpen && (
                         <div className="note-menu-panel">
+                          {selectedNote && (
+                            <button className="note-menu-item" onClick={() => { setMenuOpen(false); void askAboutNote() }} type="button">
+                              <Sparkles size={16} /> Ask NEXUS about this
+                            </button>
+                          )}
                           <button className="note-menu-item" onClick={() => { setMenuOpen(false); setLinkPickerOpen(true) }} type="button">
                             <Link2 size={16} /> Link a note
                           </button>
@@ -431,6 +452,11 @@ export default function KnowledgePage() {
                   </>
                 ) : (
                   <>
+                    {selectedNote && (
+                      <button aria-label="Ask NEXUS about this note" className="icon-button" onClick={() => void askAboutNote()} title="Ask NEXUS about this note" type="button">
+                        <Sparkles size={16} />
+                      </button>
+                    )}
                     <button aria-expanded={linkPickerOpen} aria-label="Link a note" className="icon-button" onClick={() => setLinkPickerOpen((open) => !open)} title="Link a note" type="button">
                       <Link2 size={16} />
                     </button>

@@ -4,6 +4,7 @@ import { useProductivity } from '../../productivity/ProductivityContext.jsx'
 import { createLocalFallback } from '../../../services/ai/contextManager.js'
 import { sendAssistantMessage } from '../../../services/ai/aiRouter.js'
 import { toPendingActions } from '../proposals.js'
+import { readSharedModules } from '../../intelligence/coreModules.js'
 import {
   deleteAssistantConversation,
   loadAssistantMessages,
@@ -24,6 +25,10 @@ export function useAssistant() {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const requestId = useRef(0)
+  // Set once the user opens, starts, or sends something for this account,
+  // so the initial load does not replace it with the latest saved chat.
+  const actedFor = useRef(null)
+  const accountKey = `${mode}:${user?.id ?? ''}`
 
   const refreshOverview = useCallback(async () => {
     if (mode !== 'configured' || !user?.id) {
@@ -41,11 +46,12 @@ export function useAssistant() {
     const currentRequestId = ++requestId.current
 
     async function loadInitialState() {
+      const acted = () => actedFor.current === accountKey
       if (mode !== 'configured' || !user?.id) {
         setConversations([])
-        setMessages([])
+        if (!acted()) setMessages([])
         setUsage(emptyUsage)
-        setSelectedConversationId(null)
+        if (!acted()) setSelectedConversationId(null)
         setLoading(false)
         setError('')
         return
@@ -59,9 +65,10 @@ export function useAssistant() {
         setConversations(result.conversations)
         setUsage(result.usage)
         const firstConversation = result.conversations[0]
+        if (acted()) return
         if (firstConversation) {
           const history = await loadAssistantMessages(user.id, firstConversation.id)
-          if (!active || currentRequestId !== requestId.current) return
+          if (!active || currentRequestId !== requestId.current || acted()) return
           setSelectedConversationId(firstConversation.id)
           setMessages(history)
         } else {
@@ -81,16 +88,19 @@ export function useAssistant() {
     return () => {
       active = false
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, user?.id])
 
   const newConversation = useCallback(() => {
+    actedFor.current = accountKey
     setSelectedConversationId(null)
     setMessages([])
     setError('')
-  }, [])
+  }, [accountKey])
 
   const openConversation = useCallback(async (conversationId) => {
     if (!user?.id) return
+    actedFor.current = accountKey
     setLoadingMessages(true)
     setError('')
     try {
@@ -102,7 +112,7 @@ export function useAssistant() {
     } finally {
       setLoadingMessages(false)
     }
-  }, [user?.id])
+  }, [accountKey, user?.id])
 
   const removeConversation = useCallback(async (conversationId) => {
     if (!user?.id || sending) return
@@ -118,7 +128,9 @@ export function useAssistant() {
 
   // `fresh` starts a new conversation, so a command from the Core view is
   // not answered with the history of whatever chat was open before.
-  const sendMessage = useCallback(async (rawMessage, { fresh = false } = {}) => {
+  // `focus` names the part of the app the question is about and `noteId`
+  // an open note; the server reads only the modules shared in NEXUS Core.
+  const sendMessage = useCallback(async (rawMessage, { fresh = false, focus = null, noteId = null } = {}) => {
     const message = rawMessage.trim()
     if (!message || sending) return
     const userMessage = {
@@ -127,6 +139,7 @@ export function useAssistant() {
       content: message,
       created_at: new Date().toISOString(),
     }
+    actedFor.current = accountKey
     const conversationId = fresh ? null : selectedConversationId
     if (fresh) setSelectedConversationId(null)
     setMessages((current) => (fresh ? [userMessage] : [...current, userMessage]))
@@ -152,6 +165,9 @@ export function useAssistant() {
       const result = await sendAssistantMessage({
         message,
         conversationId,
+        modules: readSharedModules(),
+        focus,
+        noteId,
       })
       setSelectedConversationId(result.conversationId)
       const actions = toPendingActions(result.actions)
@@ -186,7 +202,7 @@ export function useAssistant() {
     } finally {
       setSending(false)
     }
-  }, [mode, productivity, refreshOverview, selectedConversationId, sending])
+  }, [accountKey, mode, productivity, refreshOverview, selectedConversationId, sending])
 
   const resolveAction = useCallback((actionId, status) => {
     setMessages((current) => current.map((message) => message.actions

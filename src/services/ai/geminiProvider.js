@@ -34,8 +34,14 @@ export async function sendGeminiCapture({ message }) {
   return data
 }
 
-export async function sendGeminiMessage({ message, conversationId }) {
-  const data = await invokeAssistant({ message, conversationId: conversationId ?? undefined })
+export async function sendGeminiMessage({ message, conversationId, modules, focus, noteId }) {
+  const data = await invokeAssistant({
+    message,
+    conversationId: conversationId ?? undefined,
+    modules,
+    focus: focus ?? undefined,
+    noteId: noteId ?? undefined,
+  })
   if (!data || typeof data.answer !== 'string' || typeof data.conversationId !== 'string') {
     throw new Error('The assistant endpoint returned an invalid response.')
   }

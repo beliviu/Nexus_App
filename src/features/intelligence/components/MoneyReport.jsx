@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Wallet } from 'lucide-react'
+import { Sparkles, Wallet } from 'lucide-react'
 import BottomSheet from '../../../components/ui/BottomSheet.jsx'
 import { money } from '../../../lib/format.js'
 import { moneySnapshot } from '../insights.js'
@@ -7,7 +7,7 @@ import { moneySnapshot } from '../insights.js'
 const monthName = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' })
 
 // A report computed from the transactions on this device; no AI involved.
-export default function MoneyReport({ transactions, onClose }) {
+export default function MoneyReport({ transactions, onClose, onAsk, disabled }) {
   const report = moneySnapshot(transactions)
   const change = report.change === null ? null : Math.round(report.change * 100)
 
@@ -56,9 +56,23 @@ export default function MoneyReport({ transactions, onClose }) {
         )}
 
         <p className="core-footnote">
-          Computed on this device. Asking the AI about money comes in a later update.
+          These figures are computed on this device. Asking NEXUS sends this month’s summary to Gemini,
+          and only if Finance is shared.
         </p>
-        <Link className="secondary-button money-report-link" onClick={onClose} to="/finance">Open Finance</Link>
+        <div className="money-report-actions">
+          <button
+            className="primary-button"
+            disabled={disabled}
+            onClick={() => onAsk(
+              'Review my money this month: where most of it went, whether my spending is on track compared with the same days last month, and one practical change I could make.',
+              { focus: 'finance' },
+            )}
+            type="button"
+          >
+            <Sparkles size={15} /> Ask NEXUS
+          </button>
+          <Link className="secondary-button money-report-link" onClick={onClose} to="/finance">Open Finance</Link>
+        </div>
       </div>
     </BottomSheet>
   )

@@ -8,11 +8,24 @@ The function:
 
 1. Validates the Supabase access token and request shape.
 2. Checks and atomically reserves one of 50 requests per user per database day.
-3. Retrieves a bounded subset of the user's open tasks and only retrieves schedules, habits, or goals when the prompt calls for them.
+3. Retrieves a bounded subset of the user's data, limited to the modules the user shares in NEXUS Core (see below) and to what the question or its `focus` calls for.
 4. Sends at most ten prior messages, the current user message, and relevant context to the configured Gemini model.
 5. Limits output tokens (512 by default, configurable up to 2048), saves successful messages, and logs provider token usage when returned. If token counts are absent, it stores an estimate.
 
-Context is intentionally limited: no account email, full profile, finance records, or unrelated modules are included. Users should still avoid sending sensitive personal information and review Google's current Gemini API terms and Free Tier data-use rules.
+Context is intentionally limited: no account email or profile is included, and nothing from a module the user has not shared. Users should still avoid sending sensitive personal information and review Google's current Gemini API terms and Free Tier data-use rules.
+
+## Shared modules and focus
+
+The NEXUS Core page (the Assistant) has a toggle for each module: Planner, Growth, Finance, and Knowledge. The choice is stored on the device (`localStorage` key `nexus-core-modules`) and sent with every request as `modules`; the function reads nothing outside that list. Planner and Growth start shared, matching what the assistant read before; Finance and Knowledge start private. A request from an older app without `modules` is treated as Planner and Growth only.
+
+What is read from a shared module:
+
+- **Planner:** up to five relevant open tasks; the next seven days of schedule when the question mentions time or comes from Planner or Home.
+- **Growth:** habits with today's progress and active goals, when the question mentions them or comes from Growth or Analytics.
+- **Finance:** when the question mentions money or comes from Finance, a summary computed by the function: balance, amount carried over from earlier months, this month's income and spending, spending on the same days last month, spending by category, and the latest ten transactions of the month (category, amount, date, and the first 80 characters of the note). The model is told to quote these figures, not compute them.
+- **Knowledge:** the open note (first 5,000 characters) when the question is about a specific note (`noteId`), otherwise excerpts of up to five notes that match the question's words.
+
+`focus` (`home`, `planner`, `growth`, `finance`, `knowledge`, `analytics`) names the part of the app a question comes from. If a question needs a module that is not shared, the context says so (`notShared`) and the reply tells the user where to share it; the app also asks before sending such a question from a command or insight.
 
 ## Quick capture
 

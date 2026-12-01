@@ -1,13 +1,7 @@
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ArrowRight, CalendarClock, Lightbulb, Sparkles, Target, TrendingUp, Wallet } from 'lucide-react'
 import CoreOrb from '../CoreOrb.jsx'
-
-const modules = [
-  { name: 'Planner', shared: true },
-  { name: 'Growth', shared: true },
-  { name: 'Finance', shared: false },
-  { name: 'Knowledge', shared: false },
-]
+import { coreModules, setModuleShared, useSharedModules } from '../coreModules.js'
 
 function greeting(now = new Date()) {
   const hour = now.getHours()
@@ -18,6 +12,7 @@ function greeting(now = new Date()) {
 }
 
 export function CoreHero({ core, mode, attentionCount }) {
+  const shared = useSharedModules()
   const status = core.state === 'attention'
     ? `${attentionCount} thing${attentionCount === 1 ? '' : 's'} need${attentionCount === 1 ? 's' : ''} a look`
     : core.label
@@ -35,18 +30,29 @@ export function CoreHero({ core, mode, attentionCount }) {
           <small className="core-status-engine">{mode === 'configured' ? 'Gemini · private to your account' : 'Local mode · no AI calls'}</small>
         </div>
       </div>
-      <ul className="core-modules" aria-label="What NEXUS Core can read">
-        {modules.map((module) => (
-          <li className={module.shared ? 'is-shared' : ''} key={module.name}>
-            <span aria-hidden="true" />
-            {module.name}
-            <span className="sr-only">{module.shared ? ': shared with the AI' : ': insights on this device only'}</span>
-          </li>
-        ))}
+      <ul className="core-modules" aria-label="Modules the AI may read">
+        {coreModules.map((module) => {
+          const on = shared.includes(module.id)
+          return (
+            <li key={module.id}>
+              <button
+                aria-pressed={on}
+                className={on ? 'is-shared' : ''}
+                onClick={() => setModuleShared(module.id, !on)}
+                title={on ? `${module.label} is shared with the AI. Tap to keep it on this device.` : `Share ${module.label} with the AI`}
+                type="button"
+              >
+                <span aria-hidden="true" />
+                {module.label}
+              </button>
+            </li>
+          )
+        })}
       </ul>
       <p className="core-modules-legend">
         <span className="is-shared" aria-hidden="true" /> shared with AI
-        <span aria-hidden="true" /> insights on this device
+        <span aria-hidden="true" /> on this device only
+        <span className="core-modules-hint">Tap a module to change it. Data is sent only when you ask.</span>
       </p>
     </section>
   )
@@ -90,7 +96,7 @@ export function InsightList({ insights, onAsk, onReport, disabled }) {
                   <p>{insight.detail}</p>
                   {action.to && <Link className="core-insight-action" to={action.to}>{action.label} <ArrowRight size={13} /></Link>}
                   {action.ask && (
-                    <button className="core-insight-action" disabled={disabled} onClick={() => onAsk(action.ask)} type="button">
+                    <button className="core-insight-action" disabled={disabled} onClick={() => onAsk(action.ask, { focus: insight.module.toLowerCase() })} type="button">
                       <Sparkles size={13} /> {action.label}
                     </button>
                   )}
@@ -117,18 +123,21 @@ export const quickCommands = [
     id: 'plan',
     label: 'Plan my day',
     icon: CalendarClock,
+    focus: 'planner',
     prompt: 'Plan my day. Look at my schedule for today and my open tasks, then suggest an order and propose time blocks I can approve.',
   },
   {
     id: 'priorities',
     label: 'My priorities',
     icon: Target,
+    focus: 'planner',
     prompt: 'What should I focus on first today? Rank my open tasks by deadline and priority and explain briefly.',
   },
   {
     id: 'progress',
     label: 'Analyze my progress',
     icon: TrendingUp,
+    focus: 'growth',
     prompt: 'Analyze my progress this week: my habits and my goals. What is going well, and what needs attention?',
   },
   { id: 'money', label: 'Money this month', icon: Wallet, report: 'money' },
@@ -139,11 +148,11 @@ export function QuickCommands({ onAsk, onReport, disabled }) {
     <section className="core-section" aria-labelledby="core-commands-title">
       <h2 className="core-section-title" id="core-commands-title">Quick commands</h2>
       <div className="core-commands">
-        {quickCommands.map(({ id, label, icon: Icon, prompt, report }) => (
+        {quickCommands.map(({ id, label, icon: Icon, prompt, report, focus }) => (
           <button
             disabled={disabled && !report}
             key={id}
-            onClick={() => (report ? onReport(report) : onAsk(prompt))}
+            onClick={() => (report ? onReport(report) : onAsk(prompt, { focus }))}
             type="button"
           >
             <Icon size={16} />
