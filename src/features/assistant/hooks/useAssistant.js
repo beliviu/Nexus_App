@@ -116,7 +116,9 @@ export function useAssistant() {
     }
   }, [newConversation, selectedConversationId, sending, user?.id])
 
-  const sendMessage = useCallback(async (rawMessage) => {
+  // `fresh` starts a new conversation, so a command from the Core view is
+  // not answered with the history of whatever chat was open before.
+  const sendMessage = useCallback(async (rawMessage, { fresh = false } = {}) => {
     const message = rawMessage.trim()
     if (!message || sending) return
     const userMessage = {
@@ -125,7 +127,9 @@ export function useAssistant() {
       content: message,
       created_at: new Date().toISOString(),
     }
-    setMessages((current) => [...current, userMessage])
+    const conversationId = fresh ? null : selectedConversationId
+    if (fresh) setSelectedConversationId(null)
+    setMessages((current) => (fresh ? [userMessage] : [...current, userMessage]))
     setSending(true)
     setError('')
 
@@ -147,7 +151,7 @@ export function useAssistant() {
     try {
       const result = await sendAssistantMessage({
         message,
-        conversationId: selectedConversationId,
+        conversationId,
       })
       setSelectedConversationId(result.conversationId)
       const actions = toPendingActions(result.actions)

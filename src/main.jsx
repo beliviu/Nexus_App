@@ -9,6 +9,7 @@ import './styles/review.css'
 import './styles/scenery.css'
 import './styles/focus.css'
 import './styles/hourglass.css'
+import './styles/intelligence.css'
 import './styles/mobile.css'
 import { registerServiceWorker } from './services/push/push.js'
 

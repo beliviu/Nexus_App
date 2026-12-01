@@ -2,7 +2,7 @@ import { Link, Route, Routes } from 'react-router-dom'
 import AppLayout from '../components/layout/AppLayout.jsx'
 import { AuthProvider, useAuth } from '../features/auth/AuthContext.jsx'
 import AnalyticsPage from '../features/analytics/pages/AnalyticsPage.jsx'
-import AssistantPage from '../features/assistant/pages/AssistantPage.jsx'
+import IntelligenceCenter from '../features/intelligence/IntelligenceCenter.jsx'
 import AuthPage from '../features/auth/AuthPage.jsx'
 import DashboardPage from '../features/dashboard/pages/DashboardPage.jsx'
 import FinancePage from '../features/finance/pages/FinancePage.jsx'
@@ -59,7 +59,7 @@ function AppRoutes() {
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<DashboardPage />} />
-        <Route path="assistant" element={<AssistantPage />} />
+        <Route path="assistant" element={<IntelligenceCenter />} />
         <Route path="planner" element={<PlannerPage />} />
         <Route path="growth" element={<GrowthPage />} />
         <Route path="analytics" element={<AnalyticsPage />} />
