@@ -8,13 +8,24 @@ export type Settings = {
   deadline_enabled: boolean;
   habit_enabled: boolean;
   habit_time: string;
+  // Added by migration 12; missing on an older database.
+  conflict_enabled?: boolean;
+  money_enabled?: boolean;
+  weekly_enabled?: boolean;
+  weekly_day?: number;
+  weekly_time?: string;
+  insight_limit?: number;
+  quiet_start?: string;
+  quiet_end?: string;
 };
 
 export type ReminderData = {
   tasks: Array<{ title: string; due_at: string | null; completed: boolean }>;
-  schedules: Array<{ id: string; title: string; starts_at: string }>;
+  schedules: Array<{ id: string; title: string; starts_at: string; ends_at?: string }>;
   habits: Array<{ id: string; title: string }>;
   habitLogs: Array<{ habit_id: string; log_date: string; completed: boolean }>;
+  // Open tasks whose due time has passed; only counted for the morning briefing.
+  overdueCount?: number;
 };
 
 export type Reminder = { key: string; title: string; body: string; url: string };
@@ -59,7 +70,7 @@ function nextDay(dateKey: string) {
   return date.toISOString().slice(0, 10);
 }
 
-function isDueAt(nowMinutes: number, time: string) {
+export function isDueAt(nowMinutes: number, time: string) {
   const [hours, minutes] = time.split(":").map(Number);
   const target = hours * 60 + minutes;
   return nowMinutes >= target && nowMinutes < target + windowMinutes;
@@ -103,15 +114,24 @@ export function selectReminders(settings: Settings, data: ReminderData, now: Dat
     const events = data.schedules
       .filter((event) => localParts(new Date(event.starts_at), timeZone).date === today.date)
       .sort((left, right) => Date.parse(left.starts_at) - Date.parse(right.starts_at));
-    if (tasks.length || events.length) {
+    const overdue = data.overdueCount ?? 0;
+    if (tasks.length || events.length || overdue) {
+      const parts = [`${plural(events.length, "event")} and ${plural(tasks.length, "task")} due today`];
+      if (overdue) parts.push(`${overdue} past due`);
       const first = events[0]
         ? ` First: ${events[0].title} at ${localParts(new Date(events[0].starts_at), timeZone).time}.`
-        : ` Due: ${listTitles(tasks)}.`;
+        : tasks.length
+        ? ` Due: ${listTitles(tasks)}.`
+        : "";
+      const clash = overlappingPairs(events)[0];
+      const warning = clash
+        ? ` Heads-up: ${clash[0].title} and ${clash[1].title} overlap at ${localParts(new Date(clash[1].starts_at), timeZone).time}.`
+        : "";
       reminders.push({
         key: `morning:${today.date}`,
-        title: "Your day",
-        body: `${plural(events.length, "event")} and ${plural(tasks.length, "task")} due.${first}`,
-        url: "/",
+        title: "Good morning · NEXUS Core",
+        body: `${parts.join(", ")}.${first}${warning}`,
+        url: "/assistant",
       });
     }
   }
@@ -162,4 +182,140 @@ export function isPushEndpoint(endpoint: string) {
   } catch {
     return false;
   }
+}
+
+// ---------- Proactive NEXUS Core insights (migration 12) ----------
+
+type TimedEvent = { id: string; title: string; starts_at: string; ends_at?: string };
+
+export function overlappingPairs<T extends TimedEvent>(events: T[]): Array<[T, T]> {
+  const timed = events
+    .filter((event) => event.ends_at && Date.parse(event.ends_at) > Date.parse(event.starts_at))
+    .sort((left, right) => Date.parse(left.starts_at) - Date.parse(right.starts_at));
+  const pairs: Array<[T, T]> = [];
+  timed.forEach((event, index) => {
+    timed.slice(index + 1).forEach((other) => {
+      if (Date.parse(other.starts_at) < Date.parse(event.ends_at!)) pairs.push([event, other]);
+    });
+  });
+  return pairs;
+}
+
+function toMinutes(time: string) {
+  const [hours, minutes] = time.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
+// Quiet hours may run past midnight, such as 22:00 to 07:00.
+export function inQuietHours(nowMinutes: number, start = "22:00", end = "07:00") {
+  const from = toMinutes(start);
+  const until = toMinutes(end);
+  if (from === until) return false;
+  return from < until ? nowMinutes >= from && nowMinutes < until : nowMinutes >= from || nowMinutes < until;
+}
+
+export const moneyCheckTime = "20:00";
+
+export type MoneyData = {
+  month: string;
+  balance: number;
+  spent: number;
+  spentSameDaysLastMonth: number;
+  topCategory: string | null;
+};
+
+const rupiah = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
+
+export function isMoneyCheckDue(settings: Settings, now: Date) {
+  const today = localParts(now, safeTimeZone(settings.timezone));
+  return settings.money_enabled !== false && isDueAt(today.minutes, moneyCheckTime);
+}
+
+// Candidates only: the caller applies quiet hours and the daily limit, in
+// this order of importance.
+export function selectInsights(
+  settings: Settings,
+  data: Pick<ReminderData, "schedules">,
+  money: MoneyData | null,
+  now: Date,
+): Reminder[] {
+  const timeZone = safeTimeZone(settings.timezone);
+  const insights: Reminder[] = [];
+
+  if (settings.conflict_enabled !== false) {
+    const horizon = now.getTime() + 24 * 60 * minute;
+    const upcoming = data.schedules.filter((event) => {
+      const starts = Date.parse(event.starts_at);
+      return starts > now.getTime() && starts <= horizon;
+    });
+    overlappingPairs(upcoming).slice(0, 3).forEach(([first, second]) => {
+      const range = (event: TimedEvent) =>
+        `${localParts(new Date(event.starts_at), timeZone).time}–${localParts(new Date(event.ends_at!), timeZone).time}`;
+      const day = localParts(new Date(second.starts_at), timeZone).date;
+      insights.push({
+        // Moving either event changes the key, so a new clash alerts again.
+        key: `insight:conflict:${first.id}:${second.id}:${Date.parse(first.starts_at)}:${Date.parse(second.starts_at)}`,
+        title: "Schedule conflict",
+        body: `${first.title} (${range(first)}) and ${second.title} (${range(second)}) overlap. Open Planner to move one.`,
+        url: `/planner?date=${day}`,
+      });
+    });
+  }
+
+  if (money && settings.money_enabled !== false) {
+    if (money.balance < 0) {
+      insights.push({
+        key: `insight:money-negative:${money.month}`,
+        title: "Balance below zero",
+        body: `You are ${rupiah.format(-money.balance)} short this month, counting what carried over.`,
+        url: "/finance",
+      });
+    } else if (money.spentSameDaysLastMonth > 0 && money.spent >= money.spentSameDaysLastMonth * 1.2) {
+      const change = Math.round(((money.spent - money.spentSameDaysLastMonth) / money.spentSameDaysLastMonth) * 100);
+      // At most one per week of the month.
+      const week = Math.floor((Number(localParts(now, timeZone).date.slice(8)) - 1) / 7);
+      insights.push({
+        key: `insight:money-up:${money.month}:w${week}`,
+        title: `Spending up ${change}%`,
+        body: `${rupiah.format(money.spent)} so far this month, against ${rupiah.format(money.spentSameDaysLastMonth)} by this day last month${
+          money.topCategory ? `, mostly ${money.topCategory}` : ""
+        }.`,
+        url: "/finance",
+      });
+    }
+  }
+
+  return insights;
+}
+
+export type WeeklyData = {
+  tasksDone: number;
+  tasksDoneBefore: number;
+  habitRate: number | null;
+  spent: number;
+  spentBefore: number;
+};
+
+export function isWeeklyDue(settings: Settings, now: Date) {
+  if (settings.weekly_enabled === false) return false;
+  const timeZone = safeTimeZone(settings.timezone);
+  const today = localParts(now, timeZone);
+  const weekday = new Date(`${today.date}T12:00:00Z`).getUTCDay();
+  return weekday === (settings.weekly_day ?? 0) && isDueAt(today.minutes, settings.weekly_time ?? "19:00");
+}
+
+export function weeklyReview(settings: Settings, data: WeeklyData, now: Date): Reminder {
+  const today = localParts(now, safeTimeZone(settings.timezone)).date;
+  const parts = [`${plural(data.tasksDone, "task")} done (${data.tasksDoneBefore} the week before)`];
+  if (data.habitRate !== null) parts.push(`habits ${data.habitRate}% of days`);
+  if (data.spent || data.spentBefore) {
+    const change = data.spentBefore ? Math.round(((data.spent - data.spentBefore) / data.spentBefore) * 100) : null;
+    parts.push(`spent ${rupiah.format(data.spent)}${change === null ? "" : ` (${change > 0 ? "+" : ""}${change}%)`}`);
+  }
+  return {
+    key: `weekly:${today}`,
+    title: "Your week in NEXUS",
+    body: `${parts.join(" · ")}.`,
+    url: "/analytics",
+  };
 }

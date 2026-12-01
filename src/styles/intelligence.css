@@ -1119,3 +1119,5 @@
 }
 
 .companion-body:focus { outline: none; }
+
+.core-footnote a { color: var(--accent-strong); font-weight: 600; }

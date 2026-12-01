@@ -9,6 +9,15 @@ export const defaultReminderSettings = {
   deadline_enabled: true,
   habit_enabled: true,
   habit_time: '19:00',
+  // NEXUS Core insights (migration 12)
+  conflict_enabled: true,
+  money_enabled: true,
+  weekly_enabled: true,
+  weekly_day: 0,
+  weekly_time: '19:00',
+  insight_limit: 3,
+  quiet_start: '22:00',
+  quiet_end: '07:00',
 }
 
 export const pushConfigured = Boolean(publicKey)
@@ -73,7 +82,10 @@ export async function loadReminderState(userId) {
   const settings = { ...defaultReminderSettings }
   if (data) {
     Object.keys(settings).forEach((key) => {
-      settings[key] = key.endsWith('_time') ? data[key].slice(0, 5) : data[key]
+      const value = data[key]
+      // A database without migration 12 lacks the insight columns.
+      if (value === undefined || value === null) return
+      settings[key] = typeof value === 'string' && /^\d{2}:\d{2}:\d{2}/.test(value) ? value.slice(0, 5) : value
     })
   }
   return { enabled, settings }

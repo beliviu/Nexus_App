@@ -12,11 +12,20 @@ import {
 } from '../../services/push/push.js'
 
 const options = [
-  { key: 'morning_enabled', label: 'Morning summary', time: 'morning_time' },
+  { key: 'morning_enabled', label: 'Morning briefing', time: 'morning_time' },
   { key: 'event_enabled', label: '30 minutes before an event' },
   { key: 'deadline_enabled', label: 'Evening before a deadline (6 PM)' },
   { key: 'habit_enabled', label: 'Unfinished habits', time: 'habit_time' },
 ]
+
+// Proactive NEXUS Core insights (migration 12). Worked out on the server
+// from the user's data; no AI request is made for them.
+const insightOptions = [
+  { key: 'conflict_enabled', label: 'Schedule conflicts in the next 24 hours' },
+  { key: 'money_enabled', label: 'Money alerts (checked at 8 PM)' },
+]
+const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const limits = [1, 3, 5]
 
 function describeTest({ devices, delivered, statuses }) {
   if (!devices) return 'No device is registered for your account. Turn reminders off and on again.'
@@ -125,7 +134,61 @@ export default function ReminderPanel() {
         ))}
       </ul>
       <p className="settings-note">
-        Sent 30 minutes before an event, at your morning and habit times, and at 6 PM before a deadline. Nothing is sent when there is nothing to remind you of.
+        Sent 30 minutes before an event, at your morning and habit times, and at 6 PM before a deadline. The morning briefing
+        also mentions past-due tasks and clashes, and opens NEXUS Core. Nothing is sent when there is nothing to say.
+      </p>
+
+      <h3 className="reminder-group-title" id="core-insights">NEXUS Core insights</h3>
+      <ul className="reminder-options">
+        {insightOptions.map((option) => (
+          <li key={option.key}>
+            <label>
+              <input checked={settings[option.key]} disabled={busy} onChange={(event) => update(option.key, event.target.checked)} type="checkbox" />
+              {option.label}
+            </label>
+          </li>
+        ))}
+        <li className="reminder-weekly">
+          <label>
+            <input checked={settings.weekly_enabled} disabled={busy} onChange={(event) => update('weekly_enabled', event.target.checked)} type="checkbox" />
+            Weekly review
+          </label>
+          <span className="reminder-inline">
+            <select
+              aria-label="Weekly review day"
+              disabled={busy || !settings.weekly_enabled}
+              onChange={(event) => update('weekly_day', Number(event.target.value))}
+              value={settings.weekly_day}
+            >
+              {weekdays.map((day, index) => <option key={day} value={index}>{day}</option>)}
+            </select>
+            <input
+              aria-label="Weekly review time"
+              disabled={busy || !settings.weekly_enabled}
+              onChange={(event) => { if (event.target.value) update('weekly_time', event.target.value) }}
+              type="time"
+              value={settings.weekly_time}
+            />
+          </span>
+        </li>
+        <li>
+          <label htmlFor="insight-limit">Alerts a day, at most</label>
+          <select disabled={busy} id="insight-limit" onChange={(event) => update('insight_limit', Number(event.target.value))} value={settings.insight_limit}>
+            {limits.map((limit) => <option key={limit} value={limit}>{limit}</option>)}
+          </select>
+        </li>
+        <li className="reminder-weekly">
+          <span className="reminder-label" id="quiet-hours-label">Quiet hours</span>
+          <span className="reminder-inline" role="group" aria-labelledby="quiet-hours-label">
+            <input aria-label="Quiet hours start" disabled={busy} onChange={(event) => { if (event.target.value) update('quiet_start', event.target.value) }} type="time" value={settings.quiet_start} />
+            <span aria-hidden="true">to</span>
+            <input aria-label="Quiet hours end" disabled={busy} onChange={(event) => { if (event.target.value) update('quiet_end', event.target.value) }} type="time" value={settings.quiet_end} />
+          </span>
+        </li>
+      </ul>
+      <p className="settings-note">
+        Worked out from your own data on the server: no AI request, and nothing is sent to Gemini. Conflict and money alerts
+        wait for quiet hours to end and count toward the daily limit; the weekly review arrives at the time you set.
       </p>
       <div className="capture-actions">
         {enabled ? (

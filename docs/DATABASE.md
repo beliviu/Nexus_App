@@ -16,6 +16,10 @@ Apply migrations in filename order from the Supabase SQL Editor or with `supabas
 
 8. `20261129000007_capture_recurring.sql` adds `schedules.series_id` for weekly events and raises the daily AI allowance to 50.
 9. `20261129000008_push_reminders.sql` adds `push_subscriptions`, `reminder_settings`, and `reminder_log`. Devices are registered through `claim_push_subscription`; only the Edge Function can use the log.
+10. `20261201000009_note_board_positions.sql` adds `board_x` and `board_y` to `notes` for the Knowledge board. Moving a note does not change `updated_at`.
+11. `20261201000010_board_components.sql` adds `kind`, `mark`, `image_path`, and `details` to `notes`, and the private `note-images` Storage bucket with per-user folder policies.
+12. `20261201000011_assistant_blocks.sql` adds `ai_messages.blocks` for NEXUS Core reply cards and the `set_ai_proposal_status` function, which moves one of a user's own pending proposals to saved or dismissed.
+13. `20261201000012_proactive_insights.sql` adds NEXUS Core insight settings to `reminder_settings`: conflict and money alerts, the weekly review day and time, a daily alert limit, and quiet hours. `send-reminders` works these out from the user's data without any AI request.
 
 The app now loads 90 days of habit logs for the Growth heatmap.
 

@@ -385,3 +385,41 @@
 }
 
 .mic-offset { margin-right: auto; }
+
+/* NEXUS Core insights in Settings */
+.reminder-group-title {
+  margin: 22px 0 6px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.reminder-label { flex: 1; font-size: 14px; }
+
+.reminder-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.reminder-options select {
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.reminder-options li.reminder-weekly { flex-wrap: wrap; padding: 7px 0; }
+
+@media (max-width: 560px) {
+  .reminder-options li.reminder-weekly > :first-child { flex-basis: 100%; }
+  .reminder-options li.reminder-weekly .reminder-inline { justify-content: flex-start; }
+}

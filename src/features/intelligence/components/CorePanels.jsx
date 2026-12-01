@@ -113,7 +113,10 @@ export function InsightList({ insights, onAsk, onReport, disabled }) {
       ) : (
         <p className="core-all-clear">All clear. No conflicts, late tasks, or slipping habits right now.</p>
       )}
-      <p className="core-footnote">Worked out on this device from your data. No AI request is used until you ask.</p>
+      <p className="core-footnote">
+        Worked out on this device from your data. No AI request is used until you ask.{' '}
+        <Link to="/settings#core-insights">Get alerts on your phone</Link>
+      </p>
     </section>
   )
 }
