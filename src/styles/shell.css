@@ -7,13 +7,14 @@
 
 @media (min-width: 861px) {
   .sidebar {
-    top: 12px;
+    top: 14px;
     width: 248px;
-    height: calc(100vh - 24px);
-    margin: 12px 0 12px 12px;
+    height: calc(100vh - 28px);
+    margin: 14px 0 14px 14px;
     padding: 18px 12px 14px;
-    border-radius: 22px;
-    box-shadow: 0 18px 40px -24px rgb(20 16 40 / 60%), inset 0 0 0 1px rgb(255 255 255 / 5%);
+    border: 1px solid rgb(255 255 255 / 6%);
+    border-radius: var(--radius);
+    box-shadow: 0 16px 36px -22px rgb(20 16 40 / 55%), inset 0 1px 0 rgb(255 255 255 / 7%);
     transition: width .25s var(--ease), padding .25s var(--ease);
   }
 }
@@ -165,6 +166,18 @@
 .account-menu-item svg { color: var(--accent-strong); }
 .account-menu-item.is-danger,
 .account-menu-item.is-danger svg { color: var(--warn); }
+
+/* In dark mode a shadow barely shows, so the sidebar floats by being
+   lighter than the page, with a brighter edge and a highlight on top. */
+@media (min-width: 861px) {
+  :root[data-theme="dark"] .sidebar {
+    border-color: rgb(255 255 255 / 9%);
+    box-shadow: 0 16px 36px -18px rgb(0 0 0 / 70%), inset 0 1px 0 rgb(255 255 255 / 10%);
+  }
+
+  :root[data-theme="dark"] .sidebar .nav-item.active { background: rgb(157 144 224 / 20%); }
+  :root[data-theme="dark"] .sidebar-core { border-color: rgb(255 255 255 / 9%); background: rgb(255 255 255 / 5%); }
+}
 
 /* Collapsed: icons only, with their names as tooltips. */
 @media (min-width: 861px) {

@@ -60,7 +60,7 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #16151b;
+  --bg: #111016;
   --surface: #1f1e26;
   --surface-2: #27262f;
   --surface-3: #302f39;
@@ -80,7 +80,7 @@
   --warn-soft: #382821;
   --neutral-dot: #77728a;
 
-  --sidebar-bg: #111017;
+  --sidebar-bg: #221f31;
   --sidebar-hover: rgb(255 255 255 / 4%);
   --sidebar-active: rgb(255 255 255 / 7%);
 
