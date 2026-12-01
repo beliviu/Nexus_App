@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { functionDeclarations, parseActions, summarizeActions } from "./actions.ts";
+import { buildBlocks, describeBlocks, displayDeclarations } from "./blocks.ts";
 import {
   buildPersonalContext,
   type ContextOptions,
@@ -38,9 +39,11 @@ function failure(code: string, message: string, status: number) {
   return jsonResponse(body, status);
 }
 
-function getOutputLimit() {
+// Cards need room for their arguments, so a conversation gets at least 1024.
+function getOutputLimit(isCapture: boolean) {
   const requested = Number.parseInt(Deno.env.get("GEMINI_MAX_OUTPUT_TOKENS") ?? "512", 10);
-  return Number.isFinite(requested) ? Math.min(2048, Math.max(128, requested)) : 512;
+  const limit = Number.isFinite(requested) ? Math.min(2048, Math.max(128, requested)) : 512;
+  return isCapture ? limit : Math.max(1024, limit);
 }
 
 function validateTimeZone(value: unknown) {
@@ -200,7 +203,7 @@ Deno.serve(async (request) => {
 
     const { data: history, error: historyError } = await adminClient
       .from("ai_messages")
-      .select("role,content")
+      .select("role,content,blocks")
       .eq("conversation_id", conversationId)
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
@@ -211,7 +214,12 @@ Deno.serve(async (request) => {
     }
     existingMessages = (history ?? [])
       .reverse()
-      .map((item) => ({ role: item.role, content: item.content.slice(0, maxMessageLength) }));
+      .map((item) => ({
+        role: item.role,
+        content: [item.content.slice(0, maxMessageLength), item.role === "assistant" ? describeBlocks(item.blocks) : ""]
+          .filter(Boolean)
+          .join("\n"),
+      }));
   }
 
   const { data: reservationData, error: reservationError } = await userClient.rpc("reserve_ai_request");
@@ -239,7 +247,7 @@ Deno.serve(async (request) => {
     const localNow = `The user's local date and time is ${getLocalDateTime(new Date(), timeZone)} (${
       new Intl.DateTimeFormat("en", { timeZone, weekday: "long" }).format(new Date())
     }).`;
-    const context = isCapture ? "" : await buildPersonalContext(adminClient, user.id, message, timeZone, contextOptions);
+    const personal = isCapture ? null : await buildPersonalContext(adminClient, user.id, message, timeZone, contextOptions);
     const systemInstruction = isCapture ? captureInstruction(localNow) : [
       "You are NEXUS Core, the user's calm and concise personal intelligence system inside the NEXUS productivity app.",
       "Use only the supplied personal context when referring to the user's tasks, schedule, habits, goals, money, or notes.",
@@ -251,10 +259,12 @@ Deno.serve(async (request) => {
       "When the user asks you to add or record a task, schedule block, habit, goal, expense, income, or note, call the matching propose_ function. Writing the proposal as text alone does nothing.",
       "Only call a propose_ function when the user asks for something to be created. If a required detail such as the time is missing, ask for it.",
       "A proposal is saved only after the user presses Save. Never claim to have changed or saved anything.",
+      "When the user asks to analyze, review, check, or plan, call show_analysis with findings from the context, and add show_finance_report or show_habit_report when that data is in the context and relevant. Use raise_alert only for a real problem in the context. When you show cards, keep the text reply to one to three sentences and do not repeat the cards.",
+      "Never call show_finance_report or show_habit_report when that data is not in the context.",
       "You cannot edit or delete existing records. The user must do that in the app.",
       "If context is missing or uncertain, say so plainly. Keep the answer practical and under 180 words by default.",
       `${localNow} All times in the context are local.`,
-      `Relevant personal context: ${context}`,
+      `Relevant personal context: ${personal?.text ?? ""}`,
     ].join("\n");
     const contents = [
       ...existingMessages.map((item) => ({
@@ -277,9 +287,9 @@ Deno.serve(async (request) => {
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: systemInstruction }] },
             contents,
-            tools: [{ functionDeclarations }],
+            tools: [{ functionDeclarations: isCapture ? functionDeclarations : [...functionDeclarations, ...displayDeclarations] }],
             generationConfig: {
-              maxOutputTokens: getOutputLimit(),
+              maxOutputTokens: getOutputLimit(isCapture),
               temperature: isCapture ? 0.2 : 0.4,
             },
           }),
@@ -322,9 +332,15 @@ Deno.serve(async (request) => {
       .join("")
       .trim();
     const actions = parseActions(parts);
+    const blocks = isCapture ? [] : buildBlocks(parts, actions, personal);
+    const hasCards = blocks.some((block) => block.type !== "sources");
+    // The saved text is the reply alone; cards are saved as blocks. A model
+    // that only called show_ functions still gets a line of text.
+    const chatText = replyText || (actions.length ? "Here is what I suggest." : hasCards ? "Here is what I found." : "");
+    // Older apps read `answer`, which also lists the proposals as text.
     const answer = actions.length
       ? [replyText, summarizeActions(actions)].filter(Boolean).join("\n\n")
-      : replyText;
+      : chatText;
     if (!answer) {
       await updateUsage(adminClient, requestId, user.id, {
         status: "failed",
@@ -332,7 +348,7 @@ Deno.serve(async (request) => {
       });
       return failure("empty_provider_response", "Gemini returned no assistant text. Try rephrasing.", 502);
     }
-    const savedAnswer = answer.slice(0, 10000);
+    const savedAnswer = chatText.slice(0, 10000);
 
     const usageMetadata = providerBody?.usageMetadata;
     const inputTokens = Number.isInteger(usageMetadata?.promptTokenCount)
@@ -381,15 +397,20 @@ Deno.serve(async (request) => {
       });
     if (userMessageError) throw new Error(`Could not save user message: ${userMessageError.message}`);
 
-    const { error: assistantMessageError } = await adminClient
+    const { data: assistantMessage, error: assistantMessageError } = await adminClient
       .from("ai_messages")
       .insert({
         conversation_id: resolvedConversationId,
         user_id: user.id,
         role: "assistant",
         content: savedAnswer,
-      });
-    if (assistantMessageError) throw new Error(`Could not save assistant message: ${assistantMessageError.message}`);
+        blocks,
+      })
+      .select("id")
+      .single();
+    if (assistantMessageError || !assistantMessage) {
+      throw new Error(`Could not save assistant message: ${assistantMessageError?.message ?? "No message returned."}`);
+    }
 
     const { error: conversationUpdateError } = await adminClient
       .from("ai_conversations")
@@ -407,9 +428,12 @@ Deno.serve(async (request) => {
 
     return jsonResponse({
       conversationId: resolvedConversationId,
-      answer: savedAnswer,
+      messageId: assistantMessage.id,
+      text: savedAnswer,
+      answer: answer.slice(0, 10000),
       reply: replyText.slice(0, 10000),
       actions,
+      blocks,
       usage: {
         requestId,
         usedToday: reservation.used_today,

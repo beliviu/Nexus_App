@@ -10,7 +10,7 @@ The function:
 2. Checks and atomically reserves one of 50 requests per user per database day.
 3. Retrieves a bounded subset of the user's data, limited to the modules the user shares in NEXUS Core (see below) and to what the question or its `focus` calls for.
 4. Sends at most ten prior messages, the current user message, and relevant context to the configured Gemini model.
-5. Limits output tokens (512 by default, configurable up to 2048), saves successful messages, and logs provider token usage when returned. If token counts are absent, it stores an estimate.
+5. Limits output tokens (512 by default, configurable up to 2048; conversations get at least 1024 so cards fit), saves successful messages, and logs provider token usage when returned. If token counts are absent, it stores an estimate.
 
 Context is intentionally limited: no account email or profile is included, and nothing from a module the user has not shared. Users should still avoid sending sensitive personal information and review Google's current Gemini API terms and Free Tier data-use rules.
 
@@ -35,7 +35,13 @@ The daily allowance is 50 requests per user after migration `20261129000007`. Ge
 
 ## Proposals
 
-Gemini can call `propose_task`, `propose_schedule`, `propose_habit`, or `propose_goal` (`supabase/functions/ai-assistant/actions.ts`). It can also call `propose_transaction` and `propose_note`. The function validates up to ten proposals and returns them; it never writes productivity data. The browser saves a proposal only when the user presses **Save**, through the same validation and RLS as manual entry. The Save buttons last for the open chat session; a reloaded conversation keeps a text summary of what was proposed. Editing and deleting existing records is not supported.
+Gemini can call `propose_task`, `propose_schedule`, `propose_habit`, or `propose_goal` (`supabase/functions/ai-assistant/actions.ts`). It can also call `propose_transaction` and `propose_note`. The function validates up to ten proposals and returns them; it never writes productivity data. The browser saves a proposal only when the user presses **Save**, through the same validation and RLS as manual entry. Proposals can be edited before saving and are kept with the conversation (see Reply cards). Editing and deleting existing records is not supported.
+
+## Reply cards
+
+In a conversation Gemini can also call `show_analysis`, `show_finance_report`, `show_habit_report`, and `raise_alert` (`supabase/functions/ai-assistant/blocks.ts`). These only choose which cards to show. Figures on the finance and habit cards come from the summary the function computed, never from the model's arguments, and a report card is dropped when its data was not read. Every reply with personal context also gets a `sources` card listing what was read, such as "8 open tasks · Finance summary for 2026-12".
+
+Cards and proposals are saved in `ai_messages.blocks` (migration `20261201000011`), so they survive a reload. Users cannot write messages; the `set_ai_proposal_status` function lets them move one of their own pending proposals to saved or dismissed, once. The app shows a pending proposal as expired once its time has passed or it is a week old; editing it makes it usable again. An edited proposal is saved through the same validation as manual entry.
 
 ## Configure server secrets
 

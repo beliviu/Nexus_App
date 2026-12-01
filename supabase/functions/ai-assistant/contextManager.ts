@@ -14,6 +14,18 @@ export type CoreModule = typeof coreModules[number];
 export const coreFocuses = ["home", "planner", "growth", "finance", "knowledge", "analytics"] as const;
 export type CoreFocus = typeof coreFocuses[number];
 
+export type HabitStat = { title: string; target: string; last7: number; previous7: number; doneToday: boolean };
+export type FinanceSummary = Awaited<ReturnType<typeof financeSummary>>;
+
+// The context for the model, plus what was actually read (shown to the user
+// as "Checked …") and the computed figures that report cards are built from.
+export type PersonalContext = {
+  text: string;
+  sources: string[];
+  finance: FinanceSummary | null;
+  habits: HabitStat[] | null;
+};
+
 export type ContextOptions = {
   modules: CoreModule[];
   focus: CoreFocus | null;
@@ -78,6 +90,14 @@ function throwOnQueryError(error: { message: string } | null, label: string) {
 
 const empty = Promise.resolve({ data: [], error: null });
 const sum = (values: number[]) => Math.round(values.reduce((total, value) => total + value, 0) * 100) / 100;
+
+function shiftDate(date: string, days: number) {
+  const value = new Date(`${date}T12:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 function previousMonth(month: string) {
   const [year, monthNumber] = month.split("-").map(Number);
@@ -183,7 +203,7 @@ export async function buildPersonalContext(
   message: string,
   timeZone: string,
   { modules, focus, noteId }: ContextOptions,
-) {
+): Promise<PersonalContext> {
   const now = new Date();
   const tokens = getTokens(message);
   const allowed = new Set(modules);
@@ -271,8 +291,10 @@ export async function buildPersonalContext(
   const context: Record<string, unknown> = { localDate };
   if (focus) context.askedFrom = focus;
   if (notShared.length) context.notShared = notShared;
+  const sources: string[] = [];
 
   if (wants.tasks) {
+    sources.push(plural((tasksResult.data ?? []).length, "open task"));
     context.openTasks = selectRelevant(tasksResult.data ?? [], tokens).map((task) => ({
       ...task,
       due_at: toLocal(task.due_at, timeZone),
@@ -280,6 +302,7 @@ export async function buildPersonalContext(
   }
 
   if (wants.schedule) {
+    sources.push(`${plural((schedulesResult.data ?? []).length, "event")} in the next 7 days`);
     context.upcomingSchedule = (schedulesResult.data ?? []).slice(0, 8).map((event) => ({
       ...event,
       starts_at: toLocal(event.starts_at, timeZone),
@@ -288,32 +311,60 @@ export async function buildPersonalContext(
     }));
   }
 
+  let habitStats: HabitStat[] | null = null;
   if (wants.habits) {
     const habits = habitsResult.data ?? [];
+    const start = shiftDate(localDate, -13);
     const { data: logs, error: logsError } = await client
       .from("habit_logs")
-      .select("habit_id,value,completed")
+      .select("habit_id,log_date,completed")
       .eq("user_id", userId)
-      .eq("log_date", localDate);
-    throwOnQueryError(logsError, "today's habit progress");
-    const logsByHabit = new Map((logs ?? []).map((log) => [log.habit_id, log]));
-    context.habits = selectRelevant(habits, tokens).map((habit) => ({
+      .eq("completed", true)
+      .gte("log_date", start)
+      .lte("log_date", localDate)
+      .limit(2000);
+    throwOnQueryError(logsError, "recent habit progress");
+    const weekStart = shiftDate(localDate, -6);
+    const daysDone = (habitId: string, from: string, to: string) =>
+      new Set((logs ?? [])
+        .filter((log) => log.habit_id === habitId && log.log_date >= from && log.log_date <= to)
+        .map((log) => log.log_date)).size;
+    habitStats = habits.map((habit) => ({
       title: habit.title,
-      description: habit.description?.slice(0, 180) ?? "",
-      target: `${habit.target_value} ${habit.unit}`,
-      today: logsByHabit.get(habit.id) ?? { value: 0, completed: false },
+      target: `${habit.target_value} ${habit.unit} a day`,
+      last7: daysDone(habit.id, weekStart, localDate),
+      previous7: daysDone(habit.id, start, shiftDate(localDate, -7)),
+      doneToday: daysDone(habit.id, localDate, localDate) > 0,
     }));
+    const relevant = new Set(selectRelevant(habits, tokens, 8).map((habit) => habit.title));
+    context.habits = habitStats
+      .filter((habit) => relevant.has(habit.title))
+      .map((habit) => ({
+        title: habit.title,
+        target: habit.target,
+        doneToday: habit.doneToday,
+        daysDoneLast7: habit.last7,
+        daysDoneWeekBefore: habit.previous7,
+      }));
+    sources.push(plural(habits.length, "habit"));
   }
 
   if (wants.goals) {
+    sources.push(plural((goalsResult.data ?? []).length, "active goal"));
     context.activeGoals = selectRelevant(goalsResult.data ?? [], tokens).map((goal) => ({
       ...goal,
       description: goal.description?.slice(0, 180) ?? "",
     }));
   }
 
-  if (finance) context.finance = finance;
-  if (notes) Object.assign(context, notes);
+  if (finance) {
+    context.finance = finance;
+    sources.push(`Finance summary for ${finance.month}`);
+  }
+  if (notes) {
+    Object.assign(context, notes);
+    sources.push(notes.openNote ? `Note “${notes.openNote.title}”` : plural(notes.relevantNotes?.length ?? 0, "note"));
+  }
 
-  return JSON.stringify(context).slice(0, 16000);
+  return { text: JSON.stringify(context).slice(0, 16000), sources, finance, habits: habitStats };
 }

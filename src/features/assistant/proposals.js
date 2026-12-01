@@ -14,6 +14,23 @@ export function toPendingActions(actions) {
   return (actions ?? []).map((action) => ({ ...action, id: crypto.randomUUID(), status: 'pending' }))
 }
 
+// Replies from a function without saved blocks only carry `actions`.
+export function toProposalBlocks(actions) {
+  return (actions ?? []).map((proposal) => ({ type: 'proposal', id: crypto.randomUUID(), status: 'pending', proposal }))
+}
+
+const staleAfter = 7 * 24 * 60 * 60 * 1000
+
+// A pending proposal stops being offered once its time has passed or it is a
+// week old. Editing the time makes it current again.
+export function isExpired(action, createdAt, now = new Date()) {
+  if (action.status !== 'pending') return false
+  if (createdAt && now - new Date(createdAt) > staleAfter) return true
+  if (action.type === 'schedule') return new Date(action.data.starts_at) < now
+  if (action.type === 'task' && action.data.due_at) return new Date(action.data.due_at) < now
+  return false
+}
+
 // Existing events that any occurrence of a proposed block would overlap.
 export function findConflicts(action, schedules) {
   if (action.type !== 'schedule') return []

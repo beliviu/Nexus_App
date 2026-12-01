@@ -3,12 +3,13 @@ import { useAuth } from '../../auth/AuthContext.jsx'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
 import { createLocalFallback } from '../../../services/ai/contextManager.js'
 import { sendAssistantMessage } from '../../../services/ai/aiRouter.js'
-import { toPendingActions } from '../proposals.js'
+import { toProposalBlocks } from '../proposals.js'
 import { readSharedModules } from '../../intelligence/coreModules.js'
 import {
   deleteAssistantConversation,
   loadAssistantMessages,
   loadAssistantOverview,
+  setProposalStatus,
 } from '../../../services/ai/usageTracker.js'
 
 const emptyUsage = []
@@ -170,15 +171,20 @@ export function useAssistant() {
         noteId,
       })
       setSelectedConversationId(result.conversationId)
-      const actions = toPendingActions(result.actions)
+      // A function with saved blocks returns the message id and its cards; an
+      // older one only lists proposals, which then last for this session.
+      const saved = Array.isArray(result.blocks) && typeof result.messageId === 'string'
+      const blocks = saved ? result.blocks : toProposalBlocks(result.actions)
       setMessages((current) => [
         ...current,
         {
-          id: crypto.randomUUID(),
+          id: saved ? result.messageId : crypto.randomUUID(),
+          saved,
           role: 'assistant',
-          // Cards replace the text summary while the proposals are on screen.
-          content: actions.length ? result.reply || 'Here is what I suggest. Save the ones you want.' : result.answer,
-          actions,
+          content: saved
+            ? result.text || result.reply || result.answer
+            : blocks.length ? result.reply || 'Here is what I suggest. Save the ones you want.' : result.answer,
+          blocks,
           created_at: new Date().toISOString(),
         },
       ])
@@ -204,11 +210,21 @@ export function useAssistant() {
     }
   }, [accountKey, mode, productivity, refreshOverview, selectedConversationId, sending])
 
-  const resolveAction = useCallback((actionId, status) => {
-    setMessages((current) => current.map((message) => message.actions
-      ? { ...message, actions: message.actions.map((action) => action.id === actionId ? { ...action, status } : action) }
-      : message))
-  }, [])
+  // Marks a proposal saved or dismissed, and remembers it on the server for
+  // saved messages so a reload does not offer it again.
+  const resolveProposal = useCallback(async (message, blockId, status) => {
+    setMessages((current) => current.map((item) => item.id === message.id
+      ? { ...item, blocks: item.blocks.map((block) => block.id === blockId ? { ...block, status } : block) }
+      : item))
+    if (!message.saved || !user?.id) return
+    try {
+      await setProposalStatus(user.id, message.id, blockId, status)
+    } catch (statusError) {
+      setError(status === 'saved'
+        ? `Saved, but NEXUS could not mark the proposal as done: ${statusError.message}`
+        : statusError.message)
+    }
+  }, [user?.id])
 
   const tokenTotals = useMemo(() => usage.reduce((totals, entry) => ({
     requests: totals.requests + 1,
@@ -230,6 +246,6 @@ export function useAssistant() {
     openConversation,
     removeConversation,
     sendMessage,
-    resolveAction,
+    resolveProposal,
   }
 }

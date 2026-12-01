@@ -687,3 +687,229 @@
   .core-chat .assistant-composer-footer > span:first-child { display: none; }
   .core-chat .assistant-composer-footer { justify-content: flex-end; }
 }
+
+/* ---------- Reply cards ---------- */
+
+.reply-blocks { display: grid; gap: 10px; margin-top: 10px; }
+.reply-blocks .proposal-card { margin-top: 0; }
+
+.reply-sources {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.reply-sources svg { flex-shrink: 0; margin-top: 2px; color: var(--accent); }
+
+.reply-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.reply-card header { display: grid; gap: 2px; }
+
+.reply-card header small {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent-strong);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.reply-card header strong { font-size: 15px; font-weight: 650; }
+.reply-card header p { margin: 2px 0 0; color: var(--text-2); }
+
+.reply-findings,
+.reply-bars,
+.reply-habits ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reply-findings li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--text-2);
+}
+
+.reply-findings li svg { flex-shrink: 0; margin-top: 2px; }
+.reply-findings li strong { color: var(--text); font-weight: 600; }
+.reply-findings .is-good svg { color: var(--sage); }
+.reply-findings .is-warn svg { color: var(--warn); }
+.reply-findings .is-info svg { color: var(--accent); }
+
+.reply-steps {
+  display: grid;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.reply-steps small { color: var(--text-3); font-size: 12px; font-weight: 600; }
+.reply-steps ol { display: grid; gap: 3px; margin: 0; padding-left: 20px; list-style: decimal; }
+.reply-steps li::marker { color: var(--accent-strong); font-weight: 600; }
+
+.reply-finance header strong {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.reply-finance header strong.is-negative { color: var(--warn); }
+.reply-finance header span { color: var(--text-3); font-size: 12px; }
+
+.reply-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.reply-totals > div { padding: 8px 10px; border-radius: 10px; background: var(--surface-2); }
+.reply-totals dt { color: var(--text-3); font-size: 12px; }
+.reply-totals dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; overflow-wrap: anywhere; }
+
+.reply-change {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.reply-change.is-up { color: var(--warn); }
+.reply-change.is-down { color: var(--sage); }
+
+.reply-bar-row { display: flex; justify-content: space-between; gap: 10px; }
+.reply-bar-row strong { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+.reply-bar {
+  display: block;
+  height: 6px;
+  margin-top: 4px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--surface-2);
+}
+
+.reply-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+
+.reply-note {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  color: var(--text-2);
+}
+
+.reply-habits li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.reply-habits .reply-habit-delta { grid-column: 2; grid-row: 1 / span 2; }
+
+.reply-habit-name { display: grid; min-width: 0; }
+.reply-habit-name strong { font-weight: 600; overflow-wrap: anywhere; }
+.reply-habit-name small { color: var(--text-3); font-size: 12px; }
+
+.reply-habit-days { display: flex; gap: 3px; }
+
+.reply-habit-days > span {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--surface-3);
+}
+
+.reply-habit-days > span.is-done { background: var(--sage); }
+
+.reply-habit-delta {
+  min-width: 46px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+.reply-habit-delta small { font-size: 12px; }
+.reply-habit-delta.is-up small { color: var(--sage); }
+.reply-habit-delta.is-down small { color: var(--warn); }
+
+.reply-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border-left: 3px solid var(--warn);
+  background: var(--warn-soft);
+  color: var(--text-2);
+}
+
+.reply-alert svg { flex-shrink: 0; margin-top: 2px; color: var(--warn); }
+.reply-alert strong { color: var(--text); font-weight: 600; }
+.reply-alert.is-info { border-left-color: var(--accent); background: var(--accent-soft); }
+.reply-alert.is-info svg { color: var(--accent-strong); }
+
+/* ---------- Proposal editing and expiry ---------- */
+
+.proposal-card.is-expired { border-style: dashed; }
+.proposal-card.is-expired .proposal-icon { background: var(--surface-2); color: var(--text-3); }
+.proposal-card .proposal-status { color: var(--sage); }
+.proposal-card.is-dismissed .proposal-status,
+.proposal-card.is-expired .proposal-status { color: var(--text-3); }
+.proposal-actions { flex-wrap: wrap; }
+
+.proposal-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.proposal-editor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.proposal-editor label { display: grid; min-width: 0; gap: 3px; }
+.proposal-editor label:first-child,
+.proposal-editor label.is-wide { grid-column: 1 / -1; }
+.proposal-editor label > span { color: var(--text-3); font-size: 12px; }
+
+.proposal-editor :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.proposal-editor textarea { resize: vertical; }
+.proposal-editor .proposal-actions { grid-column: 1 / -1; }
+
+@media (max-width: 560px) {
+  .proposal-editor { grid-template-columns: minmax(0, 1fr); }
+  .proposal-dismiss-label { display: none; }
+}

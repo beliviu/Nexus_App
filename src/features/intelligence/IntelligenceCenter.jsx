@@ -3,7 +3,6 @@ import { ChevronLeft, CircleAlert, Clock3, History, Plus, ShieldCheck, Sparkles 
 import { useLocation, useNavigate } from 'react-router-dom'
 import Card from '../../components/ui/Card.jsx'
 import BottomSheet from '../../components/ui/BottomSheet.jsx'
-import ProposalCard from '../assistant/components/ProposalCard.jsx'
 import { useAssistant } from '../assistant/hooks/useAssistant.js'
 import useSpeechInput from '../capture/useSpeechInput.js'
 import { useProductivity } from '../productivity/ProductivityContext.jsx'
@@ -15,6 +14,7 @@ import { CoreHero, InsightList, QuickCommands, SystemOverview } from './componen
 import Composer, { maxMessageLength } from './components/Composer.jsx'
 import ConversationList from './components/ConversationList.jsx'
 import MoneyReport from './components/MoneyReport.jsx'
+import ReplyBlocks from './components/ReplyBlocks.jsx'
 
 // NEXUS Core: the Assistant page. Wide screens show the conversation and the
 // Core panel side by side (plus the history rail on the widest). Phones
@@ -34,7 +34,7 @@ export default function IntelligenceCenter() {
     openConversation,
     removeConversation,
     sendMessage,
-    resolveAction,
+    resolveProposal,
   } = useAssistant()
   const productivity = useProductivity()
   const [view, setView] = useState('core')
@@ -239,13 +239,7 @@ export default function IntelligenceCenter() {
                       {message.fallback && <span>LOCAL FALLBACK</span>}
                     </div>
                     <p>{message.content}</p>
-                    {message.actions?.map((action) => (
-                      <ProposalCard
-                        action={action}
-                        key={action.id}
-                        onResolve={(status) => resolveAction(action.id, status)}
-                      />
-                    ))}
+                    <ReplyBlocks disabled={sending} message={message} onResolveProposal={resolveProposal} />
                   </div>
                 </article>
               ))

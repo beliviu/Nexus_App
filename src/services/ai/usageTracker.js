@@ -54,11 +54,24 @@ export async function loadAssistantMessages(userId, conversationId) {
   const client = await requireClient(userId)
   const { data, error } = await client
     .from('ai_messages')
-    .select('id,role,content,created_at')
+    .select('id,role,content,blocks,created_at')
     .eq('user_id', userId)
     .eq('conversation_id', conversationId)
     .order('created_at', { ascending: true })
     .limit(200)
   throwOnSupabaseError(error, 'Loading assistant messages')
-  return data ?? []
+  return (data ?? []).map((message) => ({ ...message, saved: true, blocks: Array.isArray(message.blocks) ? message.blocks : [] }))
+}
+
+// Moves one pending proposal of the user's own saved reply to saved or
+// dismissed (migration 11). Returns false if it was already resolved.
+export async function setProposalStatus(userId, messageId, proposalId, status) {
+  const client = await requireClient(userId)
+  const { data, error } = await client.rpc('set_ai_proposal_status', {
+    target_message_id: messageId,
+    target_proposal_id: proposalId,
+    new_status: status,
+  })
+  throwOnSupabaseError(error, 'Updating the proposal')
+  return data
 }
