@@ -1,20 +1,24 @@
 import { Suspense } from 'react'
-import { GraduationCap, Network, House } from 'lucide-react'
+import { GraduationCap, House, Landmark, Network } from 'lucide-react'
 import { Link, Outlet, useMatch } from 'react-router-dom'
 import { StudyProvider, useStudy } from './hooks/StudyContext.jsx'
 import { studyAvailable } from './services/studyClient.js'
 
 function StudyNav() {
   const onTree = useMatch('/study/tree')
+  const onPalace = useMatch('/study/palace')
   return (
     <header className="study-bar">
       <span className="study-bar-brand"><GraduationCap size={17} aria-hidden="true" /> NEXUS Study</span>
       <nav className="study-switch" aria-label="Study sections">
-        <Link aria-current={onTree ? undefined : 'page'} className="study-switch-item" to="/study">
+        <Link aria-current={onTree || onPalace ? undefined : 'page'} className="study-switch-item" to="/study">
           <House size={15} aria-hidden="true" /> Home
         </Link>
         <Link aria-current={onTree ? 'page' : undefined} className="study-switch-item" to="/study/tree">
-          <Network size={15} aria-hidden="true" /> Knowledge Tree
+          <Network size={15} aria-hidden="true" /> <span><span className="study-switch-long">Knowledge </span>Tree</span>
+        </Link>
+        <Link aria-current={onPalace ? 'page' : undefined} className="study-switch-item" to="/study/palace">
+          <Landmark size={15} aria-hidden="true" /> <span><span className="study-switch-long">Mind </span>Palace</span>
         </Link>
       </nav>
     </header>
