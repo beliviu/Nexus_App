@@ -36,7 +36,7 @@ export default function BottomNavigation() {
   const left = navigationItems.filter((item) => leftPaths.includes(item.to))
   const right = navigationItems.filter((item) => rightPaths.includes(item.to))
   const secondary = navigationItems.filter((item) => !docked.includes(item.to))
-  const secondaryActive = secondary.some((item) => item.to !== '/assistant' && item.to === location.pathname)
+  const secondaryActive = secondary.some((item) => item.to !== '/assistant' && (item.to === location.pathname || location.pathname.startsWith(`${item.to}/`)))
   const onCore = companion?.onCorePage
 
   const press = useLongPress({

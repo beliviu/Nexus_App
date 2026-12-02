@@ -21,6 +21,8 @@ Apply migrations in filename order from the Supabase SQL Editor or with `supabas
 12. `20261201000011_assistant_blocks.sql` adds `ai_messages.blocks` for NEXUS Core reply cards and the `set_ai_proposal_status` function, which moves one of a user's own pending proposals to saved or dismissed.
 13. `20261201000012_proactive_insights.sql` adds NEXUS Core insight settings to `reminder_settings`: conflict and money alerts, the weekly review day and time, a daily alert limit, and quiet hours. `send-reminders` works these out from the user's data without any AI request.
 
+14. `20261202000013_study_foundation.sql` adds NEXUS Study: `study_courses`, `study_topics`, `study_notes` (Tiptap JSON `body`, a `plain_text` copy for search, and a `version` that rises on every edit so two devices cannot overwrite each other), `study_knowledge_nodes` and `study_knowledge_edges`. Every row belongs to one user and every cross-table link is an `(id, user_id)` foreign key, so a row can never point at another user's data. Relations are `parent_of` (hierarchy, at most one parent per concept), `related_to`, `prerequisite_of`, `example_of` and `contrasts_with`; a trigger rejects loops in `parent_of` and `prerequisite_of`, and `related_to`/`contrasts_with` are stored once per pair. Deleting a note or topic keeps the concepts that pointed at it. These tables are separate from `notes` (the Knowledge sticky board) and are not granted to `service_role`, so the AI assistant cannot read them. Study has no local demo mode.
+
 The app now loads 90 days of habit logs for the Growth heatmap.
 
 If migration 5 is missing, the rest of the app still loads and a banner asks you to apply it.

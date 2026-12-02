@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Link, Route, Routes } from 'react-router-dom'
 import AppLayout from '../components/layout/AppLayout.jsx'
 import { AuthProvider, useAuth } from '../features/auth/AuthContext.jsx'
@@ -11,6 +12,13 @@ import KnowledgePage from '../features/knowledge/pages/KnowledgePage.jsx'
 import PlannerPage from '../features/planner/pages/PlannerPage.jsx'
 import { ProductivityProvider } from '../features/productivity/ProductivityContext.jsx'
 import SettingsPage from '../features/settings/SettingsPage.jsx'
+
+// Study loads only when opened, so its editor and graph code stay out of the main bundle.
+const StudyLayout = lazy(() => import('../features/study/StudyLayout.jsx'))
+const StudyHome = lazy(() => import('../features/study/pages/StudyHome.jsx'))
+const StudyCoursePage = lazy(() => import('../features/study/pages/StudyCoursePage.jsx'))
+const KnowledgeStudioPage = lazy(() => import('../features/study/pages/KnowledgeStudioPage.jsx'))
+const KnowledgeTreePage = lazy(() => import('../features/study/pages/KnowledgeTreePage.jsx'))
 
 function NotFoundPage() {
   return (
@@ -64,6 +72,12 @@ function AppRoutes() {
         <Route path="growth" element={<GrowthPage />} />
         <Route path="analytics" element={<AnalyticsPage />} />
         <Route path="knowledge" element={<KnowledgePage />} />
+        <Route path="study" element={<Suspense fallback={<p className="empty-copy" role="status">Opening Study…</p>}><StudyLayout /></Suspense>}>
+          <Route index element={<StudyHome />} />
+          <Route path="course/:courseId" element={<StudyCoursePage />} />
+          <Route path="note/:noteId" element={<KnowledgeStudioPage />} />
+          <Route path="tree" element={<KnowledgeTreePage />} />
+        </Route>
         <Route path="finance" element={<FinancePage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFoundPage />} />
