@@ -19,6 +19,8 @@ const StudyHome = lazy(() => import('../features/study/pages/StudyHome.jsx'))
 const StudyCoursePage = lazy(() => import('../features/study/pages/StudyCoursePage.jsx'))
 const KnowledgeStudioPage = lazy(() => import('../features/study/pages/KnowledgeStudioPage.jsx'))
 const KnowledgeTreePage = lazy(() => import('../features/study/pages/KnowledgeTreePage.jsx'))
+// The Mind Palace pulls in three.js, so it loads only when someone opens it.
+const MindPalacePage = lazy(() => import('../features/study/pages/MindPalacePage.jsx'))
 
 function NotFoundPage() {
   return (
@@ -77,6 +79,7 @@ function AppRoutes() {
           <Route path="course/:courseId" element={<StudyCoursePage />} />
           <Route path="note/:noteId" element={<KnowledgeStudioPage />} />
           <Route path="tree" element={<KnowledgeTreePage />} />
+          <Route path="palace" element={<MindPalacePage />} />
         </Route>
         <Route path="finance" element={<FinancePage />} />
         <Route path="settings" element={<SettingsPage />} />
