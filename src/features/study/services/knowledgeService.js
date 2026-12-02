@@ -1,7 +1,7 @@
 // Knowledge Tree data: concepts (nodes) and their relations (edges).
 
 import { raise, requireUser, studyDb } from './studyClient.js'
-import { validateEdge, validateNode, validatePosition } from './validation.js'
+import { validateEdge, validateNode, validateNodeChanges, validatePosition } from './validation.js'
 
 const edgeLimit = 5000
 
@@ -17,8 +17,11 @@ export async function loadKnowledge(courseId = null) {
   const loadedNodes = nodes.data ?? []
   // A course view only shows links between its own concepts.
   const ids = new Set(loadedNodes.map((node) => node.id))
-  const loadedEdges = (edges.data ?? []).filter((edge) => ids.has(edge.source_node_id) && ids.has(edge.target_node_id))
-  return { nodes: loadedNodes, edges: loadedEdges }
+  const allEdges = edges.data ?? []
+  const loadedEdges = allEdges.filter((edge) => ids.has(edge.source_node_id) && ids.has(edge.target_node_id))
+  // allEdges also holds links to concepts of other courses, which the rules
+  // (one parent, no loops) still have to respect.
+  return { nodes: loadedNodes, edges: loadedEdges, allEdges }
 }
 
 export async function createNode(userId, courseId, input, position = null) {
@@ -43,7 +46,7 @@ export async function updateNode(id, input) {
   const db = await studyDb()
   const { data, error } = await db
     .from('study_knowledge_nodes')
-    .update(validateNode(input))
+    .update(validateNodeChanges(input))
     .eq('id', id)
     .select()
     .single()

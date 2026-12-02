@@ -17,6 +17,8 @@ export default function useKnowledge(courseId = null) {
   const requestId = useRef(0)
   const edgesRef = useRef(edges)
   edgesRef.current = edges
+  // Every link of the user, including ones to other courses, for the rule checks.
+  const allEdgesRef = useRef([])
 
   const load = useCallback(async () => {
     const current = ++requestId.current
@@ -25,6 +27,7 @@ export default function useKnowledge(courseId = null) {
       if (current !== requestId.current) return
       setNodes(next.nodes)
       setEdges(next.edges)
+      allEdgesRef.current = next.allEdges
       setError('')
     } catch (loadError) {
       if (current === requestId.current) setError(loadError.message)
@@ -106,15 +109,15 @@ export default function useKnowledge(courseId = null) {
   // Checks the same rules as the database first, so the message is instant.
   const checkEdge = useCallback((input) => {
     if (input.source_node_id === input.target_node_id) return 'A concept cannot be linked to itself.'
-    if (edgeExists(edgesRef.current, input.relation_type, input.source_node_id, input.target_node_id)) {
+    if (edgeExists(allEdgesRef.current, input.relation_type, input.source_node_id, input.target_node_id)) {
       return 'Those concepts are already linked this way.'
     }
     if (input.relation_type === 'parent_of') {
-      const hasParent = edgesRef.current.some((edge) =>
+      const hasParent = allEdgesRef.current.some((edge) =>
         edge.relation_type === 'parent_of' && edge.target_node_id === input.target_node_id)
       if (hasParent) return 'That concept already has a parent. Remove its current parent link first.'
     }
-    if (wouldCreateCycle(edgesRef.current, input.relation_type, input.source_node_id, input.target_node_id)) {
+    if (wouldCreateCycle(allEdgesRef.current, input.relation_type, input.source_node_id, input.target_node_id)) {
       return input.relation_type === 'parent_of'
         ? 'That link would make a loop in your hierarchy.'
         : 'That link would make a loop in your prerequisites.'
@@ -126,6 +129,7 @@ export default function useKnowledge(courseId = null) {
     const problem = checkEdge(input)
     if (problem) throw new Error(problem)
     const edge = await knowledge.createEdge(userId, input)
+    allEdgesRef.current = [...allEdgesRef.current, edge]
     setEdges((current) => [...current, edge])
     return edge
   }), [checkEdge, guard, userId])
@@ -138,6 +142,7 @@ export default function useKnowledge(courseId = null) {
 
   const removeEdge = useCallback((id) => guard(async () => {
     await knowledge.removeEdge(id)
+    allEdgesRef.current = allEdgesRef.current.filter((edge) => edge.id !== id)
     setEdges((current) => current.filter((edge) => edge.id !== id))
   }), [guard])
 

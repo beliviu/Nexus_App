@@ -29,10 +29,17 @@ export function validateTopic(input) {
   }
 }
 
+// Only the fields that are given are returned, so renaming a note never
+// moves it out of its topic and moving it never clears its title.
 export function validateNoteMeta(input) {
-  const title = String(input.title ?? '')
-  if (title.length > limits.noteTitle) throw new Error(`Note title must be ${limits.noteTitle} characters or fewer.`)
-  return { title, topic_id: input.topic_id || null }
+  const meta = {}
+  if ('title' in input) {
+    const title = String(input.title ?? '')
+    if (title.length > limits.noteTitle) throw new Error(`Note title must be ${limits.noteTitle} characters or fewer.`)
+    meta.title = title
+  }
+  if ('topic_id' in input) meta.topic_id = input.topic_id || null
+  return meta
 }
 
 export function validateNoteContent({ title, body, plain_text: plainText }) {
@@ -62,6 +69,18 @@ export function validateNode(input) {
       'understanding level',
     ),
   }
+}
+
+// For edits: only the fields that are given are checked and returned, so a
+// caller that sends just { title } cannot reset status, topic or linked note.
+export function validateNodeChanges(input) {
+  const full = validateNode({ title: 'x', ...input })
+  const changes = {}
+  Object.keys(full).forEach((key) => {
+    if (key in input) changes[key] = full[key]
+  })
+  if ('title' in input) changes.title = full.title
+  return changes
 }
 
 export function validateEdge(input) {
