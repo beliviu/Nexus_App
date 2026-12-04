@@ -20,7 +20,7 @@ import { buildFlowEdges, fitOptions, freeSpot, motion, nodeSize, readStored, wri
 
 const legendKey = 'nexus-tree-legend-seen'
 
-export default function TreeView({ courseId, courses, topics, focusId, onCourseChange }) {
+export default function TreeView({ courseId, courses, topics, focusId, onCourseChange, onGenerate, draftState, refreshToken }) {
   const knowledge = useKnowledge(courseId)
   const { nodes, edges, hierarchy, loading, error } = knowledge
   const isPhone = useMediaQuery('(max-width: 860px)')
@@ -156,6 +156,13 @@ export default function TreeView({ courseId, courses, topics, focusId, onCourseC
   const fitSoon = useCallback(() => {
     setTimeout(() => flow.fitView({ ...fitOptions, duration: motion(360) }), 60)
   }, [flow])
+
+  // A NEXUS Core draft was saved into this course: load it and show it all.
+  const { reload } = knowledge
+  useEffect(() => {
+    if (!refreshToken) return
+    reload().then(fitSoon)
+  }, [refreshToken]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const { removeEdge } = knowledge
   const actions = useMemo(() => ({
@@ -307,7 +314,7 @@ export default function TreeView({ courseId, courses, topics, focusId, onCourseC
   let board
   if (loading) board = <TreeSkeleton />
   else if (error && !nodes.length) board = <TreeFailed message={error} onRetry={() => { knowledge.clearError(); knowledge.reload() }} />
-  else if (!nodes.length) board = <TreeEmpty course={singleCourse} onCreate={() => openCreate(null)} />
+  else if (!nodes.length) board = <TreeEmpty course={singleCourse} onCreate={() => openCreate(null)} onGenerate={onGenerate} />
   else {
     board = (
       <TreeActionsContext.Provider value={actions}>
@@ -355,10 +362,12 @@ export default function TreeView({ courseId, courses, topics, focusId, onCourseC
       <TreeHeader
         courseId={courseId}
         courses={courses}
+        draftState={draftState}
         isPhone={isPhone}
         nodes={nodes}
         onCourseChange={onCourseChange}
         onCreate={() => openCreate(null)}
+        onGenerate={onGenerate}
         showCreate={!loading && nodes.length > 0}
       />
 

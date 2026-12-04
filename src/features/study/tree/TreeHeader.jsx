@@ -1,8 +1,10 @@
-import { Plus } from 'lucide-react'
+import { Plus, Sparkles } from 'lucide-react'
 import { understandingSummary } from '../utils/graphUtils.js'
 
-export default function TreeHeader({ courseId, courses, nodes, isPhone, showCreate, onCourseChange, onCreate }) {
+// draftState: null, 'working' (NEXUS Core is drafting) or 'ready' (a draft waits for review).
+export default function TreeHeader({ courseId, courses, nodes, isPhone, showCreate, draftState, onCourseChange, onCreate, onGenerate }) {
   const summary = understandingSummary(nodes)
+  const generateLabel = draftState === 'ready' ? 'Review draft' : draftState === 'working' ? 'Drafting…' : 'Generate with NEXUS Core'
   return (
     <header className="tree-header">
       <div className="tree-title">
@@ -19,6 +21,17 @@ export default function TreeHeader({ courseId, courses, nodes, isPhone, showCrea
           <option value="">All courses</option>
           {courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
         </select>
+        {onGenerate && (
+          <button
+            aria-label={generateLabel}
+            className={`secondary-button tree-generate-button${draftState ? ' has-draft' : ''}`}
+            onClick={onGenerate}
+            type="button"
+          >
+            <Sparkles aria-hidden="true" size={17} />
+            <span>{generateLabel}</span>
+          </button>
+        )}
         {showCreate && !isPhone && (
           <button className="primary-button" onClick={onCreate} type="button">
             <Plus aria-hidden="true" size={17} />New concept

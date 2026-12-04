@@ -18,25 +18,12 @@ const settle = 0.003 ** 2
 const current = new Vector3()
 const goal = new Vector3()
 
-// A narrow phone screen needs more distance to show the same width. With
-// `span` ([half width, half height] that must stay visible) the distance is
-// solved for both directions; otherwise the plain distance is scaled.
-const tanHalfFov = Math.tan((45 / 2) * (Math.PI / 180))
-
-export function fitDistance(view, aspect) {
-  if (!view.span) return view.distance * Math.max(1, 1 / aspect)
-  const [halfWidth, halfHeight] = view.span
-  return Math.max(view.distance, halfWidth / (tanHalfFov * aspect), halfHeight / tanHalfFov)
-}
-
-// view: { target: [x,y,z], distance, span?, polar, azimuth }; `token` re-applies it.
-export default function CameraRig({ view, token, animate, extent, maxDistance }) {
+// view:   { position: [x,y,z], target: [x,y,z] }; a new view (or `token`) moves there.
+// limits: { minDistance, maxDistance, minPolar, maxPolar, reach: [min, max] boundary corners }
+export default function CameraRig({ view, token, animate, limits }) {
   const camera = useThree((state) => state.camera)
   const domElement = useThree((state) => state.gl.domElement)
   const invalidate = useThree((state) => state.invalidate)
-  const aspect = useThree((state) => state.size.width / Math.max(1, state.size.height))
-  const aspectRef = useRef(aspect)
-  aspectRef.current = aspect
   const placed = useRef(false)
 
   const controls = useMemo(() => new CameraControlsImpl(camera), [camera])
@@ -51,12 +38,9 @@ export default function CameraRig({ view, token, animate, extent, maxDistance })
     controls.mouseButtons.right = ACTION.TRUCK
     controls.mouseButtons.middle = ACTION.DOLLY
     controls.mouseButtons.wheel = ACTION.DOLLY
-    controls.smoothTime = 0.45
+    controls.smoothTime = 0.5
     controls.draggingSmoothTime = 0.12
     controls.dollyToCursor = true
-    controls.minPolarAngle = 0.12
-    controls.maxPolarAngle = 1.32 // never below the floor
-    controls.minDistance = 3
 
     const wake = () => invalidate()
     const events = ['update', 'control', 'controlstart', 'transitionstart', 'wake']
@@ -69,18 +53,17 @@ export default function CameraRig({ view, token, animate, extent, maxDistance })
   }, [controls, domElement, invalidate])
 
   useEffect(() => {
-    controls.maxDistance = maxDistance
-    const reach = extent + 30
-    // The look-at point stays over the world, so panning can't lose it.
-    controls.setBoundary(new Box3(new Vector3(-reach, 0, -reach), new Vector3(reach, 40, reach)))
-  }, [controls, extent, maxDistance])
+    controls.minDistance = limits.minDistance
+    controls.maxDistance = limits.maxDistance
+    controls.minPolarAngle = limits.minPolar
+    controls.maxPolarAngle = limits.maxPolar
+    const [low, high] = limits.reach
+    controls.setBoundary(new Box3(new Vector3(...low), new Vector3(...high)))
+  }, [controls, limits])
 
   useEffect(() => {
+    const [x, y, z] = view.position
     const [tx, ty, tz] = view.target
-    const distance = fitDistance(view, aspectRef.current)
-    const x = tx + distance * Math.sin(view.polar) * Math.sin(view.azimuth)
-    const y = ty + distance * Math.cos(view.polar)
-    const z = tz + distance * Math.sin(view.polar) * Math.cos(view.azimuth)
     controls.setLookAt(x, y, z, tx, ty, tz, animate && placed.current)
     placed.current = true
     invalidate()

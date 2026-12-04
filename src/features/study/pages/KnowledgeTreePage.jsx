@@ -1,8 +1,10 @@
 import '@xyflow/react/dist/style.css'
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ReactFlowProvider } from '@xyflow/react'
 import { useSearchParams } from 'react-router-dom'
 import { useStudy } from '../hooks/StudyContext.jsx'
+import useTreeDraft from '../hooks/useTreeDraft.js'
+import GenerateTreeDialog from '../tree/GenerateTreeDialog.jsx'
 import TreeView from '../tree/TreeView.jsx'
 import { TreeNoCourses, TreeSkeleton } from '../tree/TreeStates.jsx'
 import useFillHeight from '../tree/useFillHeight.js'
@@ -22,29 +24,78 @@ function TreeWaiting({ loading }) {
   )
 }
 
-// /study/tree?course=<id>&node=<id>. Without a course every course is shown;
-// `node` selects and centres that concept once the tree has loaded.
+// /study/tree?course=<id>&node=<id>&generate=1. Without a course every course
+// is shown; `node` selects and centres that concept once the tree has loaded;
+// `generate` opens "Generate with NEXUS Core" once (and is then dropped).
 export default function KnowledgeTreePage() {
   const [params, setParams] = useSearchParams()
-  const { courses, topics, loading } = useStudy()
+  const { courses, topics, stats, loading } = useStudy()
   const requested = params.get('course')
   const courseId = courses.some((course) => course.id === requested) ? requested : null
+
+  // The draft lives here, above the per-course tree, so closing the sheet or
+  // switching course on save never loses it.
+  const [generateOpen, setGenerateOpen] = useState(false)
+  const [draftCourseId, setDraftCourseId] = useState(null)
+  const session = useTreeDraft(draftCourseId)
+  const [refreshToken, setRefreshToken] = useState(0)
 
   function changeCourse(id) {
     setParams(id ? { course: id } : {}, { replace: true })
   }
 
+  function openGenerate() {
+    // A draft in progress keeps its course; otherwise start from the one in view.
+    if (session.phase === 'idle' && courseId) setDraftCourseId(courseId)
+    setGenerateOpen(true)
+  }
+
+  useEffect(() => {
+    if (loading || params.get('generate') !== '1') return
+    if (courseId) setDraftCourseId(courseId)
+    setGenerateOpen(true)
+    const next = new URLSearchParams(params)
+    next.delete('generate')
+    setParams(next, { replace: true })
+  }, [courseId, loading, params, setParams])
+
+  // Saved: show the course that grew, freshly loaded and fitted.
+  const savedFor = session.phase === 'done' ? draftCourseId : null
+  useEffect(() => {
+    if (!savedFor) return
+    if (savedFor !== courseId) changeCourse(savedFor)
+    else setRefreshToken((value) => value + 1)
+  }, [savedFor]) // eslint-disable-line react-hooks/exhaustive-deps
+
   if (loading || !courses.length) return <TreeWaiting loading={loading} />
 
+  const pending = session.phase === 'generating' ? 'working' : session.phase === 'review' ? 'ready' : null
+
   return (
-    <ReactFlowProvider key={courseId ?? 'all'}>
-      <TreeView
-        courseId={courseId}
-        courses={courses}
-        focusId={params.get('node')}
-        onCourseChange={changeCourse}
-        topics={topics}
-      />
-    </ReactFlowProvider>
+    <>
+      <ReactFlowProvider key={courseId ?? 'all'}>
+        <TreeView
+          courseId={courseId}
+          courses={courses}
+          draftState={pending}
+          focusId={params.get('node')}
+          onCourseChange={changeCourse}
+          onGenerate={openGenerate}
+          refreshToken={refreshToken}
+          topics={topics}
+        />
+      </ReactFlowProvider>
+      {generateOpen && (
+        <GenerateTreeDialog
+          courseId={draftCourseId}
+          courses={courses.filter((course) => !course.archived)}
+          noteCount={stats[draftCourseId]?.notes ?? 0}
+          onClose={() => setGenerateOpen(false)}
+          onCourse={setDraftCourseId}
+          onDone={() => setGenerateOpen(false)}
+          session={session}
+        />
+      )}
+    </>
   )
 }

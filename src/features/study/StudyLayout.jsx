@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { GraduationCap, House, Landmark, Network } from 'lucide-react'
+import { GraduationCap, House, LibraryBig, Network } from 'lucide-react'
 import { Link, Outlet, useMatch } from 'react-router-dom'
 import { StudyProvider, useStudy } from './hooks/StudyContext.jsx'
 import { studyAvailable } from './services/studyClient.js'
@@ -18,7 +18,7 @@ function StudyNav() {
           <Network size={15} aria-hidden="true" /> <span><span className="study-switch-long">Knowledge </span>Tree</span>
         </Link>
         <Link aria-current={onPalace ? 'page' : undefined} className="study-switch-item" to="/study/palace">
-          <Landmark size={15} aria-hidden="true" /> <span><span className="study-switch-long">Mind </span>Palace</span>
+          <LibraryBig size={15} aria-hidden="true" /> <span><span className="study-switch-long">Mind </span>Palace</span>
         </Link>
       </nav>
     </header>

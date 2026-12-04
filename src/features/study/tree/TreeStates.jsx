@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { CloudOff, Plus, Sprout } from 'lucide-react'
+import { CloudOff, Plus, Sparkles, Sprout } from 'lucide-react'
 
 export function TreeSkeleton() {
   return (
@@ -26,15 +26,22 @@ export function TreeFailed({ message, onRetry }) {
   )
 }
 
-export function TreeEmpty({ course, onCreate }) {
+export function TreeEmpty({ course, onCreate, onGenerate }) {
   return (
     <div className="tree-empty">
       <span className="tree-empty-icon"><Sprout aria-hidden="true" size={26} /></span>
       <h2>No concepts yet{course ? ` in ${course.title}` : ''}</h2>
-      <p>Start with the big idea of your course, then branch out into the parts that make it up.</p>
-      <button className="primary-button" onClick={onCreate} type="button">
-        <Plus aria-hidden="true" size={17} />Add your first concept
-      </button>
+      <p>Start with the big idea of your course, then branch out into the parts that make it up. Or let NEXUS Core draft a first tree from your notes, for you to review.</p>
+      <div className="tree-empty-actions">
+        <button className="primary-button" onClick={onCreate} type="button">
+          <Plus aria-hidden="true" size={17} />Add your first concept
+        </button>
+        {onGenerate && (
+          <button className="secondary-button" onClick={onGenerate} type="button">
+            <Sparkles aria-hidden="true" size={17} />Generate with NEXUS Core
+          </button>
+        )}
+      </div>
     </div>
   )
 }
