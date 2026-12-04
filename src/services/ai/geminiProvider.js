@@ -1,3 +1,4 @@
+import { announceAiUse } from './aiEvents.js'
 import { getSupabaseClient } from '../supabase/client.js'
 
 async function getFunctionError(error) {
@@ -20,6 +21,7 @@ async function invokeAssistant(body) {
   const { data, error } = await client.functions.invoke('ai-assistant', {
     body: { ...body, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' },
   })
+  announceAiUse()
 
   if (error) throw new Error(await getFunctionError(error))
   return data

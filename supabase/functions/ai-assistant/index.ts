@@ -10,6 +10,7 @@ import {
   coreModules,
   getLocalDateTime,
 } from "./contextManager.ts";
+import { quotaErrorCode } from "../_shared/quota.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": Deno.env.get("APP_ORIGIN") ?? "*",
@@ -320,7 +321,7 @@ Deno.serve(async (request) => {
         : "Gemini could not complete this request. Try again later.";
       await updateUsage(adminClient, requestId, user.id, {
         status: "failed",
-        error_code: code,
+        error_code: providerStatus === 429 ? quotaErrorCode(providerBody) : code,
       });
       return failure(code, safeMessage, providerStatus === 429 ? 429 : 502);
     }

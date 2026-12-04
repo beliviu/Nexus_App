@@ -37,6 +37,21 @@ export async function loadAssistantOverview(userId) {
   }
 }
 
+// Every AI request of the last days, for the usage view.
+export async function loadUsageRows(userId, days) {
+  const client = await requireClient(userId)
+  const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
+  const { data, error } = await client
+    .from('ai_usage_logs')
+    .select('status,input_tokens,output_tokens,estimated_tokens,error_code,created_at')
+    .eq('user_id', userId)
+    .gte('created_at', cutoff)
+    .order('created_at', { ascending: false })
+    .limit(1000)
+  throwOnSupabaseError(error, 'Loading AI usage')
+  return data ?? []
+}
+
 export async function deleteAssistantConversation(userId, conversationId) {
   const client = await requireClient(userId)
   const { error } = await client

@@ -3,12 +3,13 @@ import { requestTreeDraft, saveTreeDraft } from '../services/treeAiService.js'
 import { draftProblem, emptyChoices, linkId } from '../utils/treeProposal.js'
 import { useStudy } from './StudyContext.jsx'
 
-// One "Generate Knowledge Tree" session for a course.
+// One "Generate Knowledge Tree" session for a course, or for one chapter of it
+// when `topicId` is given.
 //
 // phase: 'idle' → 'generating' → 'review' → 'saving' → 'done'
 // An error returns to the phase it came from, with `error` set. Nothing is
 // written before save() is called.
-export default function useTreeDraft(courseId) {
+export default function useTreeDraft(courseId, topicId = '') {
   const { userId, refresh } = useStudy()
   const [phase, setPhase] = useState('idle')
   const [result, setResult] = useState(null)
@@ -27,14 +28,14 @@ export default function useTreeDraft(courseId) {
     setError('')
   }, [])
 
-  useEffect(() => reset, [courseId, reset])
+  useEffect(() => reset, [courseId, topicId, reset])
 
   const generate = useCallback(async () => {
     const current = ++session.current
     setPhase('generating')
     setError('')
     try {
-      const next = await requestTreeDraft(courseId)
+      const next = await requestTreeDraft(courseId, topicId)
       if (current !== session.current) return
       setResult(next)
       setChoices(emptyChoices())
@@ -44,7 +45,7 @@ export default function useTreeDraft(courseId) {
       setError(requestError.message)
       setPhase('idle')
     }
-  }, [courseId])
+  }, [courseId, topicId])
 
   const draft = result?.proposal ?? null
 

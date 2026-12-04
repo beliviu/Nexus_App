@@ -43,6 +43,19 @@ In a conversation Gemini can also call `show_analysis`, `show_finance_report`, `
 
 Cards and proposals are saved in `ai_messages.blocks` (migration `20261201000011`), so they survive a reload. Users cannot write messages; the `set_ai_proposal_status` function lets them move one of their own pending proposals to saved or dismissed, once. The app shows a pending proposal as expired once its time has passed or it is a week old; editing it makes it usable again. An edited proposal is saved through the same validation as manual entry.
 
+## Study: tree drafts and summaries
+
+Two functions send Study note text to Gemini, only when the user presses a button, and write nothing to Study tables. Both read notes with the user's own session and count toward the daily allowance.
+
+- `study-tree`: one course or one chapter, up to 200 notes and 200,000 characters shared fairly between them; returns a draft of up to 60 concepts.
+- `study-summary`: one note (at least 200 characters); returns an overview, key points and key terms, which the app adds to the top of the note only on Save.
+
+`STUDY_MODEL` (optional secret) selects the model for these two; without it they use `GEMINI_MODEL`.
+
+## Usage view
+
+The app shows its own allowance (50 requests per UTC day, so it resets at 07:00 WIB) and requests and tokens per day from `ai_usage_logs`. Gemini's own quota is per Google project and cannot be queried; the app only reports a refusal that happened. A 429 is logged as `provider_quota_exceeded_day`, `_minute` or without suffix, and daily quotas reset at midnight Pacific time.
+
 ## Configure server secrets
 
 Create a key in [Google AI Studio](https://aistudio.google.com/). Choose a model ID currently available to that key and with suitable Free Tier quota. Model availability and quotas change, so the model ID is supplied as configuration rather than hardcoded in the app.

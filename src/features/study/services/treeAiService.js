@@ -3,34 +3,13 @@
 import { placeNewConcepts, planSave } from '../utils/treeProposal.js'
 import { loadKnowledge } from './knowledgeService.js'
 import { raise, requireUser, StudyError, studyDb } from './studyClient.js'
+import { invokeStudyFunction } from './studyFunctions.js'
 import { validateEdge, validateNode, validatePosition } from './validation.js'
 
-const notDeployed = 'NEXUS Core’s tree builder isn’t deployed yet. Run: npx supabase functions deploy study-tree'
-
-async function functionError(error) {
-  const response = error?.context
-  if (response?.status === 404) {
-    const body = await response.clone().json().catch(() => null)
-    if (!body?.error?.code) return new StudyError(notDeployed, 'not_deployed')
-    return new StudyError(body.error.message, body.error.code)
-  }
-  const body = await response?.clone?.().json().catch(() => null)
-  if (body?.error?.message) return new StudyError(body.error.message, body.error.code)
-  // An undeployed function fails its CORS preflight, which looks like no network.
-  if (error?.name === 'FunctionsFetchError') {
-    return new StudyError(
-      navigator.onLine === false ? 'You are offline. Try again with a connection.' : `NEXUS Core could not be reached. If this is the first time: ${notDeployed}`,
-      'unreachable',
-    )
-  }
-  return new StudyError('NEXUS Core could not draft the tree. Try again.', 'unknown')
-}
-
-// Returns { proposal, notes: { used, total, shortened }, usage }.
-export async function requestTreeDraft(courseId) {
-  const db = await studyDb()
-  const { data, error } = await db.functions.invoke('study-tree', { body: { courseId } })
-  if (error) throw await functionError(error)
+// Returns { proposal, notes: { used, total, shortened }, usage }. With a
+// topicId only that chapter (and the chapters under it) is read.
+export async function requestTreeDraft(courseId, topicId = '') {
+  const data = await invokeStudyFunction('study-tree', { courseId, ...(topicId ? { topicId } : {}) })
   if (!Array.isArray(data?.proposal?.concepts) || !Array.isArray(data.proposal.links)) {
     throw new StudyError('NEXUS Core sent an unreadable draft. Try again.', 'invalid_response')
   }

@@ -6,8 +6,8 @@ export const nodeTypes = ["concept", "definition", "formula", "example", "proces
 export const linkTypes = ["related_to", "prerequisite_of", "example_of", "contrasts_with"];
 
 export const rootKey = "root";
-export const maxConcepts = 40;
-export const maxLinks = 20;
+export const maxConcepts = 60;
+export const maxLinks = 30;
 
 export type Concept = {
   key: string;
@@ -130,26 +130,52 @@ export function buildProposal(raw: unknown, courseTitle: string, noteRefs: Map<s
 
 export type SourceNote = { id: string; title: string; plain_text: string; topic: string };
 
-const totalBudget = 40000;
-const perNoteMax = 6000;
-const perNoteMin = 600;
+export const totalBudget = 200_000;
 
-// Shares a fixed amount of text between the notes, newest first.
+// A chapter and every chapter nested under it.
+export function subtopicIds(topics: Array<{ id: string; parent_topic_id: string | null }>, rootId: string) {
+  const ids = new Set([rootId]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const topic of topics) {
+      if (!ids.has(topic.id) && topic.parent_topic_id && ids.has(topic.parent_topic_id)) {
+        ids.add(topic.id);
+        grew = true;
+      }
+    }
+  }
+  return [...ids];
+}
+
+// Shares the text budget fairly: short notes are read whole and what they
+// leave unused goes to the long ones.
 export function packNotes(notes: SourceNote[]) {
   const usable = notes.filter((note) => note.title.trim() || note.plain_text.trim());
-  const share = Math.max(perNoteMin, Math.min(perNoteMax, Math.floor(totalBudget / Math.max(1, usable.length))));
+  const shortestFirst = usable
+    .map((note, index) => ({ index, length: note.plain_text.trim().length }))
+    .sort((a, b) => a.length - b.length);
+  const allowance = new Array<number>(usable.length).fill(0);
+  let remaining = totalBudget;
+  shortestFirst.forEach((item, position) => {
+    const share = Math.floor(remaining / (shortestFirst.length - position));
+    allowance[item.index] = Math.min(item.length, share);
+    remaining -= allowance[item.index];
+  });
+
   const refs = new Map<string, string>();
-  const packed: Array<{ note: string; title: string; chapter?: string; text: string }> = [];
-  let used = 0;
   let shortened = false;
-  for (const note of usable) {
-    if (used >= totalBudget) break;
-    const text = note.plain_text.trim().slice(0, share);
-    if (text.length < note.plain_text.trim().length) shortened = true;
-    const ref = `n${packed.length + 1}`;
+  const packed = usable.map((note, index) => {
+    const full = note.plain_text.trim();
+    if (allowance[index] < full.length) shortened = true;
+    const ref = `n${index + 1}`;
     refs.set(ref, note.id);
-    packed.push({ note: ref, title: note.title.trim() || "Untitled note", ...(note.topic ? { chapter: note.topic } : {}), text });
-    used += text.length;
-  }
+    return {
+      note: ref,
+      title: note.title.trim() || "Untitled note",
+      ...(note.topic ? { chapter: note.topic } : {}),
+      text: full.slice(0, allowance[index]),
+    };
+  });
   return { packed, refs, shortened, total: usable.length };
 }
