@@ -234,12 +234,12 @@ export async function loadCourseStats() {
   return stats
 }
 
-// Every note of the user, without bodies, for the Mind Palace world.
+// Every note of the user, without bodies, for the books in the Mind Library.
 export async function listAllNotes() {
   const db = await studyDb()
   const { data, error } = await db
     .from('study_notes')
-    .select('id,course_id,topic_id,title,updated_at')
+    .select('id,course_id,topic_id,title,preview,updated_at')
     .order('updated_at', { ascending: false })
     .limit(2000)
   raise(error, 'Loading the Mind Palace')

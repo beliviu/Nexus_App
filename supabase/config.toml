@@ -3,6 +3,9 @@ project_id = "nexus-personal-os"
 [functions.ai-assistant]
 verify_jwt = true
 
+[functions.study-tree]
+verify_jwt = true
+
 # Called by pg_cron, which has no user token. The function checks CRON_SECRET.
 [functions.send-reminders]
 verify_jwt = false
