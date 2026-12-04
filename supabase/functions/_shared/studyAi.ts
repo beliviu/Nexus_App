@@ -108,24 +108,32 @@ export async function generate(study: StudyRequest, job: Generation) {
   };
 
   try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(study.model)}:generateContent`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": study.apiKey },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: job.instruction }] },
-          contents: [{ role: "user", parts: [{ text: job.prompt }] }],
-          generationConfig: {
-            maxOutputTokens: job.maxOutputTokens,
-            temperature: 0.2,
-            responseMimeType: "application/json",
-            responseSchema: job.schema,
-          },
-        }),
-        signal: AbortSignal.timeout(timeoutMs),
-      },
-    );
+    const ask = () =>
+      fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(study.model)}:generateContent`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": study.apiKey },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: job.instruction }] },
+            contents: [{ role: "user", parts: [{ text: job.prompt }] }],
+            generationConfig: {
+              maxOutputTokens: job.maxOutputTokens,
+              temperature: 0.2,
+              responseMimeType: "application/json",
+              responseSchema: job.schema,
+            },
+          }),
+          signal: AbortSignal.timeout(timeoutMs),
+        },
+      );
+    let response = await ask();
+    // Gemini is now and then briefly overloaded; one more try usually passes.
+    if (response.status === 500 || response.status === 503) {
+      await response.body?.cancel();
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      response = await ask();
+    }
     const payload = await response.json().catch(() => null);
     if (!response.ok) {
       console.error("Gemini request failed:", response.status, payload?.error?.message ?? "No error message.");
