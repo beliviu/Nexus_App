@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, CircleAlert, Clock3, History, Plus, ShieldCheck, Sparkles } from 'lucide-react'
+import { ChevronLeft, CircleAlert, Gauge, History, Plus, ShieldCheck, Sparkles } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import AiUsageCard, { AiUsageStatus } from '../../components/ai/AiUsageCard.jsx'
 import Card from '../../components/ui/Card.jsx'
+import useAiUsage from '../../hooks/useAiUsage.js'
 import BottomSheet from '../../components/ui/BottomSheet.jsx'
 import { useAssistant } from '../assistant/hooks/useAssistant.js'
 import useSpeechInput from '../capture/useSpeechInput.js'
@@ -23,7 +25,6 @@ export default function IntelligenceCenter() {
   const {
     conversations,
     messages,
-    usage,
     mode,
     loading,
     loadingMessages,
@@ -37,6 +38,8 @@ export default function IntelligenceCenter() {
     resolveProposal,
   } = useAssistant()
   const productivity = useProductivity()
+  const ai = useAiUsage()
+  const [usageOpen, setUsageOpen] = useState(false)
   const [view, setView] = useState('core')
   const [draft, setDraft] = useState('')
   const [messageError, setMessageError] = useState('')
@@ -153,9 +156,6 @@ export default function IntelligenceCenter() {
     onOpen: handleOpenConversation,
     onDelete: handleDeleteConversation,
   }
-  const savedReplies = usage.requests
-    ? `${usage.requests} requests · ${usage.tokens.toLocaleString()} tokens`
-    : 'No AI requests tracked yet'
 
   return (
     <div className={`core-page module-page is-${view}`}>
@@ -193,14 +193,7 @@ export default function IntelligenceCenter() {
             </div>
             <ConversationList {...listProps} />
           </Card>
-          <Card className="assistant-usage-card">
-            <div className="assistant-usage-icon"><Clock3 size={16} /></div>
-            <div>
-              <span className="eyebrow">Last 30 days</span>
-              <strong>{savedReplies}</strong>
-              <small>Usage is recorded by the server; token totals may be estimated.</small>
-            </div>
-          </Card>
+          <AiUsageCard ai={ai} />
         </aside>
 
         <Card className="assistant-chat-card core-chat">
@@ -280,6 +273,10 @@ export default function IntelligenceCenter() {
 
         <div className="core-home">
           <CoreHero attentionCount={attentionCount} core={core} mode={mode} />
+          {/* The rail with the full card is hidden below 1200px. */}
+          <div className="core-usage-compact">
+            <AiUsageStatus ai={ai} onOpen={() => setUsageOpen(true)} />
+          </div>
           <div className="core-ask phone-only">
             <Composer
               compact
@@ -315,6 +312,11 @@ export default function IntelligenceCenter() {
         </div>
       </div>
 
+      {usageOpen && (
+        <BottomSheet icon={<Gauge size={17} />} onClose={() => setUsageOpen(false)} title="AI usage">
+          <AiUsageCard ai={ai} />
+        </BottomSheet>
+      )}
       {historyOpen && (
         <BottomSheet icon={<History size={17} />} onClose={() => setHistoryOpen(false)} title="Conversations">
           <ConversationList {...listProps} />

@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, Check, RotateCcw, Sparkles, Undo2, X } from 'lucide-react'
+import AiUsageLine from '../../../components/ai/AiUsageLine.jsx'
+import { formatClock } from '../../../components/ai/usageFormat.js'
 import BottomSheet from '../../../components/ui/BottomSheet.jsx'
+import useAiUsage from '../../../hooks/useAiUsage.js'
+import { timeUntil } from '../../../services/ai/usageStats.js'
 import { plural } from '../components/studyFormat.js'
 import { loadKnowledge } from '../services/knowledgeService.js'
 import { nodeTypeById, relationById } from '../utils/studyConstants.js'
+import { orderTopics } from '../utils/topicOrder.js'
 import { existingTitles, isExisting, linkId, outline, titleOf } from '../utils/treeProposal.js'
 
 // "Generate with NEXUS Core": one course's notes in, a draft tree out, and
@@ -11,36 +16,44 @@ import { existingTitles, isExisting, linkId, outline, titleOf } from '../utils/t
 // Closing the sheet keeps the draft (it lives in the page), so a stray tap or
 // Esc never throws away an AI request; only Discard does.
 
-function Intro({ course, noteCount, error, onGenerate }) {
+function Intro({ course, chapter, noteCount, error, ai, onGenerate }) {
   const none = noteCount === 0
+  const spent = ai.usage?.remaining === 0
   return (
     <div className="tree-generate-intro">
       <p>
-        NEXUS Core reads the notes of <strong>{course.title}</strong> ({plural(noteCount, 'note')}) and drafts a
+        NEXUS Core reads the notes of <strong>{chapter ? `${chapter.title} (${course.title})` : course.title}</strong>
+        {chapter ? '' : ` (${plural(noteCount, 'note')})`} and drafts a
         Knowledge Tree: the course as the root, its main ideas as branches, and a few cross links.
         You review everything before anything is saved.
       </p>
       <ul className="tree-generate-facts">
-        <li>When you press Generate, the text of this course’s notes is sent to Google Gemini to draft the tree.</li>
+        <li>When you press Generate, the text of {chapter ? 'this chapter’s' : 'this course’s'} notes is sent to Google Gemini to draft the tree.</li>
         <li>It uses one of your daily NEXUS Core requests.</li>
         <li>Concepts you already have with the same name are reused, never overwritten.</li>
       </ul>
+      <AiUsageLine ai={ai} />
       {error && <p className="form-message form-message-error" role="alert">{error}</p>}
       <div className="tree-dialog-actions">
-        <button className="primary-button" disabled={none} onClick={onGenerate} type="button">
+        <button className="primary-button" disabled={none || spent} onClick={onGenerate} type="button">
           <Sparkles aria-hidden="true" size={16} />Generate
         </button>
       </div>
       {none && <p className="tree-generate-hint">This course has no notes yet. Write a few first, then come back.</p>}
+      {spent && !none && (
+        <p className="tree-generate-hint">
+          No AI requests left today. Generate again after {formatClock(ai.usage.resetAt)} (in {timeUntil(ai.usage.resetAt, ai.now)}).
+        </p>
+      )}
     </div>
   )
 }
 
-function Working({ course, noteCount, onStop }) {
+function Working({ course, chapter, noteCount, onStop }) {
   return (
     <div className="tree-generate-working" role="status">
       <span aria-hidden="true" className="tree-generate-orbit"><i /><i /><i /></span>
-      <p><strong>NEXUS Core is reading {plural(noteCount, 'note')} from {course.title}…</strong></p>
+      <p><strong>NEXUS Core is reading {chapter ? `the notes of ${chapter.title}` : `${plural(noteCount, 'note')} from ${course.title}`}…</strong></p>
       <p>Drafting a tree usually takes well under a minute. You can close this sheet; the draft will wait for you here.</p>
       <div className="tree-dialog-actions">
         <button className="secondary-button" onClick={onStop} type="button">Stop</button>
@@ -49,7 +62,7 @@ function Working({ course, noteCount, onStop }) {
   )
 }
 
-function Review({ course, session, existing, onClose }) {
+function Review({ course, session, existing, wholeCourse, hasChapters, onClose }) {
   const { draft, notes, choices, problem, error, phase } = session
   const rows = useMemo(() => outline(draft), [draft])
   const byKey = useMemo(() => new Map(draft.concepts.map((concept) => [concept.key, concept])), [draft])
@@ -66,6 +79,7 @@ function Review({ course, session, existing, onClose }) {
       {notes?.shortened && (
         <p className="tree-generate-note">
           Your notes are long, so only part of them was read{notes.used != null && notes.total != null ? ` (${notes.used} of ${notes.total})` : ''}. The draft may miss a few ideas.
+          {wholeCourse && hasChapters && ' For a fuller draft, discard this one and generate one chapter at a time (pick it under “Read”).'}
         </p>
       )}
 
@@ -181,8 +195,11 @@ function Done({ course, saved, onClose }) {
 }
 
 // session: the useTreeDraft(courseId) result, owned by the page.
-export default function GenerateTreeDialog({ courses, courseId, onCourse, session, noteCount, onClose, onDone }) {
+export default function GenerateTreeDialog({ courses, courseId, onCourse, topics = [], topicId = '', onTopic, session, noteCount, onClose, onDone }) {
   const course = courses.find((item) => item.id === courseId) ?? null
+  const ai = useAiUsage()
+  const chapters = useMemo(() => orderTopics(topics.filter((topic) => topic.course_id === courseId)), [courseId, topics])
+  const chapter = chapters.find((topic) => topic.id === topicId) ?? null
   const [existing, setExisting] = useState(() => new Set())
   const reviewing = session.phase === 'review' || session.phase === 'saving'
 
@@ -203,10 +220,10 @@ export default function GenerateTreeDialog({ courses, courseId, onCourse, sessio
 
   let body
   if (!course) body = null
-  else if (session.phase === 'generating') body = <Working course={course} noteCount={noteCount} onStop={session.reset} />
-  else if (reviewing && session.draft) body = <Review course={course} existing={existing} onClose={onClose} session={session} />
+  else if (session.phase === 'generating') body = <Working chapter={chapter} course={course} noteCount={noteCount} onStop={session.reset} />
+  else if (reviewing && session.draft) body = <Review course={course} existing={existing} hasChapters={chapters.length > 0} onClose={onClose} session={session} wholeCourse={!chapter} />
   else if (session.phase === 'done' && session.saved) body = <Done course={course} onClose={finish} saved={session.saved} />
-  else body = <Intro course={course} error={session.error} noteCount={noteCount} onGenerate={session.generate} />
+  else body = <Intro ai={ai} chapter={chapter} course={course} error={session.error} noteCount={noteCount} onGenerate={session.generate} />
 
   return (
     <BottomSheet icon={<Sparkles size={18} />} onClose={session.phase === 'done' ? finish : onClose} title="Generate with NEXUS Core">
@@ -217,6 +234,17 @@ export default function GenerateTreeDialog({ courses, courseId, onCourse, sessio
             <select onChange={(event) => onCourse(event.target.value || null)} value={courseId ?? ''}>
               {!course && <option value="">Choose a course</option>}
               {courses.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+            </select>
+          </label>
+        )}
+        {session.phase === 'idle' && course && chapters.length > 0 && onTopic && (
+          <label className="tree-generate-course">
+            <span>Read</span>
+            <select onChange={(event) => onTopic(event.target.value)} value={chapter ? topicId : ''}>
+              <option value="">The whole course</option>
+              {chapters.map((topic) => (
+                <option key={topic.id} value={topic.id}>{`${'\u00a0\u00a0\u00a0'.repeat(topic.depth)}${topic.depth ? '– ' : ''}${topic.title}`}</option>
+              ))}
             </select>
           </label>
         )}

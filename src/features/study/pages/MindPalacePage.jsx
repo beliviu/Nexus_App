@@ -315,6 +315,7 @@ export default function MindPalacePage() {
             concept={concept}
             key={book.id}
             onClose={() => goOut({ view: 'inside', course: shelf.id })}
+            onNoteChanged={reload}
             onOpenBook={followNote}
             related={related}
             sectionTitle={shelf.sections.length > 1 || book.sectionId !== looseSectionId

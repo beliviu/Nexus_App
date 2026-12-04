@@ -1,21 +1,27 @@
-import { lazy, Suspense, useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, RotateCw } from 'lucide-react'
+import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, RotateCw, Sparkles } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { useStudy } from '../hooks/StudyContext.jsx'
 import useNoteEditor from '../hooks/useNoteEditor.js'
+import useNoteSummary from '../hooks/useNoteSummary.js'
 import AfterWritingBar from '../components/AfterWritingBar.jsx'
+import NoteSummarySheet from '../components/NoteSummarySheet.jsx'
+import { hasSummary, withSummary } from '../utils/noteSummary.js'
 import SaveStatus from '../components/SaveStatus.jsx'
 import { documentToPlainText } from '../utils/noteText.js'
 import { limits } from '../utils/studyConstants.js'
 
 const NoteEditor = lazy(() => import('../editor/NoteEditor.jsx'))
 
-function StudioFrame({ back, status, lastSavedAt, children }) {
+function StudioFrame({ back, status, lastSavedAt, actions = null, children }) {
   return (
     <article className="study-studio">
       <div className="study-studio-top">
         {back}
-        {status && <SaveStatus lastSavedAt={lastSavedAt} status={status} />}
+        <span className="study-studio-tools">
+          {actions}
+          {status && <SaveStatus lastSavedAt={lastSavedAt} status={status} />}
+        </span>
       </div>
       {children}
     </article>
@@ -74,6 +80,20 @@ function StudioBody({ note, status, error, lastSavedAt, change, flush, overwrite
   }, [])
   const handleReady = useCallback((editor) => { editorRef.current = editor }, [])
 
+  // "Summarise": the session lives here so closing the sheet keeps a result.
+  const summary = useNoteSummary(note.id)
+  const [summaryOpen, setSummaryOpen] = useState(false)
+  const plainLength = useMemo(() => documentToPlainText(note.body).trim().length, [note.body])
+
+  // The summary goes into the live editor, so the normal autosave stores it
+  // (never written behind the open editor's back); then saved right away.
+  async function applySummary(result) {
+    const editor = editorRef.current
+    if (!editor || editor.isDestroyed) throw new Error('The editor is not ready yet. Try again in a moment.')
+    editor.commands.setContent(withSummary(editor.getJSON(), result), { emitUpdate: true })
+    await flush()
+  }
+
   function handleTitle(value) {
     titleRef.current = value
     setTitle(value)
@@ -87,7 +107,16 @@ function StudioBody({ note, status, error, lastSavedAt, change, flush, overwrite
   )
 
   return (
-    <StudioFrame back={back} lastSavedAt={lastSavedAt} status={status}>
+    <StudioFrame
+      actions={(
+        <button className="study-summarise-button" onClick={() => setSummaryOpen(true)} type="button">
+          <Sparkles aria-hidden="true" size={15} />{summary.phase === 'review' ? 'Summary ready' : 'Summarise'}
+        </button>
+      )}
+      back={back}
+      lastSavedAt={lastSavedAt}
+      status={status}
+    >
       {status === 'conflict' && (
         <div className="study-notice is-warn" role="alert">
           <p><strong>This note was saved on another device first.</strong> Nothing has been overwritten yet. Load the latest version (your edits here since then are dropped), or keep your version and replace the other one.</p>
@@ -119,6 +148,19 @@ function StudioBody({ note, status, error, lastSavedAt, change, flush, overwrite
       </Suspense>
 
       <AfterWritingBar note={note} title={title} />
+
+      {summaryOpen && (
+        <NoteSummarySheet
+          blocked={status === 'conflict' ? 'This note was saved on another device first. Sort that out above, then summarise again to add it. You can still copy this summary.' : ''}
+          length={plainLength}
+          onClose={() => setSummaryOpen(false)}
+          onGenerate={() => summary.generate(flush)}
+          onSave={() => summary.save(applySummary)}
+          replacing={hasSummary(note.body)}
+          session={summary}
+          title={title.trim() || 'Untitled note'}
+        />
+      )}
     </StudioFrame>
   )
 }

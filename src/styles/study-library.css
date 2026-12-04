@@ -567,12 +567,13 @@ button.library-tool.library-glass { border: 1px solid var(--border); background:
 
 .library-reader-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 12px 14px;
   border-top: 1px solid var(--border);
 }
 
-.library-reader-actions > * { height: 42px; flex: 1; gap: 7px; justify-content: center; }
+.library-reader-actions > * { height: 42px; flex: 1 1 120px; gap: 7px; justify-content: center; }
 .library-reader.is-sheet .library-reader-actions { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 
 @keyframes library-slide { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }

@@ -1,0 +1,358 @@
+/* ---------- AI usage (NEXUS Core page, Study sheets) ---------- */
+
+.ai-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* The compact line under an AI action. */
+.ai-usage-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.ai-usage-line svg { flex: none; margin-top: 2px; color: var(--accent); }
+.ai-usage-line.is-warn { background: var(--warn-soft); color: var(--text); }
+.ai-usage-line.is-warn svg { color: var(--warn); }
+
+/* The full card. */
+.ai-usage-card {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.sheet-dialog .ai-usage-card { padding: 0; border: 0; box-shadow: none; }
+.sheet-dialog .ai-usage-card > h2 { display: none; }
+
+.ai-usage-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.ai-usage-card h2 svg { color: var(--accent); }
+.ai-usage-quiet { margin: 0; color: var(--text-3); font-size: 13px; }
+
+.ai-usage-today { display: grid; gap: 10px; }
+
+.ai-usage-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.ai-usage-big { margin: 0; color: var(--text-2); font-size: 14px; }
+.ai-usage-big strong { color: var(--text); font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+
+.ai-usage-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--sage-soft);
+  color: var(--sage);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.ai-usage-state.is-low,
+.ai-usage-state.is-empty { background: var(--warn-soft); color: var(--warn); }
+
+.ai-usage-meter {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--chart-track);
+}
+
+.ai-usage-meter i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width .4s var(--ease);
+}
+
+.ai-usage-meter.is-low i,
+.ai-usage-meter.is-empty i { background: var(--warn); }
+
+.ai-usage-reset,
+.ai-usage-tokens { margin: 0; color: var(--text-2); font-size: 13px; }
+.ai-usage-reset strong { color: var(--text); }
+.ai-usage-tokens em { color: var(--text-3); font-style: normal; }
+
+/* Last 14 days. */
+.ai-usage-history { display: grid; gap: 8px; min-width: 0; }
+
+.ai-usage-history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.ai-usage-history h3,
+.ai-usage-gemini h3 { margin: 0; font-size: 13.5px; font-weight: 650; }
+
+.ai-usage-legend { display: flex; gap: 10px; color: var(--text-3); font-size: 11.5px; }
+.ai-usage-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.ai-usage-legend i { width: 9px; height: 9px; border-radius: 3px; }
+.ai-usage-legend i.is-ok { background: var(--accent); }
+.ai-usage-legend i.is-failed { background: var(--warn); }
+.ai-usage-legend i.is-limit { height: 0; border-top: 2px dashed var(--text-3); border-radius: 0; }
+
+.ai-usage-detail {
+  min-height: 20px;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-usage-detail strong { margin-right: 4px; color: var(--text); }
+
+.ai-usage-chart {
+  --plot: 110px;
+  --label: 20px;
+  position: relative;
+  padding-top: 6px;
+}
+
+.ai-usage-limit {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--label) + var(--plot) * var(--at));
+  left: 0;
+  border-top: 1.5px dashed color-mix(in srgb, var(--text-3) 70%, transparent);
+  pointer-events: none;
+}
+
+.ai-usage-limit em {
+  position: absolute;
+  top: -15px;
+  right: 0;
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-style: normal;
+}
+
+.ai-usage-bars {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 2px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ai-usage-bar {
+  display: grid;
+  grid-template-rows: var(--plot) var(--label);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.ai-usage-bar:hover,
+.ai-usage-bar.is-picked { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.ai-usage-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ai-usage-bar.is-picked small { color: var(--text); font-weight: 700; }
+
+.ai-usage-stack {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  width: min(14px, 70%);
+  height: var(--plot);
+  margin: 0 auto;
+}
+
+.ai-usage-stack i { display: block; min-height: 2px; background: var(--accent); }
+.ai-usage-stack i:first-child { border-radius: 4px 4px 0 0; }
+.ai-usage-stack i.is-failed { background: var(--warn); }
+
+.ai-usage-bar small {
+  align-self: center;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* Gemini, kept apart from the app's own allowance. */
+.ai-usage-gemini {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 13px;
+}
+
+.ai-usage-gemini h3 { display: flex; align-items: center; gap: 6px; }
+.ai-usage-gemini p { margin: 0; color: var(--text-2); }
+.ai-usage-gemini small { color: var(--text-3); font-size: 12px; }
+.ai-usage-gemini a { display: inline-flex; align-items: center; gap: 5px; color: var(--accent-strong); font-weight: 600; }
+.ai-usage-gemini.is-warn { background: var(--warn-soft); }
+.ai-usage-gemini.is-warn h3 svg { color: var(--warn); }
+.ai-usage-gemini.is-warn p { color: var(--text); }
+
+/* The small status on the Core view, where the rail with the card is hidden. */
+.ai-usage-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ai-usage-status > svg { flex: none; color: var(--accent); }
+.ai-usage-status > span:nth-child(2) { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.ai-usage-status strong { font-size: 14px; font-weight: 650; }
+.ai-usage-status small { color: var(--text-3); font-size: 12.5px; }
+.ai-usage-status-more { color: var(--accent-strong); font-size: 13px; font-weight: 600; }
+.ai-usage-status.is-warn { border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); background: var(--warn-soft); }
+.ai-usage-status.is-warn > svg { color: var(--warn); }
+
+.core-usage-compact { display: block; }
+@media (min-width: 1200px) {
+  .core-usage-compact { display: none; }
+}
+
+/* ---------- Note summary sheet ---------- */
+
+.note-summary { display: grid; gap: 14px; font-size: 14px; }
+.note-summary p { margin: 0; }
+.note-summary-intro { color: var(--text-2); line-height: 1.55; }
+.note-summary-hint { color: var(--text-3); font-size: 13px; }
+
+.note-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* A long summary scrolls under its buttons, so "Add" is always in reach. */
+.note-summary-actions.is-sticky {
+  position: sticky;
+  bottom: -20px;
+  margin: 0 -20px -20px;
+  padding: 12px 20px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.note-summary-actions.is-sticky .secondary-button { flex: 1 1 auto; justify-content: center; }
+.note-summary-actions.is-sticky .primary-button { order: -1; flex: 1 0 100%; justify-content: center; }
+
+@media (max-width: 860px) {
+  .note-summary-actions.is-sticky { bottom: calc(-20px - env(safe-area-inset-bottom)); padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+}
+
+.note-summary-working {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 18px 0 6px;
+  text-align: center;
+}
+
+.note-summary-working p:last-of-type { color: var(--text-2); font-size: 13px; }
+
+.note-summary-pulse { display: flex; gap: 6px; }
+.note-summary-pulse i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: note-summary-pulse 1.2s var(--ease) infinite;
+}
+.note-summary-pulse i:nth-child(2) { animation-delay: .15s; }
+.note-summary-pulse i:nth-child(3) { animation-delay: .3s; }
+
+@keyframes note-summary-pulse {
+  0%, 100% { opacity: .3; transform: scale(.8); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note-summary-pulse i { animation: none; opacity: .7; }
+}
+
+.note-summary-result {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  line-height: 1.55;
+}
+
+.note-summary-result h3 { margin: 0; font-size: 13px; font-weight: 700; }
+.note-summary-result ul { display: grid; gap: 5px; margin: 0; padding-left: 18px; list-style: disc; }
+.note-summary-result dl { display: grid; gap: 6px; margin: 0; }
+.note-summary-result dt { font-weight: 700; }
+.note-summary-result dd { margin: 0 0 0 0; color: var(--text-2); }
+
+.note-summary-done { display: grid; justify-items: center; gap: 10px; padding: 12px 0 4px; text-align: center; }
+.note-summary-done > svg { color: var(--sage); }
+
+.study-summarise-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent-strong);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.study-summarise-button:disabled { opacity: .55; }
+
+.study-studio-tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}

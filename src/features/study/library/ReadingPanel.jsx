@@ -1,9 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { BookOpen, Network, Pencil, RotateCcw, X } from 'lucide-react'
+import { BookOpen, Network, Pencil, RotateCcw, Sparkles, X } from 'lucide-react'
+import NoteSummarySheet from '../components/NoteSummarySheet.jsx'
 import { editedAgo, notePath, treePath } from '../components/studyFormat.js'
 import { useBookNote } from '../hooks/useLibrary.js'
+import useNoteSummary from '../hooks/useNoteSummary.js'
+import { hasSummary } from '../utils/noteSummary.js'
+import { documentToPlainText } from '../utils/noteText.js'
 import NoteReader from './NoteReader.jsx'
 
 const longDate = new Intl.DateTimeFormat('en', { dateStyle: 'medium' })
@@ -29,8 +33,20 @@ function useSheetTop(sheet, stageRef) {
 // The open book: a plain 2D reading panel over the library. A side panel on
 // wide screens, a sheet from the bottom on phones. Read-only; Edit opens the
 // Studio.
-export default function ReadingPanel({ shelf, book, sectionTitle, related, concept, sheet, stageRef, onClose, onOpenBook }) {
+export default function ReadingPanel({ shelf, book, sectionTitle, related, concept, sheet, stageRef, onClose, onOpenBook, onNoteChanged }) {
   const { note, loading, error, retry } = useBookNote(book.id)
+  // Lives here (the panel is keyed by book), so closing the sheet keeps it.
+  const summary = useNoteSummary(book.id)
+  const [summaryOpen, setSummaryOpen] = useState(false)
+  const plainLength = useMemo(() => (note ? documentToPlainText(note.body).trim().length : 0), [note])
+
+  // Without a live editor the service writes the note; then show the new copy.
+  async function saveSummary() {
+    if (await summary.save()) {
+      retry()
+      onNoteChanged?.()
+    }
+  }
   const headingRef = useRef(null)
   const top = useSheetTop(sheet, stageRef)
 
@@ -108,7 +124,21 @@ export default function ReadingPanel({ shelf, book, sectionTitle, related, conce
         <Link className="secondary-button" to={treePath(shelf.id, concept?.id)}>
           <Network aria-hidden="true" size={15} />Knowledge Tree
         </Link>
+        <button className="secondary-button" disabled={!note} onClick={() => setSummaryOpen(true)} type="button">
+          <Sparkles aria-hidden="true" size={15} />{summary.phase === 'review' ? 'Summary ready' : 'Summarise'}
+        </button>
       </footer>
+      {summaryOpen && note && (
+        <NoteSummarySheet
+          length={plainLength}
+          onClose={() => setSummaryOpen(false)}
+          onGenerate={() => summary.generate()}
+          onSave={saveSummary}
+          replacing={hasSummary(note.body)}
+          session={summary}
+          title={note.title?.trim() || book.title}
+        />
+      )}
     </aside>
   )
 

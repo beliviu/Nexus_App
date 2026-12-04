@@ -37,7 +37,12 @@ export default function KnowledgeTreePage() {
   // switching course on save never loses it.
   const [generateOpen, setGenerateOpen] = useState(false)
   const [draftCourseId, setDraftCourseId] = useState(null)
-  const session = useTreeDraft(draftCourseId)
+  // '' reads the whole course; a topic id reads that chapter only.
+  const [draftTopicId, setDraftTopicId] = useState('')
+  const session = useTreeDraft(draftCourseId, draftTopicId)
+
+  // A chapter belongs to one course, so a new course starts from all of it.
+  useEffect(() => { setDraftTopicId('') }, [draftCourseId])
   const [refreshToken, setRefreshToken] = useState(0)
 
   function changeCourse(id) {
@@ -93,7 +98,10 @@ export default function KnowledgeTreePage() {
           onClose={() => setGenerateOpen(false)}
           onCourse={setDraftCourseId}
           onDone={() => setGenerateOpen(false)}
+          onTopic={setDraftTopicId}
           session={session}
+          topicId={draftTopicId}
+          topics={topics}
         />
       )}
     </>
