@@ -189,6 +189,48 @@ function habitInsights(habits, logs, now) {
   return items
 }
 
+function adaptiveHabitInsight(habits, logs, now) {
+  const today = getLocalDateKey(now)
+  const start = getLocalDateKey(addDays(now, -27))
+  const candidates = habits
+    .filter((habit) => {
+      const created = new Date(habit.created_at)
+      return Number.isFinite(created.getTime()) && now - created >= 28 * day
+    })
+    .map((habit) => {
+      const target = Number(habit.target_value)
+      const recorded = logs
+        .filter((log) => log.habit_id === habit.id && log.log_date >= start && log.log_date <= today && Number(log.value) > 0)
+      const values = [...new Set(recorded.map((log) => log.log_date))]
+        .map((date) => Number(recorded.find((log) => log.log_date === date)?.value))
+        .sort((left, right) => left - right)
+      if (!Number.isFinite(target) || target <= 0 || values.length < 10) return null
+      const middle = Math.floor(values.length / 2)
+      const typical = values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2
+      if (typical >= target * 0.7) return null
+      const suggested = Math.round(typical * 10) / 10
+      return suggested > 0 && suggested < target
+        ? { habit, target, typical, suggested, count: values.length }
+        : null
+    })
+    .filter(Boolean)
+    .sort((left, right) => left.typical / left.target - right.typical / right.target)[0]
+
+  if (!candidates) return null
+  const { habit, target, typical, suggested, count } = candidates
+  return {
+    id: `adaptive-habit-${habit.id}`,
+    tone: 'suggest',
+    module: 'Growth',
+    title: 'A target worth adjusting',
+    detail: `Over 28 days, the typical recorded amount for “${habit.title}” was ${typical} of ${target} ${habit.unit} (${count} logged days). A smaller target may fit better.`,
+    action: {
+      label: 'Review adjustment',
+      ask: `I want to review the target for my habit “${habit.title}”. Over the last 28 days, the typical recorded amount was ${typical} ${habit.unit} across ${count} logged days, against a target of ${target}. Consider a target of ${suggested} ${habit.unit}; if that is a reasonable adjustment, propose the change for my approval. Do not apply it automatically.`,
+    },
+  }
+}
+
 function goalInsight(goals, now) {
   const active = goals.filter((goal) => goal.status === 'active')
   const pressed = active
@@ -292,6 +334,7 @@ export function buildInsights(data, now = new Date()) {
     ...taskInsights(data.tasks, now),
     dayInsight(data.tasks, data.schedules, now),
     ...habitInsights(data.habits, data.habit_logs, now),
+    adaptiveHabitInsight(data.habits, data.habit_logs, now),
     goalInsight(data.goals, now),
     moneyInsight(data.transactions, now),
   ]

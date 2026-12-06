@@ -2,14 +2,15 @@ import { useSyncExternalStore } from 'react'
 
 // Which parts of NEXUS the AI may read. The choice is kept on this device
 // and sent with each request; the server reads nothing else. Planner and
-// Growth start shared, as the assistant always read them; Finance and
-// Knowledge start private until the user shares them.
+// Growth start shared, as the assistant always read them; other modules start
+// private until the user shares them.
 const storageKey = 'nexus-core-modules'
 export const coreModules = [
   { id: 'planner', label: 'Planner' },
   { id: 'growth', label: 'Growth' },
   { id: 'finance', label: 'Finance' },
   { id: 'knowledge', label: 'Knowledge' },
+  { id: 'memory', label: 'Memory' },
 ]
 const defaults = ['planner', 'growth']
 const known = new Set(coreModules.map((module) => module.id))

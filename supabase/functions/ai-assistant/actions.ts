@@ -1,9 +1,32 @@
 // Proposals only: nothing here writes data. The user confirms each one in the app.
 
-export type ProposedAction = {
-  type: "task" | "schedule" | "habit" | "goal" | "transaction" | "note";
-  data: Record<string, string | number | null>;
-};
+import type { ActionTarget } from "./contextManager.ts";
+
+type Entity = "task" | "schedule" | "habit" | "goal" | "transaction" | "note";
+type ActionValue = string | number | boolean | null;
+type RecordData = Record<string, ActionValue>;
+type CreateAction = { type: Entity | "memory"; data: RecordData };
+
+export type ProposedAction = CreateAction
+  | {
+    type: "update";
+    entity: Entity;
+    targetId: string;
+    targetTitle: string;
+    isRecurring?: boolean;
+    expectedUpdatedAt: string;
+    before: RecordData;
+    data: RecordData;
+  }
+  | {
+    type: "delete";
+    entity: Entity;
+    targetId: string;
+    targetTitle: string;
+    isRecurring?: boolean;
+    expectedUpdatedAt: string;
+    data: RecordData;
+  };
 
 const maxActions = 10;
 const maxRepeatWeeks = 16;
@@ -14,7 +37,23 @@ const text = (description: string) => ({ type: "STRING", description });
 const title = text("Short title.");
 const description = text("Optional short note.");
 
-export const functionDeclarations = [
+const memoryFunctionDeclarations = [
+  {
+    name: "propose_memory",
+    description: "Propose saving a structured memory the user explicitly asked NEXUS to remember. The user must confirm it.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        memory_type: { type: "STRING", enum: ["profile", "project", "experience"] },
+        title: text("Short title, up to 120 characters."),
+        content: text("A concise user-approved memory, up to 2,000 characters. Do not copy the full conversation."),
+      },
+      required: ["memory_type", "title", "content"],
+    },
+  },
+];
+
+export const createFunctionDeclarations = [
   {
     name: "propose_task",
     description: "Propose a new to-do task for the user to confirm.",
@@ -107,6 +146,60 @@ export const functionDeclarations = [
   },
 ];
 
+export const controlledFunctionDeclarations = [
+  {
+    name: "propose_update",
+    description: "Propose changing an existing record. Use only a record_id from actionTargets and include only fields the user requested to change.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        entity: { type: "STRING", enum: ["task", "schedule", "habit", "goal", "transaction", "note"] },
+        record_id: text("Exact id of a matching entry in actionTargets."),
+        changes: {
+          type: "OBJECT",
+          description: "Only the new values requested by the user. Do not copy unchanged fields.",
+          properties: {
+            title: text("New title."),
+            description,
+            due_at: text("Task due time as YYYY-MM-DDTHH:mm local time; null removes the due time."),
+            priority: { type: "STRING", enum: ["low", "medium", "high"] },
+            completed: { type: "BOOLEAN", description: "Task only: true marks the task done, false reopens it." },
+            starts_at: text("New schedule start as YYYY-MM-DDTHH:mm local time."),
+            ends_at: text("New schedule end as YYYY-MM-DDTHH:mm local time."),
+            target_value: { type: "NUMBER", description: "New daily target, greater than zero." },
+            unit: text("New habit unit."),
+            target_date: text("New goal target date as YYYY-MM-DD; null removes it."),
+            status: { type: "STRING", enum: ["active", "completed", "paused"], description: "Goal only. For a task use completed (boolean) instead." },
+            progress: { type: "INTEGER", description: "Goal only: new progress from 0 to 100." },
+            kind: { type: "STRING", enum: ["income", "expense"] },
+            amount: { type: "NUMBER", description: "New transaction amount, greater than zero." },
+            category: text("New transaction category."),
+            note: text("New transaction note."),
+            occurred_on: text("New transaction date as YYYY-MM-DD."),
+            content: text("New note content, up to 3,000 characters."),
+            pinned: { type: "BOOLEAN", description: "Whether the Knowledge note is pinned." },
+          },
+        },
+      },
+      required: ["entity", "record_id", "changes"],
+    },
+  },
+  {
+    name: "propose_delete",
+    description: "Propose deleting one existing record. Use only an id from actionTargets; the user must confirm after seeing the preview.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        entity: { type: "STRING", enum: ["task", "schedule", "habit", "goal", "transaction", "note"] },
+        record_id: text("Exact id of a matching entry in actionTargets."),
+      },
+      required: ["entity", "record_id"],
+    },
+  },
+];
+
+export const functionDeclarations = [...createFunctionDeclarations, ...memoryFunctionDeclarations, ...controlledFunctionDeclarations];
+
 function cleanText(value: unknown, maxLength: number) {
   return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
 }
@@ -124,8 +217,129 @@ function localDateTime(value: unknown) {
     : null;
 }
 
+const updateFields: Record<Entity, string[]> = {
+  task: ["title", "description", "due_at", "priority", "completed"],
+  schedule: ["title", "description", "starts_at", "ends_at"],
+  habit: ["title", "description", "target_value", "unit"],
+  goal: ["title", "description", "target_date", "status", "progress"],
+  transaction: ["kind", "amount", "category", "note", "occurred_on"],
+  note: ["title", "content", "pinned"],
+};
+
+function isEntity(value: unknown): value is Entity {
+  return ["task", "schedule", "habit", "goal", "transaction", "note"].includes(value as string);
+}
+
+function sanitizeChange(entity: Entity, key: string, value: unknown): ActionValue | undefined {
+  if (["title", "unit", "category"].includes(key)) {
+    const maxLength = key === "title" ? { task: 200, schedule: 160, habit: 120, goal: 120, transaction: 40, note: 160 }[entity] : key === "unit" ? 32 : 40;
+    const text = cleanText(value, maxLength);
+    return text ? text : undefined;
+  }
+  if (key === "description") {
+    return typeof value === "string" ? value.trim().slice(0, 2000) : undefined;
+  }
+  if (key === "note") return typeof value === "string" ? value.trim().slice(0, 500) : undefined;
+  if (key === "content") return typeof value === "string" && value.length <= 3000 ? value : undefined;
+  if (key === "priority") return ["low", "medium", "high"].includes(value as string) ? value as string : undefined;
+  if (key === "status") return ["active", "completed", "paused"].includes(value as string) ? value as string : undefined;
+  if (key === "kind") return ["income", "expense"].includes(value as string) ? value as string : undefined;
+  if (key === "pinned" || key === "completed") return typeof value === "boolean" ? value : undefined;
+  if (["target_value", "amount"].includes(key)) {
+    const number = Number(value);
+    if (!Number.isFinite(number) || number <= 0 || number >= 1e12) return undefined;
+    return key === "amount" ? Math.round(number * 100) / 100 : number;
+  }
+  if (key === "progress") {
+    const number = Number(value);
+    return Number.isInteger(number) && number >= 0 && number <= 100 ? number : undefined;
+  }
+  if (["due_at", "starts_at", "ends_at"].includes(key)) {
+    return value === null && key === "due_at" ? null : localDateTime(value) ?? undefined;
+  }
+  if (key === "target_date") {
+    return value === null ? null : typeof value === "string" && datePattern.test(value) && isRealDate(value) ? value : undefined;
+  }
+  if (key === "occurred_on") {
+    return typeof value === "string" && datePattern.test(value) && isRealDate(value) ? value : undefined;
+  }
+  return undefined;
+}
+
+function previewFields(data: RecordData, keys = Object.keys(data)): RecordData {
+  return Object.fromEntries(keys.map((key) => {
+    const value = data[key];
+    return [key, key === "content" && typeof value === "string" && value.length > 500
+      ? `${value.slice(0, 500)}…`
+      : value];
+  }));
+}
+
+function toControlledAction(
+  name: string,
+  args: Record<string, unknown>,
+  targets: ActionTarget[],
+): ProposedAction | null {
+  if (name !== "propose_update" && name !== "propose_delete") return null;
+  const entity = args.entity;
+  const targetId = typeof args.record_id === "string" ? args.record_id : "";
+  if (!isEntity(entity) || !/^[0-9a-f-]{36}$/i.test(targetId)) return null;
+  const target = targets.find((item) => item.entity === entity && item.id === targetId);
+  if (!target || !target.updatedAt) return null;
+  if (name === "propose_delete") {
+    return {
+      type: "delete",
+      entity,
+      targetId,
+      targetTitle: target.title,
+      ...(entity === "schedule" && target.data.is_recurring ? { isRecurring: true } : {}),
+      expectedUpdatedAt: target.updatedAt,
+      data: previewFields(target.data),
+    };
+  }
+
+  const rawChanges = args.changes;
+  if (!rawChanges || typeof rawChanges !== "object" || Array.isArray(rawChanges)) return null;
+  const entries = Object.entries(rawChanges as Record<string, unknown>);
+  if (!entries.length || entries.some(([key]) => !updateFields[entity].includes(key))) return null;
+  const changes: RecordData = {};
+  for (const [key, value] of entries) {
+    const sanitized = sanitizeChange(entity, key, value);
+    if (sanitized === undefined) return null;
+    changes[key] = sanitized;
+  }
+  const updated = { ...target.data, ...changes };
+  if (!cleanText(updated.title, 200)) return null;
+  if (entity === "schedule") {
+    const startsAt = localDateTime(updated.starts_at);
+    const endsAt = localDateTime(updated.ends_at);
+    if (!startsAt || !endsAt || endsAt <= startsAt) return null;
+  }
+  if (entity === "goal" && updated.status === "completed" && updated.progress !== 100) return null;
+  return {
+    type: "update",
+    entity,
+    targetId,
+    targetTitle: target.title,
+    ...(entity === "schedule" && target.data.is_recurring ? { isRecurring: true } : {}),
+    expectedUpdatedAt: target.updatedAt,
+    before: previewFields(target.data, Object.keys(changes)),
+    data: changes,
+  };
+}
+
 function toAction(name: string, args: Record<string, unknown>): ProposedAction | null {
   const description = cleanText(args.description, 500);
+
+  if (name === "propose_memory") {
+    const memoryType = ["profile", "project", "experience"].includes(args.memory_type as string)
+      ? args.memory_type as string
+      : "";
+    const title = cleanText(args.title, 120);
+    const content = cleanText(args.content, 2000);
+    if (!memoryType || !title || !content) return null;
+    return { type: "memory", data: { memory_type: memoryType, title, content } };
+  }
 
   if (name === "propose_task") {
     const title = cleanText(args.title, 200);
@@ -204,18 +418,29 @@ function toAction(name: string, args: Record<string, unknown>): ProposedAction |
 
 export function parseActions(
   parts: Array<{ functionCall?: { name?: string; args?: Record<string, unknown> } }>,
+  targets: ActionTarget[] = [],
+  allowedFunctions?: ReadonlySet<string>,
 ) {
   return parts
-    .map((part) =>
-      part.functionCall?.name ? toAction(part.functionCall.name, part.functionCall.args ?? {}) : null
-    )
+    .map((part) => {
+      const name = part.functionCall?.name;
+      if (!name || (allowedFunctions && !allowedFunctions.has(name))) return null;
+      const args = part.functionCall?.args ?? {};
+      return name.startsWith("propose_update") || name.startsWith("propose_delete")
+        ? toControlledAction(name, args, targets)
+        : toAction(name, args);
+    })
     .filter((action): action is ProposedAction => action !== null)
     .slice(0, maxActions);
 }
 
 // Saved with the reply so the conversation still makes sense after a reload.
 export function summarizeActions(actions: ProposedAction[]) {
-  const lines = actions.map(({ type, data }) => {
+  const lines = actions.map((action) => {
+    const { type, data } = action;
+    if (type === "delete") return `• delete ${action.entity}: ${action.targetTitle}`;
+    if (type === "update") return `• update ${action.entity}: ${action.targetTitle}`;
+    if (type === "memory") return `• memory: ${data.title} (${data.memory_type})`;
     if (type === "transaction") {
       return `• ${data.kind}: ${data.category} ${data.amount}`;
     }

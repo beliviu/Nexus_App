@@ -3,6 +3,7 @@ import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, Pencil, Plus, S
 import { useLocation } from 'react-router-dom'
 import BottomSheet from '../../../components/ui/BottomSheet.jsx'
 import Card from '../../../components/ui/Card.jsx'
+import GoalLinkSelect from '../../../components/ui/GoalLinkSelect.jsx'
 import useMediaQuery from '../../../hooks/useMediaQuery.js'
 import { useAuth } from '../../auth/AuthContext.jsx'
 import BankCard from '../components/BankCard.jsx'
@@ -24,11 +25,11 @@ function shiftMonth(monthKey, amount) {
 }
 
 function emptyForm(kind = 'expense') {
-  return { kind, amount: '', category: '', note: '', occurred_on: getLocalDateKey() }
+  return { kind, amount: '', category: '', note: '', occurred_on: getLocalDateKey(), goal_id: '' }
 }
 
 export default function FinancePage() {
-  const { transactions, loading, saving, createTransaction, updateTransaction, removeTransaction } = useProductivity()
+  const { transactions, goals, loading, saving, createTransaction, updateTransaction, removeTransaction } = useProductivity()
   const location = useLocation()
   const { user } = useAuth()
   const holder = (user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Personal wallet').toUpperCase()
@@ -79,7 +80,7 @@ export default function FinancePage() {
 
   function startEdit(item) {
     setEditingId(item.id)
-    setForm({ kind: item.kind, amount: String(item.amount), category: item.category, note: item.note, occurred_on: item.occurred_on })
+    setForm({ kind: item.kind, amount: String(item.amount), category: item.category, note: item.note, occurred_on: item.occurred_on, goal_id: item.goal_id || '' })
     setError('')
     if (compact) setSheetOpen(true)
     else amountRef.current?.focus()
@@ -158,6 +159,7 @@ export default function FinancePage() {
         <span>Note (optional)</span>
         <input maxLength={500} onChange={(event) => update('note', event.target.value)} placeholder="What was it for?" value={form.note} />
       </label>
+      <GoalLinkSelect goals={goals} onChange={(value) => update('goal_id', value)} value={form.goal_id} />
       <button className="primary-button" disabled={saving} type="submit">
         {editingId ? <><Save size={15} /> Save changes</> : <><Plus size={15} /> Add {form.kind}</>}
       </button>

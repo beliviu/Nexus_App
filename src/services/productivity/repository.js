@@ -123,9 +123,11 @@ function deleteLocalRecord(collection, id) {
     })
     const nextData = { ...data, [collection]: records }
     if (collection === 'goals') {
-      nextData.tasks = data.tasks.map((task) =>
-        task.goal_id === id ? { ...task, goal_id: null } : task,
-      )
+      ;['tasks', 'schedules', 'habits', 'notes', 'transactions'].forEach((name) => {
+        nextData[name] = data[name].map((record) =>
+          record.goal_id === id ? { ...record, goal_id: null } : record,
+        )
+      })
     }
     if (collection === 'habits') {
       nextData.habit_logs = data.habit_logs.filter((log) => log.habit_id !== id)
@@ -335,4 +337,82 @@ export function updateTransaction(id, input, userId) {
 
 export function removeTransaction(id, userId) {
   return deleteRecord('finance_transactions', 'transactions', id, userId)
+}
+
+const assistantActions = {
+  task: { table: 'tasks', collection: 'tasks', validate: validateTask },
+  schedule: { table: 'schedules', collection: 'schedules', validate: validateSchedule },
+  habit: { table: 'habits', collection: 'habits', validate: validateHabit },
+  goal: { table: 'goals', collection: 'goals', validate: validateGoal },
+  transaction: { table: 'finance_transactions', collection: 'transactions', validate: validateTransaction },
+  note: { table: 'notes', collection: 'notes', validate: validateNote },
+}
+
+export async function applyAssistantUpdate(entity, id, changes, expectedUpdatedAt, userId) {
+  const action = assistantActions[entity]
+  if (!action) throw new Error('That record type cannot be updated by NEXUS.')
+  if (!expectedUpdatedAt) throw new Error('The preview is missing its record version. Ask NEXUS to prepare it again.')
+
+  if (supabaseConfigState === 'demo') {
+    const records = getLocalProductivityData()[action.collection]
+    const current = records.find((record) => record.id === id)
+    if (!current) throw new Error('That item could not be found. Refresh and try again.')
+    if (current.updated_at !== expectedUpdatedAt) {
+      throw new Error('This item changed after NEXUS prepared the preview. Refresh and ask again.')
+    }
+    return updateLocalRecord(action.collection, id, action.validate({ ...current, ...changes }))
+  }
+
+  const client = await requireSupabaseUser(userId)
+  const { data: current, error: readError } = await client
+    .from(action.table)
+    .select('*')
+    .eq('id', id)
+    .eq('user_id', userId)
+    .maybeSingle()
+  throwOnSupabaseError(readError, 'Checking the record before applying the proposal')
+  if (!current) throw new Error('That item could not be found. Refresh and try again.')
+  if (current.updated_at !== expectedUpdatedAt) {
+    throw new Error('This item changed after NEXUS prepared the preview. Refresh and ask again.')
+  }
+
+  const updates = action.validate({ ...current, ...changes })
+  const { data, error } = await client
+    .from(action.table)
+    .update(updates)
+    .eq('id', id)
+    .eq('user_id', userId)
+    .eq('updated_at', expectedUpdatedAt)
+    .select()
+    .maybeSingle()
+  throwOnSupabaseError(error, 'Applying the approved proposal')
+  if (!data) throw new Error('This item changed while the proposal was being applied. Refresh and ask again.')
+  return data
+}
+
+export async function applyAssistantDelete(entity, id, expectedUpdatedAt, userId) {
+  const action = assistantActions[entity]
+  if (!action) throw new Error('That record type cannot be deleted by NEXUS.')
+  if (!expectedUpdatedAt) throw new Error('The preview is missing its record version. Ask NEXUS to prepare it again.')
+
+  if (supabaseConfigState === 'demo') {
+    const current = getLocalProductivityData()[action.collection].find((record) => record.id === id)
+    if (!current) throw new Error('That item could not be found. Refresh and try again.')
+    if (current.updated_at !== expectedUpdatedAt) {
+      throw new Error('This item changed after NEXUS prepared the preview. Refresh and ask again.')
+    }
+    return deleteLocalRecord(action.collection, id)
+  }
+
+  const client = await requireSupabaseUser(userId)
+  const { data, error } = await client
+    .from(action.table)
+    .delete()
+    .eq('id', id)
+    .eq('user_id', userId)
+    .eq('updated_at', expectedUpdatedAt)
+    .select('id')
+    .maybeSingle()
+  throwOnSupabaseError(error, 'Applying the approved deletion')
+  if (!data) throw new Error('This item changed or was deleted after NEXUS prepared the preview. Refresh and ask again.')
 }

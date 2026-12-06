@@ -16,6 +16,7 @@ import { CoreHero, InsightList, QuickCommands, SystemOverview } from './componen
 import Composer, { maxMessageLength } from './components/Composer.jsx'
 import ConversationList from './components/ConversationList.jsx'
 import MoneyReport from './components/MoneyReport.jsx'
+import MemoryManager from './components/MemoryManager.jsx'
 import ReplyBlocks from './components/ReplyBlocks.jsx'
 
 // NEXUS Core: the Assistant page. Wide screens show the conversation and the
@@ -297,6 +298,7 @@ export default function IntelligenceCenter() {
             <InsightList disabled={sending} insights={insights} onAsk={ask} onReport={setReport} />
           )}
           <QuickCommands disabled={sending} onAsk={ask} onReport={setReport} />
+          <MemoryManager />
           <section className="core-section phone-only" aria-labelledby="core-recent-title">
             <div className="core-section-heading">
               <h2 className="core-section-title" id="core-recent-title">Recent conversations</h2>

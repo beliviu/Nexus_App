@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ArrowRight, CalendarClock, Lightbulb, Sparkles, Target, TrendingUp, Wallet } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CalendarClock, ClipboardCheck, Lightbulb, Sparkles, Target, TrendingUp, Wallet } from 'lucide-react'
 import CoreOrb from '../CoreOrb.jsx'
 import { coreModules, setModuleShared, useSharedModules } from '../coreModules.js'
 
@@ -52,7 +52,7 @@ export function CoreHero({ core, mode, attentionCount }) {
       <p className="core-modules-legend">
         <span className="is-shared" aria-hidden="true" /> shared with AI
         <span aria-hidden="true" /> on this device only
-        <span className="core-modules-hint">Tap a module to change it. Data is sent only when you ask.</span>
+        <span className="core-modules-hint">Tap a module to change it. Shared data is sent only when you ask.</span>
       </p>
     </section>
   )
@@ -122,6 +122,12 @@ export function InsightList({ insights, onAsk, onReport, disabled }) {
 }
 
 export const quickCommands = [
+  {
+    id: 'daily-review',
+    label: 'Daily review',
+    icon: ClipboardCheck,
+    prompt: 'Review my day using only the NEXUS modules I have shared: open tasks and deadlines, today’s schedule, habit and goal progress, and this month’s finances. Briefly summarize what matters most, identify at most one risk, and give up to three practical next steps. Name the source module and time period for each finding. Say when a module is not shared or data is unavailable. Do not invent facts or propose changes unless I ask.',
+  },
   {
     id: 'plan',
     label: 'Plan my day',

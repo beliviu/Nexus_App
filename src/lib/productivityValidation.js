@@ -58,6 +58,7 @@ export function validateSchedule(input) {
     description: optionalText(input.description),
     starts_at: startsAt,
     ends_at: endsAt,
+    goal_id: input.goal_id || null,
   }
 }
 
@@ -73,6 +74,7 @@ export function validateHabit(input) {
     target_value: targetValue,
     unit,
     archived: false,
+    goal_id: input.goal_id || null,
   }
 }
 
@@ -84,6 +86,7 @@ export function validateNote(input) {
   const content = String(input.content ?? '')
   if (content.length > 20000) throw new Error('Notes must be 20,000 characters or fewer.')
   const note = { title, content, pinned: Boolean(input.pinned) }
+  if (input.goal_id !== undefined) note.goal_id = input.goal_id || null
   // Sent only when present, so notes keep saving before the color migration runs.
   if (input.color !== undefined) {
     if (!noteColors.includes(input.color)) throw new Error('Choose a valid note color.')
@@ -157,6 +160,7 @@ export function validateTransaction(input) {
     category: requiredText(input.category || 'Other', 'Category', 40),
     note,
     occurred_on: occurredOn,
+    goal_id: input.goal_id || null,
   }
 }
 

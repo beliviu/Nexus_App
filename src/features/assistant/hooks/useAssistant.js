@@ -221,18 +221,20 @@ export function useAssistant({ restore = true } = {}) {
     }
   }, [accountKey, mode, productivity, refreshOverview, selectedConversationId, sending])
 
-  // Marks a proposal saved or dismissed, and remembers it on the server for
-  // saved messages so a reload does not offer it again.
+  // Resolves a proposal and remembers it on the server for saved replies.
   const resolveProposal = useCallback(async (message, blockId, status) => {
     setMessages((current) => current.map((item) => item.id === message.id
       ? { ...item, blocks: item.blocks.map((block) => block.id === blockId ? { ...block, status } : block) }
       : item))
     if (!message.saved || !user?.id) return
     try {
-      await setProposalStatus(user.id, message.id, blockId, status)
+      const updated = await setProposalStatus(user.id, message.id, blockId, status)
+      if (!updated) {
+        setError('The action completed, but NEXUS could not save the proposal status. Do not retry it; refresh first.')
+      }
     } catch (statusError) {
-      setError(status === 'saved'
-        ? `Saved, but NEXUS could not mark the proposal as done: ${statusError.message}`
+      setError(status === 'saved' || status === 'applied'
+        ? `The action completed, but NEXUS could not save the proposal status. Do not retry it; refresh first. ${statusError.message}`
         : statusError.message)
     }
   }, [user?.id])

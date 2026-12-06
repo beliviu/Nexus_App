@@ -78,8 +78,7 @@ export async function loadAssistantMessages(userId, conversationId) {
   return (data ?? []).map((message) => ({ ...message, saved: true, blocks: Array.isArray(message.blocks) ? message.blocks : [] }))
 }
 
-// Moves one pending proposal of the user's own saved reply to saved or
-// dismissed (migration 11). Returns false if it was already resolved.
+// Resolves one pending proposal of the user's own saved reply.
 export async function setProposalStatus(userId, messageId, proposalId, status) {
   const client = await requireClient(userId)
   const { data, error } = await client.rpc('set_ai_proposal_status', {

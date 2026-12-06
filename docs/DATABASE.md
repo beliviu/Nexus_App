@@ -10,7 +10,7 @@ Apply migrations in filename order from the Supabase SQL Editor or with `supabas
 4. `20261129000003_conversation_delete.sql` lets users delete their own conversations. Messages cascade; usage logs remain.
 5. `20261129000004_task_completed_at.sql` adds `tasks.completed_at`, maintained by a trigger. Tasks completed earlier are backfilled from `updated_at`, so those dates are estimates.
 
-6. `20261129000005_knowledge_finance.sql` adds `notes` and `finance_transactions`, each with RLS limited to the owner. They are not granted to `service_role`, so the AI assistant cannot read them.
+6. `20261129000005_knowledge_finance.sql` adds `notes` and `finance_transactions`, each with RLS limited to the owner. Migration 16 later grants the Edge Function read access so it can honor the user's per-request module-sharing choice.
 
 7. `20261129000006_note_colors.sql` adds a sticky-note `color` to `notes` (yellow, pink, blue, green, or lavender; default yellow). Until it is applied, notes still save, but choosing a color fails.
 
@@ -22,12 +22,15 @@ Apply migrations in filename order from the Supabase SQL Editor or with `supabas
 13. `20261201000012_proactive_insights.sql` adds NEXUS Core insight settings to `reminder_settings`: conflict and money alerts, the weekly review day and time, a daily alert limit, and quiet hours. `send-reminders` works these out from the user's data without any AI request.
 
 14. `20261202000013_study_foundation.sql` adds NEXUS Study: `study_courses`, `study_topics`, `study_notes` (Tiptap JSON `body`, a `plain_text` copy for search, and a `version` that rises on every edit so two devices cannot overwrite each other), `study_knowledge_nodes` and `study_knowledge_edges`. Every row belongs to one user and every cross-table link is an `(id, user_id)` foreign key, so a row can never point at another user's data. Relations are `parent_of` (hierarchy, at most one parent per concept), `related_to`, `prerequisite_of`, `example_of` and `contrasts_with`; a trigger rejects loops in `parent_of` and `prerequisite_of`, and `related_to`/`contrasts_with` are stored once per pair. Deleting a note or topic keeps the concepts that pointed at it. These tables are separate from `notes` (the Knowledge sticky board) and are not granted to `service_role`, so the AI assistant cannot read them. Study has no local demo mode.
+15. `20261206000014_goal_links.sql` adds optional, owner-checked goal links to schedules, habits, Knowledge notes, and Finance transactions. Deleting a goal clears these links instead of deleting the linked records. The Assistant uses only these explicit links when it summarizes records associated with a named goal.
+16. `20261206000015_controlled_action_status.sql` lets the existing proposal-status function mark an explicitly confirmed update or deletion as `applied`, so its card stays resolved after reload.
+17. `20261206000016_ai_memory.sql` adds private, user-managed profile, project, and experience memories. RLS lets users manage their own entries; the Edge Function receives read-only access and reads them only when Memory is shared with NEXUS Core. The migration also grants the Edge Function read access to Notes and Finance, which are fetched only when those modules are shared.
 
 The app now loads 90 days of habit logs for the Growth heatmap.
 
 If migration 5 is missing, the rest of the app still loads and a banner asks you to apply it.
 
-Migrations 1, 2, and 6 enable RLS on the tables they create. Productivity policies allow signed-in users to manage their own rows. Assistant conversation, message, and usage tables allow users to read only their own rows; writes happen in the authenticated Edge Function using its server-only service-role secret. The Edge Function also filters every administrative query by the verified user's ID.
+Migrations 1, 2, and 6 enable RLS on the tables they create. Productivity policies allow signed-in users to manage their own rows. Assistant conversation, message, usage, and memory tables allow users to access only their own rows; conversation writes happen in the authenticated Edge Function using its server-only service-role secret. The Edge Function also filters every administrative query by the verified user's ID.
 
 The `reserve_ai_request` database function uses a transaction-scoped per-user lock, counts requests since the database day's start, and reserves a slot before any Gemini request. Failed provider calls count against the daily allowance. The current limit is 50 requests per user per database day.
 

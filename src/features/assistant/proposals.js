@@ -1,5 +1,6 @@
 import { getLocalDateKey, overlaps } from '../../lib/dateUtils.js'
 import { expandWeekly } from '../../lib/recurrence.js'
+import { createAssistantMemory } from '../../services/ai/memoryService.js'
 
 const createActions = {
   task: 'createTask',
@@ -8,6 +9,22 @@ const createActions = {
   goal: 'createGoal',
   transaction: 'createTransaction',
   note: 'createNote',
+}
+const updateActions = {
+  task: 'applyAssistantUpdate',
+  schedule: 'applyAssistantUpdate',
+  habit: 'applyAssistantUpdate',
+  goal: 'applyAssistantUpdate',
+  transaction: 'applyAssistantUpdate',
+  note: 'applyAssistantUpdate',
+}
+const deleteActions = {
+  task: 'applyAssistantDelete',
+  schedule: 'applyAssistantDelete',
+  habit: 'applyAssistantDelete',
+  goal: 'applyAssistantDelete',
+  transaction: 'applyAssistantDelete',
+  note: 'applyAssistantDelete',
 }
 
 export function toPendingActions(actions) {
@@ -28,6 +45,14 @@ export function isExpired(action, createdAt, now = new Date()) {
   if (createdAt && now - new Date(createdAt) > staleAfter) return true
   if (action.type === 'schedule') return new Date(action.data.starts_at) < now
   if (action.type === 'task' && action.data.due_at) return new Date(action.data.due_at) < now
+  if (action.type === 'update' && action.entity === 'schedule') {
+    const startsAt = 'starts_at' in action.data ? action.data.starts_at : action.before.starts_at
+    return Boolean(startsAt && new Date(startsAt) < now)
+  }
+  if (action.type === 'update' && action.entity === 'task') {
+    const dueAt = 'due_at' in action.data ? action.data.due_at : action.before.due_at
+    return Boolean(dueAt && new Date(dueAt) < now)
+  }
   return false
 }
 
@@ -39,11 +64,26 @@ export function findConflicts(action, schedules) {
     overlaps(item.starts_at, item.ends_at, event.starts_at, event.ends_at)))
 }
 
-export function saveProposal(productivity, { type, data }) {
+export function saveProposal(productivity, { type, data }, { userId, mode } = {}) {
+  if (type === 'memory') return createAssistantMemory(data, userId, mode)
   const create = createActions[type]
   if (!create) throw new Error('This suggestion type is not supported.')
   const input = type === 'transaction'
     ? { ...data, occurred_on: data.occurred_on || getLocalDateKey() }
     : data
   return productivity[create](input)
+}
+
+export function applyProposal(productivity, action) {
+  if (action.type === 'update') {
+    const apply = updateActions[action.entity]
+    if (!apply) throw new Error('This change type is not supported.')
+    return productivity[apply](action.entity, action.targetId, action.data, action.expectedUpdatedAt)
+  }
+  if (action.type === 'delete') {
+    const apply = deleteActions[action.entity]
+    if (!apply) throw new Error('This deletion type is not supported.')
+    return productivity[apply](action.entity, action.targetId, action.expectedUpdatedAt)
+  }
+  throw new Error('This proposal is not an update or deletion.')
 }

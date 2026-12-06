@@ -158,7 +158,10 @@ export function describeBlocks(blocks: unknown): string {
     if (item.type === "alert") return [`[Alert: ${item.title}]`];
     if (item.type === "proposal") {
       const proposal = item.proposal as ProposedAction | undefined;
-      const label = proposal?.type === "transaction" ? proposal.data.category : proposal?.data.title;
+      const label = proposal?.type === "update" || proposal?.type === "delete"
+        ? proposal.targetTitle
+        : proposal?.type === "memory" ? proposal.data.title
+        : proposal?.type === "transaction" ? proposal.data.category : proposal?.data.title;
       return [`[Proposed ${proposal?.type}: ${label ?? "item"} (${item.status})]`];
     }
     return [];

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, BookOpen, Camera, Hash, Link2, MoreHorizontal, Pin, PinOff, Plus, Search, Sparkles, Trash2, X } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import useMediaQuery from '../../../hooks/useMediaQuery.js'
+import GoalLinkSelect from '../../../components/ui/GoalLinkSelect.jsx'
 import { noteColors } from '../../../lib/productivityValidation.js'
 import { removeNoteImage, uploadNoteImage } from '../../../services/productivity/noteImages.js'
 import { useAuth } from '../../auth/AuthContext.jsx'
@@ -12,7 +13,7 @@ import { boardKinds, boardMarks, initials, kindOf } from '../noteKinds.js'
 import useNoteImage from '../useNoteImage.js'
 import { setOpenNote } from '../../intelligence/companion/pageFocus.js'
 
-const emptyDraft = { title: '', content: '', pinned: false, kind: 'sticky', mark: null, image_path: null, details: {} }
+const emptyDraft = { title: '', content: '', pinned: false, kind: 'sticky', mark: null, image_path: null, details: {}, goal_id: '' }
 
 const bodyHints = {
   sticky: 'Start writing… Link ideas with [[Note title]] or #tags.',
@@ -61,7 +62,7 @@ function KindMark({ note }) {
 }
 
 export default function KnowledgePage() {
-  const { notes, loading, saving, createNote, updateNote, removeNote, moveNotes } = useProductivity()
+  const { notes, goals, loading, saving, createNote, updateNote, removeNote, moveNotes } = useProductivity()
   const { user } = useAuth()
   const photoInputRef = useRef(null)
   // 'new' adds a polaroid from the board; 'replace' changes the open note's photo.
@@ -136,6 +137,7 @@ export default function KnowledgePage() {
       mark: note.mark ?? null,
       image_path: note.image_path ?? null,
       details: note.details ?? {},
+      goal_id: note.goal_id || '',
     })
     setDirty(false)
     setError('')
@@ -534,6 +536,12 @@ export default function KnowledgePage() {
                 placeholder={boardKinds[draftKind].titleHint}
                 ref={titleRef}
                 value={draft.title}
+              />
+              <GoalLinkSelect
+                className="note-goal-link"
+                goals={goals}
+                onChange={(value) => edit('goal_id', value)}
+                value={draft.goal_id}
               />
               {draftKind === 'person' && (
                 <div className="note-details">

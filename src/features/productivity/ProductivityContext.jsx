@@ -92,6 +92,12 @@ export function ProductivityProvider({ children }) {
     createTransaction: (input) => runMutation((userId) => repository.createTransaction(input, userId)),
     updateTransaction: (id, input) => runMutation((userId) => repository.updateTransaction(id, input, userId)),
     removeTransaction: (id) => runMutation((userId) => repository.removeTransaction(id, userId)),
+    applyAssistantUpdate: (entity, id, changes, expectedUpdatedAt) => runMutation((userId) =>
+      repository.applyAssistantUpdate(entity, id, changes, expectedUpdatedAt, userId),
+    ),
+    applyAssistantDelete: (entity, id, expectedUpdatedAt) => runMutation((userId) =>
+      repository.applyAssistantDelete(entity, id, expectedUpdatedAt, userId),
+    ),
   }), [runMutation])
 
   const value = useMemo(() => ({

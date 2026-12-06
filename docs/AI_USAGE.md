@@ -12,20 +12,29 @@ The function:
 4. Sends at most ten prior messages, the current user message, and relevant context to the configured Gemini model.
 5. Limits output tokens (512 by default, configurable up to 2048; conversations get at least 1024 so cards fit), saves successful messages, and logs provider token usage when returned. If token counts are absent, it stores an estimate.
 
-Context is intentionally limited: no account email or profile is included, and nothing from a module the user has not shared. Users should still avoid sending sensitive personal information and review Google's current Gemini API terms and Free Tier data-use rules.
+Context is intentionally limited: no account email or profile is included, and nothing from a module the user has not shared. Saved memories are opt-in and limited to five relevant entries per request. Users should still avoid sending sensitive personal information and review Google's current Gemini API terms and Free Tier data-use rules.
 
 ## Shared modules and focus
 
-The NEXUS Core page (the Assistant) has a toggle for each module: Planner, Growth, Finance, and Knowledge. The choice is stored on the device (`localStorage` key `nexus-core-modules`) and sent with every request as `modules`; the function reads nothing outside that list. Planner and Growth start shared, matching what the assistant read before; Finance and Knowledge start private. A request from an older app without `modules` is treated as Planner and Growth only.
+The NEXUS Core page (the Assistant) has a toggle for each module: Planner, Growth, Finance, Knowledge, and Memory. The choice is stored on the device (`localStorage` key `nexus-core-modules`) and sent with every request as `modules`; the function reads nothing outside that list. Planner and Growth start shared, matching what the assistant read before; Finance, Knowledge, and Memory start private. A request from an older app without `modules` is treated as Planner and Growth only.
 
 What is read from a shared module:
 
-- **Planner:** up to five relevant open tasks; the next seven days of schedule when the question mentions time or comes from Planner or Home.
-- **Growth:** habits with today's progress and active goals, when the question mentions them or comes from Growth or Analytics.
-- **Finance:** when the question mentions money or comes from Finance, a summary computed by the function: balance, amount carried over from earlier months, this month's income and spending, spending on the same days last month, spending by category, and the latest ten transactions of the month (category, amount, date, and the first 80 characters of the note). The model is told to quote these figures, not compute them.
-- **Knowledge:** the open note (first 5,000 characters) when the question is about a specific note (`noteId`), otherwise excerpts of up to five notes that match the question's words.
+- **Planner:** up to five relevant open tasks; the next seven days of schedule when the question mentions time or a goal, or comes from Planner or Home.
+- **Growth:** habits with today's progress and active goals, when the question mentions habits or goals or comes from Growth or Analytics.
+- **Finance:** when the question mentions money or comes from Finance, a summary computed by the function: balance, amount carried over from earlier months, this month's income and spending, spending on the same days last month, spending by category, and the latest ten transactions of the month (category, amount, date, and the first 80 characters of the note). A goal question also reads Finance, but includes only the explicitly linked totals for that goal. The model is told to quote figures, not compute them.
+- **Knowledge:** the open note (first 5,000 characters) when the question is about a specific note (`noteId`), otherwise excerpts of up to five notes that match the question's words, including when asking about a goal.
+- **Memory:** when shared, up to five relevant profile, project, or experience entries (up to 1,000 characters each) are available for personalization. The Memory section on the Core page lets the user inspect, edit, and delete entries. NEXUS never saves conversation details silently: an explicit "remember this" request creates a proposal, and the user must confirm it. Memories are structured summaries, not raw conversation history.
 
-`focus` (`home`, `planner`, `growth`, `finance`, `knowledge`, `analytics`) names the part of the app a question comes from. The NEXUS Companion (the orb in the corner of every page except NEXUS Core) sends the focus of the page it was opened on, and in Knowledge's Notes view the open note's id. It starts a fresh conversation, which is saved like any other and can be continued in NEXUS Core. If a question needs a module that is not shared, the context says so (`notShared`) and the reply tells the user where to share it; the app also asks before sending such a question from a command or insight.
+The Core also calculates a local adaptive habit suggestion without an AI call. It considers a habit only after it is at least 28 days old and has at least ten positive progress logs in the last 28 days. If the median recorded amount is below 70% of the current target, it offers a review based on that measured median. Following the suggestion sends a grounded request to the Assistant; any target change is a preview and still requires user approval.
+
+The Assistant uses one lightweight request router rather than activating multiple AI agents. It selects only the proposal/report tools that match the request. Hypothetical scenario requests can use up to 28 days of shared Planner context plus shared Growth, Finance, Knowledge, and Memory context; these remain bounded to summaries/relevant records and one Gemini request. The model must call out missing assumptions and cannot apply scenario changes.
+
+Records in Planner, Growth, Finance, and Knowledge can be linked manually to a goal. When a question names a goal, NEXUS Core checks the shared modules and includes matching linked records with date/progress evidence; if none are found, it says so rather than guessing. It does not infer a relationship from similar titles. The goal-link source card lists which modules were checked.
+
+`focus` (`home`, `planner`, `growth`, `finance`, `knowledge`, `memory`, `analytics`) names the part of the app a question comes from. The NEXUS Companion (the orb in the corner of every page except NEXUS Core) sends the focus of the page it was opened on, and in Knowledge's Notes view the open note's id. It starts a fresh conversation, which is saved like any other and can be continued in NEXUS Core. If a question needs a module that is not shared, the context says so (`notShared`) and the reply tells the user where to share it; the app also asks before sending such a question from a command or insight.
+
+The **Daily review** quick command asks for a read-only summary across shared Planner, Growth, and Finance data, and uses Memory only if the user has shared it. It requests a short overview, at most one risk, and up to three next steps, with source modules and time periods. Only shared modules are read; unavailable or unshared data must not be guessed. Knowledge notes are not included in this general review; ask about a specific note or topic to use Knowledge context. The command does not create or save records.
 
 ## Quick capture
 
@@ -33,15 +42,17 @@ Requests with `mode: "capture"` send only the typed or transcribed sentence and 
 
 The daily allowance is 50 requests per user after migration `20261129000007`. Gemini's own quota still applies.
 
-## Proposals
+## Proposals and controlled actions
 
-Gemini can call `propose_task`, `propose_schedule`, `propose_habit`, or `propose_goal` (`supabase/functions/ai-assistant/actions.ts`). It can also call `propose_transaction` and `propose_note`. The function validates up to ten proposals and returns them; it never writes productivity data. The browser saves a proposal only when the user presses **Save**, through the same validation and RLS as manual entry. Proposals can be edited before saving and are kept with the conversation (see Reply cards). Editing and deleting existing records is not supported.
+Gemini can call `propose_task`, `propose_schedule`, `propose_habit`, or `propose_goal` (`supabase/functions/ai-assistant/actions.ts`). It can also call `propose_transaction`, `propose_note`, and `propose_memory`. The function validates up to ten proposals and returns them; it never writes the underlying records. The browser saves a create proposal only when the user presses **Save**, through the same validation and RLS as manual entry. Memory proposals are for explicit remember requests only.
+
+For an explicit request to change or delete an existing item, the function supplies a small list of matching records from shared modules. Gemini can only propose an update/delete for an id in that list. Each card previews the affected fields; delete requires a second confirmation. Updates and deletes run through the authenticated repository, owner RLS, validation, and an `updated_at` compare-and-set. If the record changed after the preview, the operation fails and asks the user to prepare a fresh proposal. Multi-record requests produce separate cards and require approval per item; they are not an atomic batch. Proposals can be edited where applicable and are kept with the conversation.
 
 ## Reply cards
 
 In a conversation Gemini can also call `show_analysis`, `show_finance_report`, `show_habit_report`, and `raise_alert` (`supabase/functions/ai-assistant/blocks.ts`). These only choose which cards to show. Figures on the finance and habit cards come from the summary the function computed, never from the model's arguments, and a report card is dropped when its data was not read. Every reply with personal context also gets a `sources` card listing what was read, such as "8 open tasks · Finance summary for 2026-12".
 
-Cards and proposals are saved in `ai_messages.blocks` (migration `20261201000011`), so they survive a reload. Users cannot write messages; the `set_ai_proposal_status` function lets them move one of their own pending proposals to saved or dismissed, once. The app shows a pending proposal as expired once its time has passed or it is a week old; editing it makes it usable again. An edited proposal is saved through the same validation as manual entry.
+Cards and proposals are saved in `ai_messages.blocks` (migration `20261201000011`), so they survive a reload. Users cannot write messages; the `set_ai_proposal_status` function lets them resolve one of their own pending proposals as saved, dismissed, or applied. The app shows a pending proposal as expired once its time has passed or it is a week old; editing it makes it usable again. An edited proposal is saved through the same validation as manual entry.
 
 ## Study: tree drafts and summaries
 

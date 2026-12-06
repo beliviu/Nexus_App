@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom'
 import Badge from '../../../components/ui/Badge.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import CollapsibleCard from '../../../components/ui/CollapsibleCard.jsx'
+import GoalLinkSelect from '../../../components/ui/GoalLinkSelect.jsx'
 import CalendarView from '../components/CalendarView.jsx'
 import { formatClock, formatDate, getLocalDateKey, overlaps, toDateTimeLocalValue } from '../../../lib/dateUtils.js'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
@@ -39,6 +40,7 @@ export default function PlannerPage() {
   const [taskEditDraft, setTaskEditDraft] = useState(null)
   const [eventTitle, setEventTitle] = useState('')
   const [eventDescription, setEventDescription] = useState('')
+  const [eventGoalId, setEventGoalId] = useState('')
   const [eventStart, setEventStart] = useState(() => timeOnDate(getLocalDateKey(), 13))
   const [eventEnd, setEventEnd] = useState(() => timeOnDate(getLocalDateKey(), 13, 30))
   const [allowConflict, setAllowConflict] = useState(false)
@@ -144,11 +146,13 @@ export default function PlannerPage() {
         starts_at: new Date(eventStart).toISOString(),
         ends_at: new Date(eventEnd).toISOString(),
         repeat_weeks: Number(repeatWeeks),
+        goal_id: eventGoalId || null,
       })
       setRepeatWeeks('1')
       setSelectedDate(getLocalDateKey(new Date(eventStart)))
       setEventTitle('')
       setEventDescription('')
+      setEventGoalId('')
       setAllowConflict(false)
       const nextDate = getLocalDateKey(new Date(eventStart))
       setEventStart(timeOnDate(nextDate, 13))
@@ -204,6 +208,7 @@ export default function PlannerPage() {
       description: event.description || '',
       starts_at: toDateTimeLocalValue(new Date(event.starts_at)),
       ends_at: toDateTimeLocalValue(new Date(event.ends_at)),
+      goal_id: event.goal_id || '',
     })
     setAllowConflict(false)
   }
@@ -228,6 +233,7 @@ export default function PlannerPage() {
         ...scheduleEditDraft,
         starts_at: new Date(scheduleEditDraft.starts_at).toISOString(),
         ends_at: new Date(scheduleEditDraft.ends_at).toISOString(),
+        goal_id: scheduleEditDraft.goal_id || null,
       })
       setSelectedDate(getLocalDateKey(new Date(scheduleEditDraft.starts_at)))
       setEditingScheduleId(null)
@@ -428,6 +434,7 @@ export default function PlannerPage() {
                 <span>Ends</span>
                 <input onChange={(event) => setEventEnd(event.target.value)} required type="datetime-local" value={eventEnd} />
               </label>
+              <GoalLinkSelect goals={goals} onChange={setEventGoalId} value={eventGoalId} />
               <label className="field-wide">
                 <span>Repeat</span>
                 <select onChange={(event) => setRepeatWeeks(event.target.value)} value={repeatWeeks}>
@@ -472,6 +479,12 @@ export default function PlannerPage() {
                           <input aria-label="Edit schedule notes" maxLength={2000} onChange={(change) => setScheduleEditDraft((current) => ({ ...current, description: change.target.value }))} value={scheduleEditDraft.description} />
                           <label><span>Starts</span><input aria-label="Edit schedule start" onChange={(change) => setScheduleEditDraft((current) => ({ ...current, starts_at: change.target.value }))} required type="datetime-local" value={scheduleEditDraft.starts_at} /></label>
                           <label><span>Ends</span><input aria-label="Edit schedule end" onChange={(change) => setScheduleEditDraft((current) => ({ ...current, ends_at: change.target.value }))} required type="datetime-local" value={scheduleEditDraft.ends_at} /></label>
+                          <GoalLinkSelect
+                            className="field-wide"
+                            goals={goals}
+                            onChange={(value) => setScheduleEditDraft((current) => ({ ...current, goal_id: value }))}
+                            value={scheduleEditDraft.goal_id}
+                          />
                           {scheduleEditConflicts.length > 0 && (
                             <div className="conflict-notice field-wide" role="status">
                               <span>Overlaps {scheduleEditConflicts.map((item) => item.title).join(', ')}.</span>

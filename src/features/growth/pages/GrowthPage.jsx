@@ -3,6 +3,7 @@ import { Check, Flame, Pencil, Plus, Save, Target, Trash2 } from 'lucide-react'
 import Badge from '../../../components/ui/Badge.jsx'
 import Card from '../../../components/ui/Card.jsx'
 import CollapsibleCard from '../../../components/ui/CollapsibleCard.jsx'
+import GoalLinkSelect from '../../../components/ui/GoalLinkSelect.jsx'
 import { formatDate, getLocalDateKey } from '../../../lib/dateUtils.js'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
 import GoalTrail from '../components/GoalTrail.jsx'
@@ -28,6 +29,7 @@ export default function GrowthPage() {
   const [habitTitle, setHabitTitle] = useState('')
   const [habitTarget, setHabitTarget] = useState('1')
   const [habitUnit, setHabitUnit] = useState('times')
+  const [habitGoalId, setHabitGoalId] = useState('')
   const [goalTitle, setGoalTitle] = useState('')
   const [goalDescription, setGoalDescription] = useState('')
   const [goalDate, setGoalDate] = useState('')
@@ -89,10 +91,12 @@ export default function GrowthPage() {
         title: habitTitle,
         target_value: Number(habitTarget),
         unit: habitUnit,
+        goal_id: habitGoalId || null,
       })
       setHabitTitle('')
       setHabitTarget('1')
       setHabitUnit('times')
+      setHabitGoalId('')
     } catch (error) {
       setPageError(error.message)
     }
@@ -219,7 +223,7 @@ export default function GrowthPage() {
                           <strong>{habit.title}</strong>
                           <span>Target: {habit.target_value} {habit.unit} · {progress}% today</span>
                         </div>
-                        <button className="row-icon-button" type="button" onClick={() => setHabitEdit({ id: habit.id, title: habit.title, target_value: String(habit.target_value), unit: habit.unit })} aria-label={`Edit habit ${habit.title}`}><Pencil size={14} /></button>
+                        <button className="row-icon-button" type="button" onClick={() => setHabitEdit({ id: habit.id, title: habit.title, target_value: String(habit.target_value), unit: habit.unit, goal_id: habit.goal_id || '' })} aria-label={`Edit habit ${habit.title}`}><Pencil size={14} /></button>
                         <button className="row-icon-button" type="button" onClick={() => handleHabitDelete(habit)} aria-label={`Delete habit ${habit.title}`}><Trash2 size={15} /></button>
                       </div>
                       {habitEdit?.id === habit.id && (
@@ -236,6 +240,11 @@ export default function GrowthPage() {
                             <span>Unit</span>
                             <input maxLength={32} onChange={(event) => setHabitEdit((current) => ({ ...current, unit: event.target.value }))} required value={habitEdit.unit} />
                           </label>
+                          <GoalLinkSelect
+                            goals={goals}
+                            onChange={(value) => setHabitEdit((current) => ({ ...current, goal_id: value }))}
+                            value={habitEdit.goal_id}
+                          />
                           <button className="primary-button" disabled={saving} type="submit"><Save size={14} /> Save changes</button>
                           <button className="secondary-button" onClick={() => setHabitEdit(null)} type="button">Cancel</button>
                         </form>
@@ -283,6 +292,7 @@ export default function GrowthPage() {
                 <span>Unit</span>
                 <input maxLength={32} onChange={(event) => setHabitUnit(event.target.value)} required value={habitUnit} />
               </label>
+              <GoalLinkSelect goals={goals} onChange={setHabitGoalId} value={habitGoalId} />
               <button className="primary-button field-wide" disabled={saving} type="submit">
                 <Plus size={16} /> {saving ? 'Saving…' : 'Create habit'}
               </button>
