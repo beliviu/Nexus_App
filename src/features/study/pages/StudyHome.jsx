@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, Plus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext.jsx'
@@ -6,7 +6,9 @@ import { useStudy } from '../hooks/StudyContext.jsx'
 import useCourseNotes from '../hooks/useCourseNotes.js'
 import CourseCard from '../components/CourseCard.jsx'
 import CourseDialog from '../components/CourseDialog.jsx'
-import { ContinueCard, KnowledgeGrowth, RecentNotes, StudyWelcome } from '../components/HomePieces.jsx'
+import { ContinueCard, DuePrompt, KnowledgeGrowth, RecentNotes, StudyWelcome } from '../components/HomePieces.jsx'
+import { listCards } from '../services/quizService.js'
+import { countDue } from '../utils/practiceDeck.js'
 import { greeting, motivation } from '../components/studyFormat.js'
 import { ScrollArea } from '../../../components/layout/OneScreen.jsx'
 
@@ -22,6 +24,14 @@ export default function StudyHome() {
   const navigate = useNavigate()
   const [creating, setCreating] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
+  const [due, setDue] = useState(0)
+
+  // A quiet nudge only; before quizzes are switched on it simply stays hidden.
+  useEffect(() => {
+    let live = true
+    listCards().then((cards) => { if (live) setDue(countDue(cards)) }).catch(() => {})
+    return () => { live = false }
+  }, [])
 
   const courseById = useMemo(() => new Map(courses.map((course) => [course.id, course])), [courses])
   const active = courses.filter((course) => !course.archived)
@@ -64,6 +74,7 @@ export default function StudyHome() {
       <header className="study-greeting">
         <h1>{greeting()}{name ? `, ${name}` : ''}</h1>
         <p>{motivation()}</p>
+        {due > 0 && <DuePrompt count={due} />}
       </header>
 
       {latest && <ContinueCard course={courseById.get(latest.course_id)} note={latest} />}

@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, FileText, Network, Plus, Sprout } from 'lucide-react'
+import { ArrowRight, BookOpen, FileText, ListChecks, Network, Plus, Sprout } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { editedAgo, notePath, noteTitle, toneClass, treePath } from './studyFormat.js'
 
@@ -18,6 +18,16 @@ export function ContinueCard({ note, course }) {
         <span>Resume</span>
         <ArrowRight size={17} />
       </span>
+    </Link>
+  )
+}
+
+export function DuePrompt({ count }) {
+  return (
+    <Link className="study-due-prompt" to="/study/practice">
+      <ListChecks size={15} aria-hidden="true" />
+      <span>{count} {count === 1 ? 'card' : 'cards'} to review</span>
+      <ArrowRight size={14} aria-hidden="true" />
     </Link>
   )
 }

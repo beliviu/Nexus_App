@@ -1,12 +1,14 @@
 import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, RotateCw, Sparkles } from 'lucide-react'
+import { ArrowLeft, ListChecks, RotateCw, Sparkles } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { ScrollArea } from '../../../components/layout/OneScreen.jsx'
 import { useStudy } from '../hooks/StudyContext.jsx'
 import useNoteEditor from '../hooks/useNoteEditor.js'
+import useNoteQuiz from '../hooks/useNoteQuiz.js'
 import useNoteSummary from '../hooks/useNoteSummary.js'
 import AfterWritingBar from '../components/AfterWritingBar.jsx'
 import NoteSummarySheet from '../components/NoteSummarySheet.jsx'
+import QuizMakerSheet from '../components/QuizMakerSheet.jsx'
 import { hasSummary, withSummary } from '../utils/noteSummary.js'
 import SaveStatus from '../components/SaveStatus.jsx'
 import { documentToPlainText } from '../utils/noteText.js'
@@ -87,6 +89,9 @@ function StudioBody({ note, status, error, lastSavedAt, change, flush, overwrite
   // "Summarise": the session lives here so closing the sheet keeps a result.
   const summary = useNoteSummary(note.id)
   const [summaryOpen, setSummaryOpen] = useState(false)
+  // "Make questions": the same pattern, so kept drafts survive closing the sheet.
+  const quiz = useNoteQuiz(note.id)
+  const [quizOpen, setQuizOpen] = useState(false)
   const plainLength = useMemo(() => documentToPlainText(note.body).trim().length, [note.body])
 
   // The summary goes into the live editor, so the normal autosave stores it
@@ -113,9 +118,14 @@ function StudioBody({ note, status, error, lastSavedAt, change, flush, overwrite
   return (
     <StudioFrame
       actions={(
-        <button className="study-summarise-button" onClick={() => setSummaryOpen(true)} type="button">
-          <Sparkles aria-hidden="true" size={15} />{summary.phase === 'review' ? 'Summary ready' : 'Summarise'}
-        </button>
+        <>
+          <button className="study-summarise-button" onClick={() => setQuizOpen(true)} title="Make practice questions" type="button">
+            <ListChecks aria-hidden="true" size={15} /><span className="study-summarise-label">{quiz.phase === 'review' ? 'Questions ready' : 'Questions'}</span>
+          </button>
+          <button className="study-summarise-button" onClick={() => setSummaryOpen(true)} title="Summarise note" type="button">
+            <Sparkles aria-hidden="true" size={15} /><span className="study-summarise-label">{summary.phase === 'review' ? 'Summary ready' : 'Summarise'}</span>
+          </button>
+        </>
       )}
       back={back}
       lastSavedAt={lastSavedAt}
@@ -151,7 +161,7 @@ function StudioBody({ note, status, error, lastSavedAt, change, flush, overwrite
         />
       </Suspense>
 
-      <AfterWritingBar note={note} title={title} />
+      <AfterWritingBar note={note} onQuiz={() => setQuizOpen(true)} title={title} />
 
       {summaryOpen && (
         <NoteSummarySheet
@@ -162,6 +172,17 @@ function StudioBody({ note, status, error, lastSavedAt, change, flush, overwrite
           onSave={() => summary.save(applySummary)}
           replacing={hasSummary(note.body)}
           session={summary}
+          title={title.trim() || 'Untitled note'}
+        />
+      )}
+
+      {quizOpen && (
+        <QuizMakerSheet
+          length={plainLength}
+          note={note}
+          onClose={() => setQuizOpen(false)}
+          prepare={flush}
+          session={quiz}
           title={title.trim() || 'Untitled note'}
         />
       )}

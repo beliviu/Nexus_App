@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bot, Network, Sprout, X } from 'lucide-react'
+import { Bot, ListChecks, Network, Sprout, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import useKnowledge from '../hooks/useKnowledge.js'
 import { nodeTypeById } from '../utils/studyConstants.js'
@@ -7,7 +7,7 @@ import CreateKnowledgeDialog from './CreateKnowledgeDialog.jsx'
 import { readFlag, treePath, writeFlag } from './studyFormat.js'
 
 // Light, optional next steps after writing. Hidden per note once dismissed.
-export default function AfterWritingBar({ note, title }) {
+export default function AfterWritingBar({ note, title, onQuiz }) {
   const flagKey = `nexus-study-actions-hidden:${note.id}`
   const [hidden, setHidden] = useState(() => readFlag(flagKey))
   const [creating, setCreating] = useState(false)
@@ -61,6 +61,11 @@ export default function AfterWritingBar({ note, title }) {
         <Link className="study-after-action" to={treePath(note.course_id)}>
           <Network size={16} aria-hidden="true" /> Connect to Tree
         </Link>
+        {onQuiz && (
+          <button className="study-after-action" onClick={onQuiz} type="button">
+            <ListChecks size={16} aria-hidden="true" /> Make practice questions
+          </button>
+        )}
         <button aria-describedby={`study-tutor-soon-${note.id}`} className="study-after-action" disabled type="button">
           <Bot size={16} aria-hidden="true" /> Ask AI Tutor
           <span className="study-soon" id={`study-tutor-soon-${note.id}`}>Coming soon</span>

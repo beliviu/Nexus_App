@@ -25,16 +25,16 @@ export function scheduleCard(card, rating, now = new Date()) {
     }
   }
 
-  let days
+  const goodDays = reps === 0 ? 1 : reps === 1 ? 3 : interval * ease
+  let days = goodDays
   let nextEase = ease
   if (rating === 'hard') {
     days = reps === 0 ? 1 : interval * 1.2
     nextEase = ease - 0.15
   } else if (rating === 'easy') {
-    days = reps === 0 ? 4 : Math.max(interval, 1) * ease * 1.3
+    // Always further out than Good, including on the second review.
+    days = reps === 0 ? 4 : Math.max(Math.max(interval, 1) * ease * 1.3, goodDays + 1)
     nextEase = ease + 0.1
-  } else {
-    days = reps === 0 ? 1 : reps === 1 ? 3 : interval * ease
   }
   const nextInterval = clamp(Math.round(days), 1, 365)
   return {
