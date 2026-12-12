@@ -8,7 +8,7 @@ const urlLifetime = 60 * 60
 const cache = new Map()
 
 // Phone photos are often 4000px and several MB; a board needs far less.
-async function shrink(file, maxSide, quality) {
+export async function shrinkImage(file, maxSide, quality) {
   if (!file.type.startsWith('image/')) throw new Error('Choose an image file.')
   let bitmap
   try {
@@ -27,7 +27,7 @@ async function shrink(file, maxSide, quality) {
   return blob
 }
 
-function readAsDataUrl(blob) {
+export function readAsDataUrl(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result)
@@ -38,10 +38,10 @@ function readAsDataUrl(blob) {
 
 // Returns the value to store in notes.image_path.
 export async function uploadNoteImage(file, userId) {
-  if (supabaseConfigState === 'demo') return readAsDataUrl(await shrink(file, 640, 0.78))
+  if (supabaseConfigState === 'demo') return readAsDataUrl(await shrinkImage(file, 640, 0.78))
   const client = await getSupabaseClient()
   if (!client || !userId) throw new Error('Sign in to add photos.')
-  const blob = await shrink(file, 1600, 0.82)
+  const blob = await shrinkImage(file, 1600, 0.82)
   const path = `${userId}/${crypto.randomUUID()}.jpg`
   const { error } = await client.storage.from(bucket).upload(path, blob, { contentType: 'image/jpeg', upsert: false })
   if (error) throw new Error(`Uploading the photo failed: ${error.message}`)
