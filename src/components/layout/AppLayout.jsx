@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import BottomNavigation from './BottomNavigation.jsx'
 import CoreMenuButton from './CoreMenuButton.jsx'
 import Header from './Header.jsx'
+import OfflinePill from './OfflinePill.jsx'
 import Sidebar from './Sidebar.jsx'
 import useTheme from '../../hooks/useTheme.js'
 import useStatusBarColor from '../../hooks/useStatusBarColor.js'
@@ -128,6 +129,7 @@ export default function AppLayout() {
               </main>
             </div>
             {!isHome && <BottomNavigation />}
+            {isHome && <OfflinePill floating />}
           </div>
         </CompanionProvider>
       </CaptureProvider>

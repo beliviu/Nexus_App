@@ -7,6 +7,7 @@ import SearchDialog from '../../features/search/SearchDialog.jsx'
 import WorldMenu from '../world/WorldMenu.jsx'
 import useFullscreen from '../../hooks/useFullscreen.js'
 import { getPageName } from './navigation.js'
+import OfflinePill from './OfflinePill.jsx'
 
 // On the home screen only the actions show, faint, like status icons.
 export default function Header({ world, onWorld, wallpaper, home = false }) {
@@ -37,6 +38,7 @@ export default function Header({ world, onWorld, wallpaper, home = false }) {
         <span aria-hidden="true">/</span>
         <strong>{getPageName(location.pathname)}</strong>
       </div>
+      {!home && <OfflinePill />}
       <div className="topbar-actions">
         <button className="search-trigger" type="button" onClick={() => setSearching(true)} aria-label="Search">
           <Search size={15} />
