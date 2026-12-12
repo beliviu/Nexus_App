@@ -1,0 +1,65 @@
+/* ============================================================
+   The sidebar drawer (Sidebar with drawer mode). Loaded last.
+   ============================================================ */
+
+/* ---------- The sidebar drawer ---------- */
+
+.sidebar-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  visibility: hidden;
+  transition: visibility 0s .32s;
+}
+
+.sidebar-drawer.is-open { visibility: visible; transition: none; }
+
+.sidebar-drawer-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgb(4 6 14 / 42%);
+  opacity: 0;
+  transition: opacity .32s var(--ease);
+}
+
+.sidebar-drawer.is-open .sidebar-drawer-scrim { opacity: 1; }
+
+.sidebar-drawer-panel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  padding: calc(12px + env(safe-area-inset-top)) 0 calc(12px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  transform: translateX(calc(-100% - 24px));
+  transition: transform .32s var(--ease);
+  touch-action: pan-y;
+}
+
+.sidebar-drawer.is-open .sidebar-drawer-panel { transform: none; }
+
+.sidebar-drawer .sidebar {
+  position: relative;
+  top: auto;
+  display: flex;
+  width: min(280px, calc(100vw - 64px));
+  height: 100%;
+  margin: 0;
+  padding: 18px 12px 14px;
+  border: 1px solid rgb(255 255 255 / 9%);
+  border-radius: var(--radius);
+  box-shadow: 0 24px 60px -18px rgb(0 0 0 / 70%), inset 0 1px 0 rgb(255 255 255 / 10%);
+}
+
+.sidebar-drawer .sidebar-middle { overflow-y: auto; }
+
+@media (max-width: 860px) {
+  .sidebar-drawer .sidebar .side-nav { margin-top: 18px; }
+  .sidebar-drawer :is(.nav-item, .sidebar-pinned-item) { min-height: 44px; }
+  .sidebar-drawer .sidebar-toggle { width: 44px; height: 44px; }
+}
+
+@media (max-height: 640px) {
+  .sidebar-drawer .sidebar .side-nav { margin-top: 12px; }
+  .sidebar-drawer .nav-item { min-height: 40px; padding-block: 8px; }
+}

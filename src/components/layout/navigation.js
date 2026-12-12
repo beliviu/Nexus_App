@@ -20,8 +20,14 @@ export const navigationItems = [
   { label: 'Analytics', icon: BarChart3, to: '/analytics' },
 ]
 
+// The dashboard sits under the home screen, so Home stays lit there.
+export function isNavActive(to, pathname, isActive) {
+  return isActive || (to === '/' && pathname === '/dashboard')
+}
+
 export function getPageName(pathname) {
   if (pathname === '/settings') return 'Settings'
+  if (pathname === '/dashboard') return 'Dashboard'
   if (pathname.startsWith('/study')) return 'Study'
   return navigationItems.find((item) => item.to === pathname)?.label ?? 'Home'
 }

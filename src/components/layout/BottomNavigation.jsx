@@ -4,15 +4,16 @@ import { NavLink, useLocation } from 'react-router-dom'
 import CoreOrb from '../../features/intelligence/CoreOrb.jsx'
 import { useCompanion } from '../../features/intelligence/companion/CompanionProvider.jsx'
 import useLongPress from '../../features/intelligence/companion/useLongPress.js'
-import { navigationItems } from './navigation.js'
+import { isNavActive, navigationItems } from './navigation.js'
 
 const leftPaths = ['/', '/planner']
 const rightPaths = ['/finance']
 const docked = [...leftPaths, ...rightPaths]
 
 function NavItem({ item: { label, icon: Icon, to } }) {
+  const { pathname } = useLocation()
   return (
-    <NavLink className={({ isActive }) => `bottom-nav-item${isActive ? ' active' : ''}`} end={to === '/'} to={to}>
+    <NavLink className={({ isActive }) => `bottom-nav-item${isNavActive(to, pathname, isActive) ? ' active' : ''}`} end={to === '/'} to={to}>
       <Icon size={19} strokeWidth={1.7} />
       <span>{label}</span>
     </NavLink>

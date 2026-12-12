@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Flame, LogOut, Moon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pin, Sparkle, Sun, UserRound } from 'lucide-react'
-import { Link, NavLink } from 'react-router-dom'
+import { Flame, LogOut, Moon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pin, Sparkle, Sun, UserRound, X } from 'lucide-react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { useSwipe } from './OneScreen.jsx'
 import { habitStreak } from '../../features/analytics/metrics.js'
 import CoreOrb from '../../features/intelligence/CoreOrb.jsx'
 import { useCompanion } from '../../features/intelligence/companion/CompanionProvider.jsx'
 import { useProductivity } from '../../features/productivity/ProductivityContext.jsx'
-import { navigationItems } from './navigation.js'
+import { isNavActive, navigationItems } from './navigation.js'
 
 const maxPinned = 4
 
@@ -115,34 +116,98 @@ function AccountMenu({ user, theme, onTheme, onSignOut, collapsed }) {
   )
 }
 
-export default function Sidebar({ user, collapsed, onToggle, theme, onTheme, onSignOut }) {
+const focusable = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+// On the home screen the sidebar slides in from the left as a drawer. It
+// closes on a tap outside, Escape, a swipe to the left or any navigation
+// (the layout closes it when the route changes). Focus moves into it, stays
+// there while it is open, and goes back to the button that opened it.
+function Drawer({ open, onClose, returnFocusRef, children }) {
+  const panel = useRef(null)
+  const swipe = useSwipe({ onNext: onClose })
+
+  useEffect(() => {
+    if (!open) return undefined
+    const node = panel.current
+    node?.querySelector('.drawer-close')?.focus()
+    function handleKey(event) {
+      if (event.key === 'Escape') {
+        // The account menu inside closes first.
+        if (node?.querySelector('.account-menu')) return
+        event.preventDefault()
+        onClose()
+        return
+      }
+      if (event.key !== 'Tab' || !node) return
+      const items = [...node.querySelectorAll(focusable)].filter((element) => element.offsetParent)
+      if (!items.length) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (!node.contains(document.activeElement)) {
+        event.preventDefault()
+        first.focus()
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('keydown', handleKey)
+      const active = document.activeElement
+      if (!active || active === document.body || node?.contains(active)) returnFocusRef?.current?.focus()
+    }
+  }, [open])
+
   return (
-    <aside className={`sidebar${collapsed ? ' is-collapsed' : ''}`}>
+    <div className={`sidebar-drawer${open ? ' is-open' : ''}`} inert={!open}>
+      <div aria-hidden="true" className="sidebar-drawer-scrim" onClick={onClose} />
+      <div aria-label="NEXUS menu" aria-modal="true" className="sidebar-drawer-panel" id="nexus-drawer" ref={panel} role="dialog" {...swipe}>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export default function Sidebar({ user, collapsed, onToggle, theme, onTheme, onSignOut, drawer = false, open = false, onClose, returnFocusRef }) {
+  const { pathname } = useLocation()
+  const folded = collapsed && !drawer
+  const aside = (
+    <aside className={`sidebar${folded ? ' is-collapsed' : ''}${drawer ? ' is-drawer' : ''}`}>
       <div className="sidebar-top">
         <Link className="brand" to="/" aria-label="NEXUS home">
           <Sparkle className="brand-mark" size={22} strokeWidth={1.6} />
           <span className="brand-name">NEXUS</span>
         </Link>
-        <button
-          aria-label={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
-          aria-pressed={collapsed}
-          className="sidebar-toggle"
-          onClick={onToggle}
-          title={`${collapsed ? 'Expand' : 'Collapse'} sidebar (Ctrl+B)`}
-          type="button"
-        >
-          {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
-        </button>
+        {drawer ? (
+          <button aria-label="Close the menu" className="sidebar-toggle drawer-close" onClick={onClose} title="Close (Esc)" type="button">
+            <X size={18} />
+          </button>
+        ) : (
+          <button
+            aria-label={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
+            aria-pressed={collapsed}
+            className="sidebar-toggle"
+            onClick={onToggle}
+            title={`${collapsed ? 'Expand' : 'Collapse'} sidebar (Ctrl+B)`}
+            type="button"
+          >
+            {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+          </button>
+        )}
       </div>
 
       <nav className="side-nav" aria-label="Main navigation">
         {navigationItems.map(({ label, icon: Icon, to }) => (
           <NavLink
-            aria-label={collapsed ? label : undefined}
-            className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+            aria-label={folded ? label : undefined}
+            className={({ isActive }) => `nav-item${isNavActive(to, pathname, isActive) ? ' active' : ''}`}
             end={to === '/'}
             key={to}
-            title={collapsed ? label : undefined}
+            title={folded ? label : undefined}
             to={to}
           >
             <Icon size={18} strokeWidth={1.7} />
@@ -152,11 +217,13 @@ export default function Sidebar({ user, collapsed, onToggle, theme, onTheme, onS
       </nav>
 
       <div className="sidebar-middle">
-        <CoreCard collapsed={collapsed} />
-        {!collapsed && <PinnedNotes />}
+        <CoreCard collapsed={folded} />
+        {!folded && <PinnedNotes />}
       </div>
 
-      <AccountMenu collapsed={collapsed} onSignOut={onSignOut} onTheme={onTheme} theme={theme} user={user} />
+      <AccountMenu collapsed={folded} onSignOut={onSignOut} onTheme={onTheme} theme={theme} user={user} />
     </aside>
   )
+  if (!drawer) return aside
+  return <Drawer onClose={onClose} open={open} returnFocusRef={returnFocusRef}>{aside}</Drawer>
 }
