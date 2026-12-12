@@ -7,10 +7,10 @@
 
 @media (min-width: 861px) {
   .sidebar {
-    top: 14px;
+    top: calc(14px + env(safe-area-inset-top));
     width: 248px;
-    height: calc(100vh - 28px);
-    margin: 14px 0 14px 14px;
+    height: calc(100vh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    margin: calc(14px + env(safe-area-inset-top)) 0 14px 14px;
     padding: 18px 12px 14px;
     border: 1px solid rgb(255 255 255 / 6%);
     border-radius: var(--radius);

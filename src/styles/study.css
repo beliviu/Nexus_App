@@ -1089,7 +1089,7 @@
 .study-toolbar-wrap {
   position: sticky;
   z-index: 12;
-  top: 62px;
+  top: calc(62px + env(safe-area-inset-top));
   margin: 0 -24px 10px;
   padding: 6px 0;
 }
@@ -1675,7 +1675,7 @@
   html body .study-prose .study-callout-kind { font-size: 12.5px; }
 
   .study-toolbar-wrap {
-    top: 58px;
+    top: calc(58px + env(safe-area-inset-top));
     margin: 0 -16px 8px;
     padding: 6px 16px;
   }
@@ -1759,7 +1759,10 @@
   .study-home .study-home-split { min-height: 0; flex: 1; align-items: stretch; margin-top: 10px; }
   .study-home .study-home-split .study-panel { display: flex; min-height: 0; flex-direction: column; padding-bottom: 8px; }
   .study-recent-scroll { min-height: 0; flex: 1; margin: 0 -8px; padding: 0 8px; }
-  .study-home .study-growth { align-self: start; }
+  /* With less height (a status bar or notch inset) the cards give way and
+     scroll inside, so the page itself still fits. */
+  .study-home .study-growth { min-height: 0; max-height: 100%; align-self: start; overflow-y: auto; }
+  .study-home .study-home-split { grid-auto-rows: minmax(0, 1fr); }
 
   /* Course: the course card on the left, its notes on the right. */
   .study-course-page.screen-body { display: grid; max-width: none; min-height: 0; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 22px; }
