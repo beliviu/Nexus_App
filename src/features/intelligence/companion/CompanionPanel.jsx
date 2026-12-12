@@ -4,6 +4,7 @@ import { ArrowRight, CircleAlert, Maximize2, Plus, ShieldCheck, Sparkles, X, Zap
 import CoreOrb from '../CoreOrb.jsx'
 import Composer, { maxMessageLength } from '../components/Composer.jsx'
 import ReplyBlocks from '../components/ReplyBlocks.jsx'
+import VoiceToggle from '../components/VoiceToggle.jsx'
 
 // While the on-screen keyboard is up, the visible area is shorter than the
 // layout; the sheet moves up by the difference so the message box stays in view.
@@ -25,7 +26,7 @@ function useKeyboardInset() {
 }
 
 export default function CompanionPanel({
-  assistant, commands, core, draft, noteOpen, page, pendingAsk, speech,
+  assistant, commands, core, draft, noteOpen, page, pendingAsk, speech, voice,
   onAsk, onCancelShare, onCapture, onClose, onDraft, onShareAndAsk,
 }) {
   const { messages, sending, error, mode, selectedConversationId, newConversation, resolveProposal } = assistant
@@ -84,6 +85,7 @@ export default function CompanionPanel({
           <strong>NEXUS</strong>
           <small>{sending || speech.listening ? core.label : `Context: ${where}`}</small>
         </span>
+        <VoiceToggle voice={voice} />
         {messages.length > 0 && (
           <button className="icon-button" disabled={sending} onClick={newConversation} type="button" aria-label="New conversation" title="New conversation">
             <Plus size={17} />

@@ -11,6 +11,7 @@ import useSpeechInput from '../capture/useSpeechInput.js'
 import { useProductivity } from '../productivity/ProductivityContext.jsx'
 import CoreOrb from './CoreOrb.jsx'
 import useCoreState from './useCoreState.js'
+import useSpokenReplies from './useSpokenReplies.js'
 import { coreModules, readSharedModules, setModuleShared } from './coreModules.js'
 import { buildInsights, systemOverview } from './insights.js'
 import { CoreHero, InsightList, QuickCommands, SystemOverview } from './components/CorePanels.jsx'
@@ -19,6 +20,7 @@ import ConversationList from './components/ConversationList.jsx'
 import MoneyReport from './components/MoneyReport.jsx'
 import MemoryManager from './components/MemoryManager.jsx'
 import ReplyBlocks from './components/ReplyBlocks.jsx'
+import VoiceToggle from './components/VoiceToggle.jsx'
 
 // NEXUS Core: the Assistant page. Wide screens show the conversation and the
 // Core panel side by side (plus the history rail on the widest). Phones
@@ -65,6 +67,7 @@ export default function IntelligenceCenter() {
   )
   const attentionCount = insights.filter((insight) => insight.tone === 'attention').length
   const core = useCoreState({ sending, listening: speech.listening, attention: attentionCount > 0 })
+  const voice = useSpokenReplies(messages, { listening: speech.listening })
 
   useEffect(() => {
     messageEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
@@ -88,6 +91,7 @@ export default function IntelligenceCenter() {
     setDraft('')
     setMessageError('')
     showChat()
+    voice.expectReply()
     void sendMessage(prompt, { fresh, focus, noteId })
   }
 
@@ -211,6 +215,7 @@ export default function IntelligenceCenter() {
               </span>
             </div>
             <span className="core-chat-actions">
+              <VoiceToggle voice={voice} />
               <button className="icon-button core-history-button" onClick={() => setHistoryOpen(true)} type="button" aria-label="Conversation history" title="Conversation history">
                 <History size={17} />
               </button>

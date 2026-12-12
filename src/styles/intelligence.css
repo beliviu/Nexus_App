@@ -1296,3 +1296,16 @@
   .core-page .core-chat,
   .core-page .core-home { flex: 1; }
 }
+
+/* ---------- Spoken replies ---------- */
+
+.voice-toggle.is-on { color: var(--accent-strong); }
+.voice-toggle.is-on:hover { color: var(--accent-strong); }
+.voice-stop { color: var(--accent-strong); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .voice-stop { animation: voice-pulse 1.6s ease-in-out infinite; }
+}
+
+@keyframes voice-pulse { 50% { opacity: .55; } }
+.core-chat-actions .assistant-new-label { flex-shrink: 0; white-space: nowrap; }

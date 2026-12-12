@@ -8,6 +8,7 @@ import CoreOrb from '../CoreOrb.jsx'
 import { coreModules, readSharedModules, setModuleShared } from '../coreModules.js'
 import { buildInsights } from '../insights.js'
 import useCoreState from '../useCoreState.js'
+import useSpokenReplies from '../useSpokenReplies.js'
 import { maxMessageLength } from '../components/Composer.jsx'
 import CompanionMenu from './CompanionMenu.jsx'
 import CompanionPanel from './CompanionPanel.jsx'
@@ -45,6 +46,7 @@ export default function CompanionProvider({ children }) {
   )
   const core = useCoreState({ sending, listening: speech.listening, attention: attentionCount > 0 })
   const onCorePage = location.pathname.startsWith('/assistant')
+  const voice = useSpokenReplies(assistant.messages, { active: panelOpen && !onCorePage, listening: speech.listening })
 
   useEffect(() => {
     if (onCorePage) {
@@ -64,6 +66,7 @@ export default function CompanionProvider({ children }) {
     setPendingAsk(null)
     setDraft('')
     setPanelOpen(true)
+    voice.expectReply()
     void sendMessage(prompt, {
       focus: page.focus,
       noteId: page.focus === 'knowledge' ? noteId : null,
@@ -138,6 +141,7 @@ export default function CompanionProvider({ children }) {
           page={page}
           pendingAsk={pendingAsk}
           speech={speech}
+          voice={voice}
         />
       )}
     </CompanionContext.Provider>
