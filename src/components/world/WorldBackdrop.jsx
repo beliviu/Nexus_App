@@ -1,11 +1,43 @@
 import { useEffect, useState } from 'react'
 import WorldScene from './WorldScene.jsx'
 
+function readAspect() {
+  return window.innerWidth / Math.max(window.innerHeight, 1)
+}
+
+// The time, checked each minute and whenever the app comes back into view, so
+// the sun or moon is where it should be after the phone wakes.
+function useMinuteClock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const tick = () => setNow(new Date())
+    const timer = window.setInterval(tick, 60_000)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [])
+  return now
+}
+
+function useAspect() {
+  const [aspect, setAspect] = useState(readAspect)
+  useEffect(() => {
+    const update = () => setAspect(readAspect())
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [])
+  return aspect
+}
+
 // The landscape fixed behind the whole app. Switching worlds crossfades the
 // old scene out over the new one, the one moment of motion in the theme.
 export default function WorldBackdrop({ world }) {
   const [shown, setShown] = useState(world)
   const [leaving, setLeaving] = useState(null)
+  const now = useMinuteClock()
+  const aspect = useAspect()
 
   if (world !== shown) {
     setLeaving(shown)
@@ -21,8 +53,8 @@ export default function WorldBackdrop({ world }) {
   if (world === 'classic' && !leaving) return null
   return (
     <div aria-hidden="true" className="world-backdrop">
-      {world !== 'classic' && <WorldScene key={world} world={world} />}
-      {leaving && leaving !== 'classic' && <WorldScene className="is-leaving" key={`leaving-${leaving}`} world={leaving} />}
+      {world !== 'classic' && <WorldScene aspect={aspect} key={world} now={now} world={world} />}
+      {leaving && leaving !== 'classic' && <WorldScene aspect={aspect} className="is-leaving" key={`leaving-${leaving}`} now={now} world={leaving} />}
       <span className="world-scrim" />
     </div>
   )

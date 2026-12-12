@@ -182,7 +182,7 @@ body:has(.dashboard-page.is-horizon) .world-scrim {
   padding: 12px 8px 64px;
   color: #fff;
   text-align: center;
-  text-shadow: 0 2px 30px rgb(0 0 0 / 35%);
+  text-shadow: 0 1px 4px rgb(0 0 0 / 28%), 0 2px 30px rgb(0 0 0 / 38%);
 }
 
 .horizon-date {
@@ -372,10 +372,14 @@ body:has(.dashboard-page.is-horizon) .world-scrim {
   .world-scene.is-leaving { display: none; }
 }
 
-/* On a wide screen the clock sits mid-scene, so the moon moves aside. */
-@media (min-width: 861px) {
-  .world-backdrop .world-body { transform: translate(300px, -30px); }
-  .world-backdrop .world-body-x { transform: translateX(300px); }
-}
+/* Daylight: the stars and the aurora fade while the sun is up. */
+.world-stars,
+.world-aurora { transition: opacity 1.2s var(--ease); }
+.world-scene[data-phase="morning"] .world-stars,
+.world-scene[data-phase="day"] .world-stars { opacity: 0; }
+.world-scene[data-phase="dawn"] .world-stars,
+.world-scene[data-phase="dusk"] .world-stars { opacity: .3; }
+.world-scene[data-phase="morning"] .world-aurora,
+.world-scene[data-phase="day"] .world-aurora { opacity: .25; }
 
 :root[data-world]:not([data-world="classic"]) .topbar { border-bottom: 0; box-shadow: none; }
