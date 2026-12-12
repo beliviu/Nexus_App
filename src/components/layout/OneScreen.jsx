@@ -36,10 +36,12 @@ export function ScrollArea({ as: Tag = 'div', className = '', label, children, .
 
 // Segmented tabs for switching between panels. Arrow keys, Home and End
 // move between tabs (WAI-ARIA tabs pattern, automatic activation).
-export function ScreenTabs({ label, tabs, value, onChange, idBase, className = '' }) {
+export function ScreenTabs({ label, tabs, value, onChange, idBase, className = '', orientation = 'horizontal' }) {
   function handleKeyDown(event) {
     const index = tabs.findIndex((tab) => tab.id === value)
-    const keys = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }
+    const keys = orientation === 'vertical'
+      ? { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: tabs.length - 1 }
+      : { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }
     if (!(event.key in keys)) return
     event.preventDefault()
     const next = tabs[(keys[event.key] + tabs.length) % tabs.length]
@@ -48,7 +50,7 @@ export function ScreenTabs({ label, tabs, value, onChange, idBase, className = '
   }
 
   return (
-    <div aria-label={label} className={`screen-tabs ${className}`.trim()} onKeyDown={handleKeyDown} role="tablist">
+    <div aria-label={label} aria-orientation={orientation} className={`screen-tabs ${className}`.trim()} onKeyDown={handleKeyDown} role="tablist">
       {tabs.map((tab) => {
         const selected = tab.id === value
         return (
@@ -75,7 +77,7 @@ export function ScreenTabs({ label, tabs, value, onChange, idBase, className = '
 
 // The panel a tab shows. Inactive panels stay mounted (so a half-typed
 // field or scroll position survives a switch) but are hidden.
-export function ScreenPanel({ idBase, id, value, className = '', children }) {
+export function ScreenPanel({ idBase, id, value, className = '', children, ...rest }) {
   const active = id === value
   return (
     <div
@@ -85,6 +87,7 @@ export function ScreenPanel({ idBase, id, value, className = '', children }) {
       id={`${idBase}-panel-${id}`}
       role="tabpanel"
       tabIndex={0}
+      {...rest}
     >
       {children}
     </div>

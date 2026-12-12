@@ -222,6 +222,66 @@ a.profile-row > svg { flex-shrink: 0; }
 
 .settings-sign-out { margin-top: 8px; color: var(--warn); }
 
+/* ---------- Settings on one screen: menu left, section right ---------- */
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 18px;
+}
+
+.settings-nav { min-height: 0; }
+
+.settings-menu {
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.settings-menu .screen-tab {
+  height: auto;
+  flex: none;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  text-align: left;
+  white-space: normal;
+}
+
+.settings-menu .screen-tab > span { display: grid; gap: 1px; }
+.settings-menu .screen-tab .settings-menu-note { padding: 0; background: none; color: var(--text-3); font-size: 12px; font-weight: 500; line-height: 1.35; }
+.settings-menu .screen-tab svg { flex-shrink: 0; }
+.settings-menu .screen-tab[aria-selected="true"] { background: var(--accent-soft); box-shadow: none; }
+.settings-menu .screen-tab[aria-selected="true"][role] { background: var(--accent-soft); }
+
+.settings-content { min-width: 0; padding: 18px 20px; }
+.settings-scroll { flex: 1; margin: 0 -8px; padding: 0 8px 8px; }
+.settings-section .card-heading { margin-bottom: 14px; }
+
+@media (max-width: 699px) {
+  .settings-layout { display: flex; flex-direction: column; gap: 10px; }
+  .settings-menu { flex-direction: row; padding: 3px; border: 0; border-radius: 12px; background: var(--surface-2); box-shadow: none; }
+
+  .settings-menu .screen-tab {
+    min-width: 0;
+    height: 52px;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 0 4px;
+    font-size: 12px;
+    text-align: center;
+  }
+
+  .settings-content { min-height: 300px; flex: 1; padding: 14px 16px; }
+}
+
 @media (max-width: 560px) {
   .focus-stage { height: 260px; }
   .focus-clock strong { font-size: 44px; }

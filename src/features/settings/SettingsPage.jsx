@@ -1,85 +1,115 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { BellRing, Check, Moon, Palette, Settings, Sun, Timer, UserRound } from 'lucide-react'
 import { useLocation, useOutletContext } from 'react-router-dom'
+import { ScreenHeader, ScreenPage, ScreenPanel, ScreenTabs, ScrollArea, useTabsId } from '../../components/layout/OneScreen.jsx'
 import SceneGrid from '../../components/scenery/SceneGrid.jsx'
 import useScene from '../../components/scenery/useScene.js'
 import WorldScene from '../../components/world/WorldScene.jsx'
 import { worlds } from '../../components/world/worlds.js'
-import Card from '../../components/ui/Card.jsx'
+import useMediaQuery from '../../hooks/useMediaQuery.js'
 import AccountPanel from './AccountPanel.jsx'
 import ReminderPanel from './ReminderPanel.jsx'
 import TimerPanel from './TimerPanel.jsx'
 
-function Section({ id, icon: Icon, title, children }) {
-  return (
-    <div className="settings-section" id={id}>
-      <Card className="module-card">
-        <div className="card-heading"><h2><Icon size={18} /> {title}</h2></div>
-        {children}
-      </Card>
-    </div>
-  )
-}
+const sections = [
+  { id: 'appearance', label: 'Appearance', short: 'Look', icon: Palette, note: 'World, theme and scenery' },
+  { id: 'focus', label: 'Focus timer', short: 'Focus', icon: Timer, note: 'Lengths, sounds and alerts' },
+  { id: 'reminders', label: 'Phone reminders', short: 'Reminders', icon: BellRing, note: 'Push alerts and Core insights' },
+  { id: 'account', label: 'Account', short: 'Account', icon: UserRound, note: 'Name, password and sign out' },
+]
+
+// Anchors inside a section that may not be rendered yet (Reminders shows
+// its insight options only where push works).
+const anchorSections = { 'core-insights': 'reminders' }
 
 export default function SettingsPage() {
   const { theme, setTheme, world, setWorld, onSignOut } = useOutletContext()
   const [scene, setScene] = useScene()
   const location = useLocation()
+  const [section, setSection] = useState('appearance')
+  const tabsId = useTabsId('settings')
+  // The menu stands on the left on wide screens and runs across on phones.
+  const wide = useMediaQuery('(min-width: 700px)')
 
-  // Links such as /settings#reminders jump straight to that section; a plain
-  // visit starts at the top instead of keeping the previous page's scroll.
+  // Links such as /settings#reminders open that section; an anchor inside a
+  // section (#core-insights) opens its section and scrolls to it.
   useEffect(() => {
-    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' })
-    else window.scrollTo(0, 0)
+    const hash = location.hash.slice(1)
+    if (!hash) return
+    const direct = sections.find((item) => item.id === hash)
+    const owner = direct?.id
+      ?? document.getElementById(hash)?.closest('[role="tabpanel"]')?.dataset.section
+      ?? anchorSections[hash]
+    if (!owner) return
+    setSection(owner)
+    if (!direct) window.setTimeout(() => document.getElementById(hash)?.scrollIntoView({ block: 'start' }), 0)
   }, [location.key])
 
-  return (
-    <div className="module-page">
-      <div className="module-heading">
-        <div>
-          <span className="eyebrow"><Settings size={14} /> Settings</span>
-          <h1>Make it yours</h1>
-          <p>Everything you can change lives here.</p>
+  const panels = {
+    appearance: (
+      <>
+        <span className="settings-label">World</span>
+        <div className="world-grid" role="radiogroup" aria-label="World">
+          {worlds.map((item) => (
+            <button aria-checked={world === item.id} className="world-option" key={item.id} onClick={() => setWorld(item.id)} role="radio" type="button">
+              <span className={`world-preview${item.id === 'classic' ? ' is-classic' : ''}`}>
+                {item.id !== 'classic' && <WorldScene world={item.id} />}
+              </span>
+              <span className="world-option-name">{item.label}{world === item.id && <Check size={14} />}</span>
+            </button>
+          ))}
         </div>
-      </div>
+        <span className="settings-label">Classic theme</span>
+        <div className="segmented" role="radiogroup" aria-label="Classic color theme">
+          <button aria-checked={world === 'classic' && theme === 'light'} onClick={() => { setTheme('light'); setWorld('classic') }} role="radio" type="button"><Sun size={15} /> Light</button>
+          <button aria-checked={world === 'classic' && theme === 'dark'} onClick={() => { setTheme('dark'); setWorld('classic') }} role="radio" type="button"><Moon size={15} /> Dark</button>
+        </div>
+        <p className="settings-note">Each world paints its own landscape behind every page. Classic keeps the plain look in light or dark.</p>
+        <span className="settings-label">Scenery</span>
+        <SceneGrid onChoose={setScene} scene={scene} />
+        <p className="settings-note">Used on the Classic Home, the focus timer, and sign-in. The sun and moon follow your local time.</p>
+      </>
+    ),
+    focus: <TimerPanel />,
+    reminders: <ReminderPanel />,
+    account: <AccountPanel onSignOut={onSignOut} />,
+  }
 
-      <div className="module-grid">
-        <div className="module-column">
-          <Section icon={Palette} id="appearance" title="Appearance">
-            <span className="settings-label">World</span>
-            <div className="world-grid" role="radiogroup" aria-label="World">
-              {worlds.map((item) => (
-                <button aria-checked={world === item.id} className="world-option" key={item.id} onClick={() => setWorld(item.id)} role="radio" type="button">
-                  <span className={`world-preview${item.id === 'classic' ? ' is-classic' : ''}`}>
-                    {item.id !== 'classic' && <WorldScene world={item.id} />}
-                  </span>
-                  <span className="world-option-name">{item.label}{world === item.id && <Check size={14} />}</span>
-                </button>
-              ))}
-            </div>
-            <span className="settings-label">Classic theme</span>
-            <div className="segmented" role="radiogroup" aria-label="Classic color theme">
-              <button aria-checked={world === 'classic' && theme === 'light'} onClick={() => { setTheme('light'); setWorld('classic') }} role="radio" type="button"><Sun size={15} /> Light</button>
-              <button aria-checked={world === 'classic' && theme === 'dark'} onClick={() => { setTheme('dark'); setWorld('classic') }} role="radio" type="button"><Moon size={15} /> Dark</button>
-            </div>
-            <p className="settings-note">Each world paints its own landscape behind every page. Classic keeps the plain look in light or dark.</p>
-            <span className="settings-label">Scenery</span>
-            <SceneGrid onChoose={setScene} scene={scene} />
-            <p className="settings-note">Used on the Classic Home, the focus timer, and sign-in. The sun and moon follow your local time.</p>
-          </Section>
-          <Section icon={UserRound} id="account" title="Account">
-            <AccountPanel onSignOut={onSignOut} />
-          </Section>
-        </div>
-        <div className="module-column">
-          <Section icon={Timer} id="focus" title="Focus timer">
-            <TimerPanel />
-          </Section>
-          <Section icon={BellRing} id="reminders" title="Phone reminders">
-            <ReminderPanel />
-          </Section>
-        </div>
+  return (
+    <ScreenPage className="settings-page">
+      <ScreenHeader
+        eyebrow="Settings"
+        icon={<Settings size={14} />}
+        subtitle="Everything you can change lives here."
+        title="Make it yours"
+      />
+      <div className="screen-body settings-layout">
+        <nav className="settings-nav" aria-label="Settings sections">
+          <ScreenTabs
+            className="settings-menu"
+            idBase={tabsId}
+            label="Settings sections"
+            onChange={setSection}
+            orientation={wide ? 'vertical' : 'horizontal'}
+            tabs={sections.map(({ id, label, short, icon: Icon, note }) => ({
+              id,
+              icon: <Icon size={17} />,
+              label: wide ? <>{label}<small className="settings-menu-note">{note}</small></> : short,
+            }))}
+            value={section}
+          />
+        </nav>
+        <section className="screen-card settings-content">
+          {sections.map(({ id, label, icon: Icon }) => (
+            <ScreenPanel className="settings-section" data-section={id} id={id} idBase={tabsId} key={id} value={section}>
+              <ScrollArea className="settings-scroll is-capped">
+                <div className="card-heading"><h2 id={id}><Icon size={18} /> {label}</h2></div>
+                {panels[id]}
+              </ScrollArea>
+            </ScreenPanel>
+          ))}
+        </section>
       </div>
-    </div>
+    </ScreenPage>
   )
 }
