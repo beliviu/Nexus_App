@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, Pencil, Plus, Save, Trash2, Wallet } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import BottomSheet from '../../../components/ui/BottomSheet.jsx'
-import Card from '../../../components/ui/Card.jsx'
+import { ScreenHeader, ScreenPage, ScreenPanel, ScreenTabs, ScrollArea, useTabsId } from '../../../components/layout/OneScreen.jsx'
 import GoalLinkSelect from '../../../components/ui/GoalLinkSelect.jsx'
 import useMediaQuery from '../../../hooks/useMediaQuery.js'
 import { useAuth } from '../../auth/AuthContext.jsx'
@@ -37,15 +37,17 @@ export default function FinancePage() {
   const [form, setForm] = useState(() => emptyForm())
   const [editingId, setEditingId] = useState(null)
   const [error, setError] = useState('')
-  const amountRef = useRef(null)
-  // On phones the form lives in a sheet instead of below the whole list.
+  // On phones a whole row opens the edit sheet; wider screens show icons.
   const compact = useMediaQuery('(max-width: 860px)')
+  // Adding and editing happen in a sheet, so the page stays one screen.
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [panel, setPanel] = useState('transactions')
+  const tabsId = useTabsId('finance')
 
   useEffect(() => {
     if (!new URLSearchParams(location.search).get('new')) return
-    if (compact) setSheetOpen(true)
-    else amountRef.current?.focus()
+    resetForm()
+    setSheetOpen(true)
   }, [location.key, loading])
 
   const monthTransactions = useMemo(() => transactions
@@ -82,8 +84,7 @@ export default function FinancePage() {
     setEditingId(item.id)
     setForm({ kind: item.kind, amount: String(item.amount), category: item.category, note: item.note, occurred_on: item.occurred_on, goal_id: item.goal_id || '' })
     setError('')
-    if (compact) setSheetOpen(true)
-    else amountRef.current?.focus()
+    setSheetOpen(true)
   }
 
   function resetForm() {
@@ -130,6 +131,8 @@ export default function FinancePage() {
   if (loading) return <div className="page-loading" role="status">Loading your finances…</div>
 
   const editingItem = editingId ? transactions.find((item) => item.id === editingId) : null
+  const keptShare = income > 0 ? Math.max(0, Math.round(((income - spent) / income) * 100)) : 0
+  const currentMonthLabel = monthLabel.format(new Date(`${month}-01T12:00:00`))
   const transactionForm = (
     <form className="productivity-form" onSubmit={handleSubmit}>
       <div className="segmented field-wide" role="radiogroup" aria-label="Type">
@@ -141,7 +144,7 @@ export default function FinancePage() {
       </div>
       <label className="field-wide">
         <span>Amount</span>
-        <input autoFocus={compact && !editingId} inputMode="decimal" min="0.01" onChange={(event) => update('amount', event.target.value)} placeholder="0" ref={amountRef} required step="any" type="number" value={form.amount} />
+        <input data-autofocus={editingId ? undefined : true} inputMode="decimal" min="0.01" onChange={(event) => update('amount', event.target.value)} placeholder="0" required step="any" type="number" value={form.amount} />
         {Number(form.amount) > 0 && <small className="amount-preview">{money.format(Number(form.amount))}</small>}
       </label>
       <label>
@@ -163,8 +166,8 @@ export default function FinancePage() {
       <button className="primary-button" disabled={saving} type="submit">
         {editingId ? <><Save size={15} /> Save changes</> : <><Plus size={15} /> Add {form.kind}</>}
       </button>
-      {editingId && <button className="secondary-button" onClick={compact ? closeSheet : resetForm} type="button">Cancel</button>}
-      {compact && editingItem && (
+      <button className="secondary-button" onClick={closeSheet} type="button">Cancel</button>
+      {editingItem && (
         <button className="text-button sheet-delete field-wide" disabled={saving} onClick={() => handleDelete(editingItem)} type="button">
           <Trash2 size={15} /> Delete this {editingItem.kind}
         </button>
@@ -173,110 +176,112 @@ export default function FinancePage() {
   )
 
   return (
-    <div className="module-page">
-      <div className="module-heading">
-        <div>
-          <span className="eyebrow"><Wallet size={14} /> Finance</span>
-          <h1>Money, made simple</h1>
-          <p>See where it comes from and where it goes.</p>
-        </div>
-        <div className="heading-actions finance-heading-actions">
-          <div className="month-switcher">
-            <button className="icon-button" onClick={() => setMonth(shiftMonth(month, -1))} type="button" aria-label="Previous month"><ChevronLeft size={17} /></button>
-            <strong>{monthLabel.format(new Date(`${month}-01T12:00:00`))}</strong>
-            <button className="icon-button" onClick={() => setMonth(shiftMonth(month, 1))} type="button" aria-label="Next month"><ChevronRight size={17} /></button>
-          </div>
-          {compact && <button className="primary-button" onClick={openAddSheet} type="button"><Plus size={16} /> Add</button>}
-        </div>
-      </div>
-      {error && <p className="form-message form-message-error" role="alert">{error}</p>}
+    <ScreenPage className="finance-page">
+      <ScreenHeader
+        actions={(
+          <>
+            <div className="month-switcher">
+              <button className="icon-button" onClick={() => setMonth(shiftMonth(month, -1))} type="button" aria-label="Previous month"><ChevronLeft size={17} /></button>
+              <strong aria-live="polite">{currentMonthLabel}</strong>
+              <button className="icon-button" onClick={() => setMonth(shiftMonth(month, 1))} type="button" aria-label="Next month"><ChevronRight size={17} /></button>
+            </div>
+            <button className="primary-button" onClick={openAddSheet} type="button"><Plus size={16} /> <span className="wide-only">Add transaction</span><span className="phone-only">Add</span></button>
+          </>
+        )}
+        className="finance-heading"
+        eyebrow="Finance"
+        icon={<Wallet size={14} />}
+        subtitle="See where it comes from and where it goes."
+        title="Money, made simple"
+      />
+      {error && !sheetOpen && <p className="form-message form-message-error" role="alert">{error}</p>}
 
-      <section className="wallet">
-        <BankCard
-          balance={carriedOver + income - spent}
-          carriedOver={carriedOver}
-          carriedFrom={previousMonthLabel}
-          holder={holder}
-          money={money}
-          monthKey={month}
-          monthLabel={monthLabel.format(new Date(`${month}-01T12:00:00`))}
-        />
-        <div className="wallet-side">
+      <div className="screen-body finance-layout">
+        <section className="finance-overview" aria-label={`${currentMonthLabel} overview`}>
+          <BankCard
+            balance={carriedOver + income - spent}
+            carriedOver={carriedOver}
+            carriedFrom={previousMonthLabel}
+            holder={holder}
+            money={money}
+            monthKey={month}
+            monthLabel={currentMonthLabel}
+          />
           <div className="finance-split">
             <div className="flow-tile is-income"><span className="flow-icon"><ArrowDownLeft size={16} /></span>Money in<strong>{money.format(income)}</strong></div>
             <div className="flow-tile is-expense"><span className="flow-icon"><ArrowUpRight size={16} /></span>Money out<strong>{money.format(spent)}</strong></div>
           </div>
           <div className="card savings-tile">
-            <div className="meter-copy">
-              <strong>Kept this month</strong>
-              <span>{income > 0 ? `${Math.max(0, Math.round(((income - spent) / income) * 100))}% of income` : 'No income recorded'}</span>
-            </div>
             <div className="savings-jar" aria-hidden="true">
               <span style={{ height: `${income > 0 ? Math.min(100, Math.max(0, ((income - spent) / income) * 100)) : 0}%` }} />
             </div>
+            <div className="meter-copy">
+              <strong>Kept this month</strong>
+              <span>{income > 0 ? `${keptShare}% of income` : 'No income recorded'}</span>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <Card className="module-card pockets-card">
-        <div className="card-heading"><h2>Spending pockets</h2><span className="muted-label">Where your money went</span></div>
-        <Pockets categories={byCategory} money={money} spent={spent} />
-      </Card>
-
-      <div className="module-grid">
-        <div className="module-column">
-
-          <Card className="module-card">
-            <div className="card-heading"><h2>Transactions</h2><span className="muted-label">{monthTransactions.length} this month</span></div>
-            {days.length === 0 ? (
-              <p className="empty-copy">Nothing recorded for this month yet.</p>
-            ) : days.map((day) => (
-              <div className="tx-day" key={day.date}>
-                <h3>{formatDate(day.date, { weekday: 'short', month: 'short', day: 'numeric' })}</h3>
-                <ul className="tx-list">
-                  {day.items.map((item) => (
-                    <li className={`tx-row${editingId === item.id ? ' is-editing' : ''}`} key={item.id}>
-                      <span className={`tx-kind is-${item.kind}`} aria-hidden="true">{item.category.slice(0, 1).toUpperCase()}</span>
-                      <span className="tx-copy">
-                        <strong>{item.category}</strong>
-                        {item.note && <small>{item.note}</small>}
-                      </span>
-                      <span className={`tx-amount is-${item.kind}`}>
-                        {item.kind === 'income' ? '+' : '−'}{money.format(item.amount)}
-                      </span>
-                      {compact ? (
-                        // The whole row opens the edit sheet, which also holds Delete.
-                        <button className="tx-open" onClick={() => startEdit(item)} type="button" aria-label={`Edit ${item.category} ${item.kind}, ${money.format(item.amount)}`} />
-                      ) : (
-                        <>
-                          <button className="row-icon-button" onClick={() => startEdit(item)} type="button" aria-label={`Edit ${item.category} ${item.kind}`}><Pencil size={14} /></button>
-                          <button className="row-icon-button" onClick={() => handleDelete(item)} type="button" aria-label={`Delete ${item.category} ${item.kind}`}><Trash2 size={14} /></button>
-                        </>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </Card>
-        </div>
-
-        {!compact && (
-          <div className="module-column">
-            <Card className="module-card">
-              <div className="card-heading"><h2>{editingId ? 'Edit transaction' : 'Add transaction'}</h2></div>
-              {transactionForm}
-            </Card>
-          </div>
-        )}
+        <section className="screen-card finance-panel" aria-label="Money detail">
+          <ScreenTabs
+            idBase={tabsId}
+            label="Show"
+            onChange={setPanel}
+            tabs={[
+              { id: 'transactions', label: 'Transactions', count: monthTransactions.length },
+              { id: 'pockets', label: 'Pockets', count: byCategory.length },
+            ]}
+            value={panel}
+          />
+          <ScreenPanel id="transactions" idBase={tabsId} value={panel}>
+            <ScrollArea className="finance-scroll is-capped" label={`Transactions in ${currentMonthLabel}`}>
+              {days.length === 0 ? (
+                <p className="empty-copy finance-empty">Nothing recorded for this month yet.</p>
+              ) : days.map((day) => (
+                <div className="tx-day" key={day.date}>
+                  <h3>{formatDate(day.date, { weekday: 'short', month: 'short', day: 'numeric' })}</h3>
+                  <ul className="tx-list">
+                    {day.items.map((item) => (
+                      <li className={`tx-row${editingId === item.id ? ' is-editing' : ''}`} key={item.id}>
+                        <span className={`tx-kind is-${item.kind}`} aria-hidden="true">{item.category.slice(0, 1).toUpperCase()}</span>
+                        <span className="tx-copy">
+                          <strong>{item.category}</strong>
+                          {item.note && <small>{item.note}</small>}
+                        </span>
+                        <span className={`tx-amount is-${item.kind}`}>
+                          {item.kind === 'income' ? '+' : '−'}{money.format(item.amount)}
+                        </span>
+                        {compact ? (
+                          // The whole row opens the edit sheet, which also holds Delete.
+                          <button className="tx-open" onClick={() => startEdit(item)} type="button" aria-label={`Edit ${item.category} ${item.kind}, ${money.format(item.amount)}`} />
+                        ) : (
+                          <>
+                            <button className="row-icon-button" onClick={() => startEdit(item)} type="button" aria-label={`Edit ${item.category} ${item.kind}`}><Pencil size={14} /></button>
+                            <button className="row-icon-button" onClick={() => handleDelete(item)} type="button" aria-label={`Delete ${item.category} ${item.kind}`}><Trash2 size={14} /></button>
+                          </>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </ScrollArea>
+          </ScreenPanel>
+          <ScreenPanel id="pockets" idBase={tabsId} value={panel}>
+            <ScrollArea className="finance-scroll is-capped" label="Spending pockets">
+              <p className="muted-label pockets-caption">Where your money went in {currentMonthLabel}</p>
+              <Pockets categories={byCategory} money={money} spent={spent} />
+            </ScrollArea>
+          </ScreenPanel>
+        </section>
       </div>
 
-      {compact && sheetOpen && (
+      {sheetOpen && (
         <BottomSheet onClose={closeSheet} title={editingId ? 'Edit transaction' : 'Add transaction'}>
           {error && <p className="inline-form-error" role="alert">{error}</p>}
           {transactionForm}
         </BottomSheet>
       )}
-    </div>
+    </ScreenPage>
   )
 }

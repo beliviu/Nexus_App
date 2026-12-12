@@ -9,6 +9,8 @@ export default function BottomSheet({ title, icon = null, onClose, children }) {
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog.open) dialog.showModal()
+    // showModal() focuses the first control; a field can ask to go first.
+    dialog.querySelector('[data-autofocus]')?.focus()
   }, [])
 
   return (
