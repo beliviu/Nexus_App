@@ -3,6 +3,7 @@ import { ChevronLeft, CircleAlert, Gauge, History, Plus, ShieldCheck, Sparkles }
 import { useLocation, useNavigate } from 'react-router-dom'
 import AiUsageCard, { AiUsageStatus } from '../../components/ai/AiUsageCard.jsx'
 import Card from '../../components/ui/Card.jsx'
+import { ScreenPage, ScrollArea } from '../../components/layout/OneScreen.jsx'
 import useAiUsage from '../../hooks/useAiUsage.js'
 import BottomSheet from '../../components/ui/BottomSheet.jsx'
 import { useAssistant } from '../assistant/hooks/useAssistant.js'
@@ -159,7 +160,7 @@ export default function IntelligenceCenter() {
   }
 
   return (
-    <div className={`core-page module-page is-${view}`}>
+    <ScreenPage className={`core-page is-${view}`}>
       {mode === 'demo' && (
         <div className="assistant-notice" role="status">
           <CircleAlert size={16} />
@@ -177,7 +178,7 @@ export default function IntelligenceCenter() {
         </div>
       )}
 
-      <div className="core-layout">
+      <div className="screen-body core-layout">
         <aside className="core-rail">
           <Card className="assistant-history-card">
             <div className="assistant-history-heading">
@@ -272,7 +273,7 @@ export default function IntelligenceCenter() {
           />
         </Card>
 
-        <div className="core-home">
+        <ScrollArea className="core-home" label="NEXUS Core overview">
           <CoreHero attentionCount={attentionCount} core={core} mode={mode} />
           {/* The rail with the full card is hidden below 1200px. */}
           <div className="core-usage-compact">
@@ -311,7 +312,7 @@ export default function IntelligenceCenter() {
               <button className="secondary-button core-resume" onClick={showChat} type="button">Back to the open chat</button>
             )}
           </section>
-        </div>
+        </ScrollArea>
       </div>
 
       {usageOpen && (
@@ -340,6 +341,6 @@ export default function IntelligenceCenter() {
           </div>
         </BottomSheet>
       )}
-    </div>
+    </ScreenPage>
   )
 }

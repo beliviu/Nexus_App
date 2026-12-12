@@ -1269,3 +1269,30 @@
   .proposal-group-actions { width: 100%; }
   .proposal-group-actions .primary-button { flex: 1; }
 }
+
+/* ---------- Core on one screen ---------- */
+
+/* The three columns fill the height: the conversation list, the messages
+   and the Core overview each scroll on their own, so the chat composer
+   never leaves the bottom of its card. */
+@media (min-height: 34em) {
+  .core-page .core-layout { min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .core-page .core-chat { height: auto; min-height: 0; }
+  /* max-content rows: cards that clip their art would otherwise shrink to
+     nothing once the column has a fixed height. */
+  .core-page .core-home { min-height: 0; grid-auto-rows: max-content; padding: 2px 4px 8px 2px; margin: -2px -4px 0 -2px; }
+
+  .core-page .core-rail { min-height: 0; grid-template-rows: minmax(190px, 1fr) minmax(0, auto); }
+  .core-page .core-rail .ai-usage-card { position: relative; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .core-page .assistant-history-card { display: flex; min-height: 0; flex-direction: column; }
+  .core-page .assistant-history-list { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+  .core-page .assistant-messages { overscroll-behavior: contain; }
+}
+
+@media (min-height: 34em) and (max-width: 860px) {
+  .core-page .core-chat { height: auto; }
+  .core-page.is-chat .core-layout,
+  .core-page.is-core .core-layout { display: flex; flex-direction: column; }
+  .core-page .core-chat,
+  .core-page .core-home { flex: 1; }
+}
