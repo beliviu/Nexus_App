@@ -406,3 +406,9 @@
   .board-tip { width: 100%; margin-left: 0; }
   .note-details { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* A phone's top bar is full; the fullscreen switch lives on Home, and the
+   choice holds on every page. */
+@media (max-width: 860px) {
+  .topbar:not(.is-home) .fullscreen-toggle { display: none; }
+}

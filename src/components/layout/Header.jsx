@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
-import { Search, Settings, Sparkle } from 'lucide-react'
+import { Maximize, Minimize, Search, Settings, Sparkle } from 'lucide-react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import FocusButton from '../../features/focus/FocusButton.jsx'
 import NotificationMenu from '../../features/notifications/NotificationMenu.jsx'
 import SearchDialog from '../../features/search/SearchDialog.jsx'
 import WorldMenu from '../world/WorldMenu.jsx'
+import useFullscreen from '../../hooks/useFullscreen.js'
 import { getPageName } from './navigation.js'
 
 // On the home screen only the actions show, faint, like status icons.
 export default function Header({ world, onWorld, wallpaper, home = false }) {
   const location = useLocation()
   const [searching, setSearching] = useState(false)
+  const fullscreen = useFullscreen()
+  const fullscreenLabel = fullscreen.active ? 'Exit full screen' : 'Full screen'
 
   useEffect(() => {
     function handleShortcut(event) {
@@ -40,6 +43,11 @@ export default function Header({ world, onWorld, wallpaper, home = false }) {
           <span>Search</span>
           <kbd>Ctrl K</kbd>
         </button>
+        {fullscreen.supported && (
+          <button aria-label={fullscreenLabel} className="icon-button fullscreen-toggle" data-fullscreen-toggle onClick={fullscreen.toggle} title={fullscreenLabel} type="button">
+            {fullscreen.active ? <Minimize size={18} /> : <Maximize size={18} />}
+          </button>
+        )}
         <FocusButton />
         {onWorld && <WorldMenu onWorld={onWorld} wallpaper={wallpaper} world={world} />}
         <NotificationMenu />
