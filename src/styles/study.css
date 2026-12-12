@@ -1063,6 +1063,27 @@
   to { background-position: -100% 0; }
 }
 
+/* On one screen the paper is its own scroller: the back link and save
+   state sit above it, the toolbar sticks to its top, and nothing slides
+   under the see-through top bar. Short windows keep the page scroll. */
+.study-paper-inner { width: 100%; max-width: var(--study-reading); margin: 0 auto; }
+
+@media (min-height: 34em) {
+  .study-root.is-writing { display: flex; min-height: 0; flex-direction: column; }
+  .study-root.is-writing .study-studio { display: flex; max-width: none; min-height: 0; flex: 1; flex-direction: column; }
+  .study-root.is-writing .study-studio-top { width: 100%; max-width: var(--study-reading); flex-shrink: 0; margin: 0 auto 10px; }
+  .study-root.is-writing .study-paper { min-height: 0; flex: 1; margin: 0 -24px; padding: 0 24px; }
+  .study-root.is-writing .study-paper .study-toolbar-wrap { top: 0; padding-top: 0; }
+  .study-root.is-writing .study-error { flex-shrink: 0; }
+}
+
+@media (min-height: 34em) and (max-width: 860px) {
+  .study-root.is-writing .study-paper { margin: 0 -16px; padding: 0 16px; }
+  .study-root.is-writing .study-paper .study-toolbar-wrap { top: 0; padding-top: 0; }
+  /* The dock steps aside while writing, so its room goes back to the paper. */
+  body:has(.study-editor .ProseMirror-focused) .page-content { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+}
+
 /* Toolbar */
 
 .study-toolbar-wrap {

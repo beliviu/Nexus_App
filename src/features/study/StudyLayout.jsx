@@ -30,7 +30,7 @@ function StudyShell() {
   // The Studio is for writing only, so it leaves the section switch out.
   const writing = useMatch('/study/note/:noteId')
   return (
-    <div className={`study-root${writing ? ' is-writing' : ''}`}>
+    <div className={`study-root${writing ? ' is-writing screen-page' : ''}`}>
       {!writing && <StudyNav />}
       {error && (
         <p className="form-message form-message-error study-error" role="alert">

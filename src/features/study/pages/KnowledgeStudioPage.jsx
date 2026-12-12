@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, RotateCw, Sparkles } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
+import { ScrollArea } from '../../../components/layout/OneScreen.jsx'
 import { useStudy } from '../hooks/StudyContext.jsx'
 import useNoteEditor from '../hooks/useNoteEditor.js'
 import useNoteSummary from '../hooks/useNoteSummary.js'
@@ -23,7 +24,10 @@ function StudioFrame({ back, status, lastSavedAt, actions = null, children }) {
           {status && <SaveStatus lastSavedAt={lastSavedAt} status={status} />}
         </span>
       </div>
-      {children}
+      {/* Only the paper scrolls; the bar above and the sticky toolbar stay put. */}
+      <ScrollArea className="study-paper">
+        <div className="study-paper-inner">{children}</div>
+      </ScrollArea>
     </article>
   )
 }
