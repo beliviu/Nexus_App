@@ -60,7 +60,7 @@ export default function CourseCard({ course, stats }) {
       className={`study-course-card study-book ${toneClass(course.color)}${opening ? ' is-opening' : ''}`}
       data-pattern={hash % 6}
       onClick={open}
-      style={{ '--lift': `${[0, 8, 14][(hash >> 3) % 3]}px` }}
+      style={{ '--lift': `${[0, 8, 14][(hash >>> 3) % 3]}px` }}
       to={path}
     >
       <span aria-hidden="true" className="study-book-pages">

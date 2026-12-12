@@ -29,8 +29,13 @@ function StudyShell() {
   const { error, clearError } = useStudy()
   // The Studio is for writing only, so it leaves the section switch out.
   const writing = useMatch('/study/note/:noteId')
+  const home = useMatch('/study')
+  const course = useMatch('/study/course/:courseId')
+  // Home, a course and the Studio fit one screen; the Tree and the Palace
+  // already size their own canvas to the window.
+  const fits = writing || home || course
   return (
-    <div className={`study-root${writing ? ' is-writing screen-page' : ''}`}>
+    <div className={`study-root${writing ? ' is-writing' : ''}${fits ? ' screen-page' : ''}`}>
       {!writing && <StudyNav />}
       {error && (
         <p className="form-message form-message-error study-error" role="alert">

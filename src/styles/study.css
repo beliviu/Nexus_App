@@ -1723,3 +1723,78 @@
   .study-save svg,
   .study-editor-loading span { animation: none; transition: none; }
 }
+
+/* ---------- Home and course on one screen ---------- */
+
+@media (min-height: 34em) {
+  .study-root.screen-page { display: flex; min-height: 0; flex-direction: column; }
+  .study-root.screen-page:not(.is-writing) .study-bar { flex-shrink: 0; margin-bottom: 14px; }
+
+  /* Home: greeting, the course you were in, one shelf of books, then the
+     recent notes, which scroll inside their panel. */
+  .study-home.screen-body { display: flex; min-height: 0; flex-direction: column; }
+  .study-home .study-greeting { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+  .study-home .study-greeting h1 { font-size: 24px; }
+  .study-home .study-greeting p { margin: 0; font-size: 14px; }
+  .study-home .study-continue { flex-shrink: 0; margin-top: 14px; padding: 16px 20px; }
+  .study-home .study-continue-title { font-size: 19px; }
+  .study-home .study-continue-preview { -webkit-line-clamp: 1; }
+  .study-home > .study-section { flex-shrink: 0; margin-top: 16px; }
+  .study-home .study-section-head { margin-bottom: 4px; }
+
+  /* One shelf that scrolls sideways when there are more books than room. */
+  .study-course-grid.is-shelf {
+    grid-auto-columns: 170px;
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    margin: 0 -12px;
+    padding: 6px 12px 16px;
+    scrollbar-width: thin;
+  }
+
+  .study-course-grid.is-shelf .study-course-card { height: calc(186px + var(--lift, 0px)); }
+
+  .study-home .study-home-split { min-height: 0; flex: 1; align-items: stretch; margin-top: 10px; }
+  .study-home .study-home-split .study-panel { display: flex; min-height: 0; flex-direction: column; padding-bottom: 8px; }
+  .study-recent-scroll { min-height: 0; flex: 1; margin: 0 -8px; padding: 0 8px; }
+  .study-home .study-growth { align-self: start; }
+
+  /* Course: the course card on the left, its notes on the right. */
+  .study-course-page.screen-body { display: grid; max-width: none; min-height: 0; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 22px; }
+  .study-course-side { display: flex; min-height: 0; flex-direction: column; align-items: flex-start; overflow-y: auto; }
+  .study-course-side .study-course-head { width: 100%; grid-template-columns: minmax(0, 1fr); margin: 10px 0 0; padding: 20px; }
+  .study-course-side .study-course-actions { flex-wrap: wrap; grid-column: auto; }
+  .study-course-notes { display: flex; min-height: 0; flex-direction: column; }
+  .study-course-notes .study-notes-head { flex-shrink: 0; margin-top: 0; }
+  .study-course-scroll { min-height: 0; flex: 1; margin: 0 -10px; padding: 0 10px 12px; }
+}
+
+@media (min-height: 34em) and (max-width: 899px) {
+  .study-course-page.screen-body { display: flex; flex-direction: column; gap: 12px; }
+  .study-course-side { flex-shrink: 0; overflow: visible; }
+  .study-course-side .study-course-head { grid-template-columns: auto minmax(0, 1fr); padding: 16px; }
+  .study-course-side .study-course-actions { grid-column: 1 / -1; }
+  .study-course-notes { min-height: 260px; flex: 1; }
+}
+
+@media (min-height: 34em) and (max-width: 860px) {
+  .study-root.screen-page:not(.is-writing) .study-bar { margin-bottom: 10px; }
+  .study-home .study-greeting p { display: none; }
+  .study-home .study-continue { margin-top: 10px; padding: 14px 16px; }
+  .study-home .study-continue-preview { display: none; }
+  .study-course-grid.is-shelf { grid-auto-columns: 146px; gap: 14px; }
+  .study-course-grid.is-shelf { padding-bottom: 12px; }
+  .study-course-grid.is-shelf .study-course-card { height: calc(156px + var(--lift, 0px)); }
+  .study-home .study-home-split { grid-template-columns: minmax(0, 1fr); }
+  .study-home .study-home-split .study-panel { min-height: 150px; }
+  .study-home .study-growth { display: none; }
+  .study-course-side .study-course-head p:not(.study-course-stats) { display: none; }
+}
+
+/* Two buttons and the menu share one row on a phone without pushing past it. */
+@media (max-width: 560px) {
+  .study-course-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .study-course-actions :is(.primary-button, .secondary-button) { min-width: 0; padding: 0 10px; white-space: nowrap; }
+}

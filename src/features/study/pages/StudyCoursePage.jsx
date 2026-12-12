@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Archive, ArchiveRestore, ArrowLeft, FolderPlus, Network, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ScrollArea } from '../../../components/layout/OneScreen.jsx'
 import { useStudy } from '../hooks/StudyContext.jsx'
 import useCourseNotes from '../hooks/useCourseNotes.js'
 import ActionMenu from '../components/ActionMenu.jsx'
@@ -87,7 +88,8 @@ export default function StudyCoursePage() {
       .reduce((sum, child) => sum + (notesByTopic.get(child.id)?.length ?? 0), 0)
 
   return (
-    <div className={`study-course-page ${toneClass(course.color)}`}>
+    <div className={`study-course-page screen-body ${toneClass(course.color)}`}>
+      <div className="study-course-side">
       <Link className="study-back" to="/study"><ArrowLeft size={16} aria-hidden="true" /> Study home</Link>
 
       <header className="study-course-head">
@@ -120,16 +122,19 @@ export default function StudyCoursePage() {
           />
         </div>
       </header>
+      </div>
 
+      <section aria-labelledby="study-notes-title" className="study-course-notes">
       {(actionError || notesError) && <p className="form-message form-message-error" role="alert">{actionError || notesError}</p>}
 
       <div className="study-section-head study-notes-head">
-        <h2>Notes</h2>
+        <h2 id="study-notes-title">Notes</h2>
         <button className="study-ghost-button" onClick={() => setSheet({ kind: 'newTopic' })} type="button">
           <FolderPlus size={16} /> New topic
         </button>
       </div>
 
+      <ScrollArea className="study-course-scroll is-capped" label="Course notes">
       {notesLoading ? (
         <p className="empty-copy" role="status">Loading notes…</p>
       ) : !notes.length && !tree.length ? (
@@ -162,6 +167,8 @@ export default function StudyCoursePage() {
           )}
         </div>
       )}
+      </ScrollArea>
+      </section>
 
       {sheet?.kind === 'editCourse' && (
         <CourseDialog course={course} onClose={close} onSave={(input) => study.updateCourse(course.id, input)} />

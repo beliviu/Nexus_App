@@ -8,6 +8,7 @@ import CourseCard from '../components/CourseCard.jsx'
 import CourseDialog from '../components/CourseDialog.jsx'
 import { ContinueCard, KnowledgeGrowth, RecentNotes, StudyWelcome } from '../components/HomePieces.jsx'
 import { greeting, motivation } from '../components/studyFormat.js'
+import { ScrollArea } from '../../../components/layout/OneScreen.jsx'
 
 function firstName(user) {
   const name = user?.user_metadata?.display_name || user?.email?.split('@')[0] || ''
@@ -59,7 +60,7 @@ export default function StudyHome() {
   const name = firstName(user)
 
   return (
-    <div className="study-home">
+    <div className="study-home screen-body">
       <header className="study-greeting">
         <h1>{greeting()}{name ? `, ${name}` : ''}</h1>
         <p>{motivation()}</p>
@@ -75,7 +76,7 @@ export default function StudyHome() {
           </button>
         </div>
         {active.length ? (
-          <div className="study-course-grid">
+          <div className="study-course-grid is-shelf">
             {active.map((course) => <CourseCard course={course} key={course.id} stats={stats[course.id]} />)}
           </div>
         ) : (
@@ -106,7 +107,9 @@ export default function StudyHome() {
             <div className="study-section-head">
               <h2 id="study-recent-title">Recently edited</h2>
             </div>
-            <RecentNotes courseById={courseById} notes={others.slice(0, 5)} />
+            <ScrollArea className="study-recent-scroll" label="Recently edited notes">
+              <RecentNotes courseById={courseById} notes={others.slice(0, 5)} />
+            </ScrollArea>
           </section>
         )}
         <KnowledgeGrowth {...growth} />
