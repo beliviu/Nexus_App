@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useOutletContext } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext.jsx'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
 import { formatClock, getLocalDateKey } from '../../../lib/dateUtils.js'
@@ -33,6 +34,7 @@ export default function DashboardPage() {
     saveHabitLog,
   } = useProductivity()
   const { user } = useAuth()
+  const { world } = useOutletContext() ?? {}
   const today = getLocalDateKey()
   const name = user?.user_metadata?.display_name || user?.email?.split('@')[0] || ''
 
@@ -72,8 +74,8 @@ export default function DashboardPage() {
   if (loading) return <div className="page-loading" role="status">Loading your day…</div>
 
   return (
-    <div className="dashboard-page">
-      <HeroHeader name={name} focusTask={focusTask} />
+    <div className={`dashboard-page${world && world !== 'classic' ? ' is-horizon' : ''}`}>
+      <HeroHeader focusTask={focusTask} name={name} world={world} />
       <button className="capture-bar" onClick={openCapture} type="button">
         <Zap size={18} />
         <span>Quick capture: “besok jam 9 rapat, jajan 25rb”</span>

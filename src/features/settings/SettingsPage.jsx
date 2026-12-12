@@ -1,8 +1,10 @@
 import { useEffect } from 'react'
-import { BellRing, Moon, Palette, Settings, Sun, Timer, UserRound } from 'lucide-react'
+import { BellRing, Check, Moon, Palette, Settings, Sun, Timer, UserRound } from 'lucide-react'
 import { useLocation, useOutletContext } from 'react-router-dom'
 import SceneGrid from '../../components/scenery/SceneGrid.jsx'
 import useScene from '../../components/scenery/useScene.js'
+import WorldScene from '../../components/world/WorldScene.jsx'
+import { worlds } from '../../components/world/worlds.js'
 import Card from '../../components/ui/Card.jsx'
 import AccountPanel from './AccountPanel.jsx'
 import ReminderPanel from './ReminderPanel.jsx'
@@ -20,7 +22,7 @@ function Section({ id, icon: Icon, title, children }) {
 }
 
 export default function SettingsPage() {
-  const { theme, setTheme, onSignOut } = useOutletContext()
+  const { theme, setTheme, world, setWorld, onSignOut } = useOutletContext()
   const [scene, setScene] = useScene()
   const location = useLocation()
 
@@ -44,14 +46,26 @@ export default function SettingsPage() {
       <div className="module-grid">
         <div className="module-column">
           <Section icon={Palette} id="appearance" title="Appearance">
-            <span className="settings-label">Theme</span>
-            <div className="segmented" role="radiogroup" aria-label="Color theme">
-              <button aria-checked={theme === 'light'} onClick={() => setTheme('light')} role="radio" type="button"><Sun size={15} /> Light</button>
-              <button aria-checked={theme === 'dark'} onClick={() => setTheme('dark')} role="radio" type="button"><Moon size={15} /> Dark</button>
+            <span className="settings-label">World</span>
+            <div className="world-grid" role="radiogroup" aria-label="World">
+              {worlds.map((item) => (
+                <button aria-checked={world === item.id} className="world-option" key={item.id} onClick={() => setWorld(item.id)} role="radio" type="button">
+                  <span className={`world-preview${item.id === 'classic' ? ' is-classic' : ''}`}>
+                    {item.id !== 'classic' && <WorldScene world={item.id} />}
+                  </span>
+                  <span className="world-option-name">{item.label}{world === item.id && <Check size={14} />}</span>
+                </button>
+              ))}
             </div>
+            <span className="settings-label">Classic theme</span>
+            <div className="segmented" role="radiogroup" aria-label="Classic color theme">
+              <button aria-checked={world === 'classic' && theme === 'light'} onClick={() => { setTheme('light'); setWorld('classic') }} role="radio" type="button"><Sun size={15} /> Light</button>
+              <button aria-checked={world === 'classic' && theme === 'dark'} onClick={() => { setTheme('dark'); setWorld('classic') }} role="radio" type="button"><Moon size={15} /> Dark</button>
+            </div>
+            <p className="settings-note">Each world paints its own landscape behind every page. Classic keeps the plain look in light or dark.</p>
             <span className="settings-label">Scenery</span>
             <SceneGrid onChoose={setScene} scene={scene} />
-            <p className="settings-note">Used on Home, the focus timer, and sign-in. The sun and moon follow your local time.</p>
+            <p className="settings-note">Used on the Classic Home, the focus timer, and sign-in. The sun and moon follow your local time.</p>
           </Section>
           <Section icon={UserRound} id="account" title="Account">
             <AccountPanel onSignOut={onSignOut} />

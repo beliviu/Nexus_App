@@ -4,6 +4,7 @@ import BottomNavigation from './BottomNavigation.jsx'
 import Header from './Header.jsx'
 import Sidebar from './Sidebar.jsx'
 import useTheme from '../../hooks/useTheme.js'
+import WorldBackdrop from '../world/WorldBackdrop.jsx'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
 import { useProductivity } from '../../features/productivity/ProductivityContext.jsx'
 import { CaptureProvider } from '../../features/capture/CaptureContext.jsx'
@@ -22,7 +23,7 @@ function readCollapsed() {
 }
 
 export default function AppLayout() {
-  const { theme, setTheme } = useTheme()
+  const { theme, setTheme, effectiveTheme, world, setWorld } = useTheme()
   const { user, mode: authMode, signOut } = useAuth()
   const { error } = useProductivity()
   const [signOutError, setSignOutError] = useState('')
@@ -64,22 +65,23 @@ export default function AppLayout() {
     <FocusProvider>
       <CaptureProvider>
         <CompanionProvider>
+          <WorldBackdrop world={world} />
           <div className={`app-shell${collapsed ? ' sidebar-is-collapsed' : ''}`}>
             <Sidebar
               collapsed={collapsed}
               onSignOut={handleSignOut}
-              onTheme={setTheme}
+              onTheme={(next) => { setTheme(next); setWorld('classic') }}
               onToggle={() => setCollapsed((current) => !current)}
-              theme={theme}
+              theme={effectiveTheme}
               user={accountUser}
             />
             <div className="app-main">
-              <Header />
+              <Header onWorld={setWorld} world={world} />
               {(error || signOutError) && (
                 <div className="app-error-banner" role="alert">{signOutError || error}</div>
               )}
               <main className="page-content">
-                <Outlet context={{ theme, setTheme, onSignOut: handleSignOut }} />
+                <Outlet context={{ theme, setTheme, effectiveTheme, world, setWorld, onSignOut: handleSignOut }} />
               </main>
             </div>
             <BottomNavigation />

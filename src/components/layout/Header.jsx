@@ -4,9 +4,10 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import FocusButton from '../../features/focus/FocusButton.jsx'
 import NotificationMenu from '../../features/notifications/NotificationMenu.jsx'
 import SearchDialog from '../../features/search/SearchDialog.jsx'
+import WorldMenu from '../world/WorldMenu.jsx'
 import { getPageName } from './navigation.js'
 
-export default function Header() {
+export default function Header({ world, onWorld }) {
   const location = useLocation()
   const [searching, setSearching] = useState(false)
 
@@ -39,6 +40,7 @@ export default function Header() {
           <kbd>Ctrl K</kbd>
         </button>
         <FocusButton />
+        {onWorld && <WorldMenu onWorld={onWorld} world={world} />}
         <NotificationMenu />
         <NavLink className="icon-button" to="/settings" aria-label="Settings" title="Settings">
           <Settings size={18} />

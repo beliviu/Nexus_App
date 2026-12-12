@@ -16,6 +16,7 @@ import './styles/study.css'
 import './styles/study-tree.css'
 import './styles/study-library.css'
 import './styles/ai-usage.css'
+import './styles/worlds.css'
 import { registerServiceWorker } from './services/push/push.js'
 
 registerServiceWorker()

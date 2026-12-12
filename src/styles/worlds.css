@@ -1,0 +1,381 @@
+/* ============================================================
+   NEXUS worlds: a colour theme plus a landscape behind the app.
+   Every world except Classic sits on the dark tokens and then
+   replaces them here. Panels are translucent so the scene shows
+   through; only the sidebar, top bar and bottom bar blur, which
+   keeps scrolling smooth on phones.
+   ============================================================ */
+
+:root[data-world="lake"] {
+  --bg: #161d2b;
+  --surface: rgb(24 32 48 / 80%);
+  --surface-solid: #1b2333;
+  --surface-2: rgb(44 54 74 / 72%);
+  --surface-3: rgb(60 72 96 / 72%);
+  --accent: #86d6c4;
+  --accent-strong: #a8e8da;
+  --accent-soft: rgb(134 214 196 / 15%);
+  --on-accent: #0e2420;
+  --world-chrome: rgb(22 28 46 / 52%);
+}
+
+:root[data-world="lunar"] {
+  --bg: #0b0e15;
+  --surface: rgb(18 23 33 / 82%);
+  --surface-solid: #141924;
+  --surface-2: rgb(36 43 58 / 74%);
+  --surface-3: rgb(52 60 78 / 74%);
+  --accent: #a9c4ea;
+  --accent-strong: #c4d7f2;
+  --accent-soft: rgb(169 196 234 / 14%);
+  --on-accent: #0d1626;
+  --world-chrome: rgb(10 13 20 / 55%);
+}
+
+:root[data-world="meadow"] {
+  --bg: #18212f;
+  --surface: rgb(26 36 46 / 80%);
+  --surface-solid: #1d2834;
+  --surface-2: rgb(44 58 68 / 72%);
+  --surface-3: rgb(60 76 86 / 72%);
+  --accent: #9fd4a8;
+  --accent-strong: #bde5c3;
+  --accent-soft: rgb(159 212 168 / 15%);
+  --on-accent: #10251a;
+  --world-chrome: rgb(22 32 44 / 52%);
+}
+
+:root[data-world="aurora"] {
+  --bg: #070e1c;
+  --surface: rgb(11 21 40 / 80%);
+  --surface-solid: #0d182c;
+  --surface-2: rgb(26 40 66 / 74%);
+  --surface-3: rgb(40 56 86 / 74%);
+  --accent: #7cc8ff;
+  --accent-strong: #a6dbff;
+  --accent-soft: rgb(124 200 255 / 14%);
+  --on-accent: #06182b;
+  --sage: #5fd8ae;
+  --world-chrome: rgb(5 10 24 / 55%);
+}
+
+:root[data-world="dusk"] {
+  --bg: #150f24;
+  --surface: rgb(30 21 47 / 80%);
+  --surface-solid: #21182f;
+  --surface-2: rgb(50 38 72 / 72%);
+  --surface-3: rgb(66 52 92 / 72%);
+  --accent: #c9b4ff;
+  --accent-strong: #ddd0ff;
+  --accent-soft: rgb(201 180 255 / 15%);
+  --on-accent: #1d1433;
+  --world-chrome: rgb(22 15 38 / 52%);
+}
+
+/* Shared by every scenic world. */
+:root[data-world]:not([data-world="classic"]) {
+  --border: rgb(255 255 255 / 9%);
+  --border-strong: rgb(255 255 255 / 17%);
+  --text: #f0f2f7;
+  --text-2: #bcc3d1;
+  --text-3: #8f97a8;
+  --sidebar-bg: var(--world-chrome);
+  --sidebar-text: #c3c9d6;
+  --sidebar-accent: var(--accent);
+  --sidebar-hover: rgb(255 255 255 / 6%);
+  --sidebar-active: rgb(255 255 255 / 11%);
+  --chart-track: rgb(255 255 255 / 8%);
+  --shadow: 0 1px 2px rgb(0 0 0 / 18%), 0 10px 30px rgb(0 0 0 / 18%);
+}
+
+/* ---------- The landscape ---------- */
+
+.world-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.world-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: world-in .9s var(--ease) both;
+}
+
+.world-scene.is-leaving { animation: world-out .9s var(--ease) both; }
+
+@keyframes world-in { from { opacity: 0; transform: scale(1.03); } }
+@keyframes world-out { to { opacity: 0; } }
+
+/* Darkens the scene so panels and text stay readable; Home lets more through. */
+.world-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(4 6 14 / 42%) 0%, rgb(4 6 14 / 30%) 45%, rgb(4 6 14 / 58%) 100%);
+  transition: background .6s var(--ease);
+}
+
+body:has(.dashboard-page.is-horizon) .world-scrim {
+  background: linear-gradient(180deg, rgb(4 6 14 / 18%) 0%, rgb(4 6 14 / 6%) 40%, rgb(4 6 14 / 46%) 100%);
+}
+
+:root[data-world]:not([data-world="classic"]) body { background: transparent; }
+
+:root[data-world]:not([data-world="classic"]) .app-shell {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- Glass chrome ---------- */
+
+:root[data-world]:not([data-world="classic"]) .sidebar {
+  border-right: 1px solid var(--border);
+  backdrop-filter: blur(20px) saturate(1.3);
+}
+
+:root[data-world]:not([data-world="classic"]) .topbar {
+  border-bottom-color: transparent;
+  background: linear-gradient(180deg, rgb(4 6 14 / 38%), rgb(4 6 14 / 0%));
+  backdrop-filter: none;
+}
+
+@media (min-width: 861px) {
+  :root[data-world]:not([data-world="classic"]) .search-trigger {
+    border-color: var(--border);
+    background: rgb(255 255 255 / 7%);
+    backdrop-filter: blur(12px);
+  }
+}
+
+:root[data-world]:not([data-world="classic"]) .bottom-navigation {
+  border-top-color: var(--border);
+  background: var(--world-chrome);
+  backdrop-filter: blur(20px) saturate(1.3);
+}
+
+/* Menus and dialogs float over moving content, so they stay solid. */
+:root[data-world]:not([data-world="classic"]) :is(
+  .sheet-dialog, .search-dialog, .notification-panel, .companion-menu, .companion-dialog,
+  .account-menu, .board-add-menu, .study-menu-list, .tree-more-panel, .world-menu-panel
+) {
+  background: var(--surface-solid);
+}
+
+:root[data-world]:not([data-world="classic"]) .module-heading :is(h1, p),
+:root[data-world]:not([data-world="classic"]) .breadcrumb {
+  text-shadow: 0 1px 14px rgb(0 0 0 / 40%);
+}
+
+/* ---------- Home as a lock screen ---------- */
+
+.horizon-hero {
+  position: relative;
+  display: grid;
+  min-height: clamp(400px, calc(100dvh - 210px), 680px);
+  align-content: center;
+  justify-items: center;
+  margin: -12px 0 18px;
+  padding: 12px 8px 64px;
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 2px 30px rgb(0 0 0 / 35%);
+}
+
+.horizon-date {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  opacity: .88;
+}
+
+.horizon-clock {
+  margin: 2px 0 10px;
+  font-size: clamp(92px, 27vw, 176px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 200;
+  letter-spacing: -0.05em;
+  line-height: .92;
+  animation: horizon-clock 1.2s var(--ease) both;
+}
+
+.horizon-clock small {
+  margin-left: .25em;
+  font-size: .15em;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+
+@keyframes horizon-clock {
+  from { opacity: 0; letter-spacing: 0; filter: blur(6px); }
+}
+
+.horizon-greeting {
+  font-size: clamp(21px, 5.4vw, 30px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.horizon-focus {
+  display: grid;
+  max-width: min(100%, 440px);
+  gap: 1px;
+  margin-top: 26px;
+  padding: 10px 22px 11px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 18px;
+  background: rgb(255 255 255 / 10%);
+  backdrop-filter: blur(12px);
+  text-shadow: none;
+  transition: background .2s var(--ease), border-color .2s var(--ease);
+}
+
+.horizon-focus:hover { border-color: rgb(255 255 255 / 30%); background: rgb(255 255 255 / 15%); }
+.horizon-focus small { font-size: 12.5px; font-weight: 600; opacity: .72; }
+.horizon-focus span {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.horizon-reflection {
+  position: absolute;
+  right: 0;
+  bottom: 18px;
+  left: 0;
+  max-width: 40ch;
+  margin: 0 auto;
+  font-size: 13.5px;
+  font-style: italic;
+  opacity: .72;
+}
+
+/* The rest of Home sits lower, on glass. */
+.dashboard-page.is-horizon .capture-bar {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+/* ---------- World switcher in the top bar ---------- */
+
+.world-menu { position: relative; }
+
+.world-menu-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 40;
+  display: grid;
+  width: 270px;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lifted);
+  animation: rise .2s var(--ease) both;
+}
+
+.world-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.world-menu-item:hover,
+.world-menu-item[aria-checked="true"] { background: var(--surface-2); }
+.world-menu-item > span:nth-child(2) { display: grid; min-width: 0; flex: 1; line-height: 1.3; }
+.world-menu-item strong { font-size: 14px; font-weight: 600; }
+.world-menu-item small { overflow: hidden; color: var(--text-3); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.world-menu-item > svg { flex-shrink: 0; color: var(--accent); }
+
+.world-swatch {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 10px;
+  background: linear-gradient(160deg, var(--a) 0 45%, var(--b) 45% 62%, var(--c) 62%);
+}
+
+/* ---------- World picker in Settings ---------- */
+
+.world-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.world-option {
+  display: grid;
+  gap: 6px;
+  padding: 0 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+}
+
+.world-option[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
+.world-preview {
+  position: relative;
+  display: block;
+  height: 84px;
+  overflow: hidden;
+}
+
+.world-preview .world-scene { animation: none; }
+.world-preview.is-classic { background: linear-gradient(160deg, #f6f5f2 0 50%, #262433 50%); }
+
+.world-option-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.world-option-name svg { color: var(--accent); }
+
+@media (max-width: 860px) {
+  .horizon-hero {
+    min-height: clamp(380px, calc(100dvh - 200px), 640px);
+    margin-top: -8px;
+  }
+
+  .horizon-reflection { bottom: 14px; padding: 0 16px; font-size: 13px; }
+  .world-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .world-menu-panel { position: fixed; top: calc(58px + env(safe-area-inset-top)); right: 12px; left: 12px; width: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .world-scene,
+  .world-scene.is-leaving,
+  .horizon-clock { animation: none; }
+  .world-scene.is-leaving { display: none; }
+}
+
+/* On a wide screen the clock sits mid-scene, so the moon moves aside. */
+@media (min-width: 861px) {
+  .world-backdrop .world-body { transform: translate(300px, -30px); }
+  .world-backdrop .world-body-x { transform: translateX(300px); }
+}
+
+:root[data-world]:not([data-world="classic"]) .topbar { border-bottom: 0; box-shadow: none; }
