@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useRef } from 'react'
 
 // The one-screen frame. A page wrapped in <ScreenPage> fits the window on
 // tablets and desktops: the page itself stops scrolling and long lists
@@ -94,4 +94,29 @@ export function ScreenPanel({ idBase, id, value, className = '', children }) {
 // A stable id prefix for a tab group.
 export function useTabsId(name) {
   return `${name}-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+}
+
+// Horizontal swipe on touch screens: returns handlers for the element that
+// should react. A mostly sideways flick of 50px or more counts; vertical
+// scrolling inside the element is left alone.
+export function useSwipe({ onPrev, onNext }) {
+  const start = useRef(null)
+  return {
+    onPointerDown(event) {
+      if (event.pointerType === 'mouse') return
+      start.current = { x: event.clientX, y: event.clientY }
+    },
+    onPointerUp(event) {
+      if (!start.current) return
+      const dx = event.clientX - start.current.x
+      const dy = event.clientY - start.current.y
+      start.current = null
+      if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return
+      if (dx < 0) onNext?.()
+      else onPrev?.()
+    },
+    onPointerCancel() {
+      start.current = null
+    },
+  }
 }

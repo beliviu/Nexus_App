@@ -65,3 +65,103 @@
   .review-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .review-grid dd { font-size: 18px; }
 }
+
+/* ---------- Analytics on one screen ---------- */
+
+/* The numbers stay in view; the charts page through one at a time. */
+.analytics-summary {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+.analytics-stat {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 1px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.analytics-stat dt { overflow: hidden; color: var(--text-3); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+
+.analytics-stat dd {
+  overflow: hidden;
+  margin: 0;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.analytics-stat .review-delta { color: var(--text-3); font-size: 12px; font-weight: 500; }
+.analytics-stat.is-warning dd:not(.review-delta) { color: var(--warn); }
+
+.analytics-pager { min-height: 0; }
+
+.analytics-pager-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.analytics-pager-title { display: grid; min-width: 0; flex: 1; gap: 1px; }
+.analytics-pager-title h2 { overflow: hidden; font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.analytics-pager-bar .icon-button { width: 40px; height: 40px; border: 1px solid var(--border); }
+
+.analytics-dots { align-self: center; margin-bottom: 14px; }
+.analytics-dots .screen-tab { flex: none; height: 32px; padding: 0 14px; font-size: 13px; }
+
+.analytics-slide-body { flex: 1; padding: 0 2px 4px; }
+.analytics-slide .review-suggestions { margin-top: 4px; }
+.analytics-slide .meter-row + .meter-row { margin-top: 16px; }
+.analytics-slide .column-chart-track { height: clamp(120px, calc(100dvh - 520px), 300px); }
+
+@media (max-width: 1100px) {
+  .analytics-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 860px) {
+  .analytics-summary { gap: 8px; margin-bottom: 10px; }
+  .analytics-stat { padding: 8px 10px; border-radius: 12px; }
+  .analytics-stat dt { font-size: 11.5px; }
+  .analytics-stat dd { font-size: 15px; }
+  .analytics-stat .review-delta { font-size: 11.5px; }
+  .analytics-pager-bar .icon-button { width: 44px; height: 44px; }
+  .analytics-pager-summary { display: none; }
+
+  /* Dots stand in for the names; each keeps a 44px tap target. */
+  .analytics-dots { gap: 0; padding: 0; background: none; }
+  .analytics-dots .screen-tab { width: 44px; height: 32px; padding: 0; background: none; box-shadow: none; }
+
+  .analytics-dots .screen-tab span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .analytics-dots .screen-tab::before {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--border-strong);
+    content: "";
+    transition: width .2s var(--ease), background .2s var(--ease);
+  }
+
+  .analytics-dots .screen-tab[aria-selected="true"][role] { background: none; box-shadow: none; }
+  .analytics-dots .screen-tab[aria-selected="true"]::before { width: 22px; border-radius: 999px; background: var(--accent-strong); }
+  .analytics-slide .column-chart-track { height: clamp(110px, calc(100dvh - 560px), 240px); }
+}

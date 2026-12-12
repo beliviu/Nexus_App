@@ -181,7 +181,7 @@
 .screen-tab[aria-selected="true"] svg { color: var(--accent-strong); }
 .screen-tab[aria-selected="true"] small { background: var(--accent-soft); color: var(--accent-strong); }
 
-:root[data-world]:not([data-world="classic"]) .screen-tab[aria-selected="true"] {
+:root:where([data-world]:not([data-world="classic"])) .screen-tab[aria-selected="true"] {
   background: rgb(255 255 255 / 12%);
 }
 
@@ -241,4 +241,15 @@
 :root[data-world]:not([data-world="classic"]) .topbar {
   background: linear-gradient(180deg, rgb(8 11 22 / 46%), rgb(8 11 22 / 18%));
   backdrop-filter: blur(12px) saturate(1.15);
+}
+
+/* Areas that page sideways with a swipe keep vertical scrolling native. */
+.is-swipeable { touch-action: pan-y; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .screen-panel.is-sliding:not([hidden]) { animation: screen-slide .28s var(--ease) both; }
+}
+
+@keyframes screen-slide {
+  from { opacity: 0; transform: translateX(14px); }
 }
