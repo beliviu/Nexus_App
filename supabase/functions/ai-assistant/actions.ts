@@ -28,7 +28,7 @@ export type ProposedAction = CreateAction
     data: RecordData;
   };
 
-const maxActions = 10;
+export const maxActions = 30;
 const maxRepeatWeeks = 16;
 const localDateTimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -416,22 +416,46 @@ function toAction(name: string, args: Record<string, unknown>): ProposedAction |
   return null;
 }
 
+export type ParsedActions = {
+  actions: ProposedAction[];
+  // Valid proposals past the cap, so the reply can say they were left out.
+  dropped: number;
+  // Function calls that could not become a safe proposal (missing or bad detail).
+  invalid: number;
+};
+
+type ActionPart = { functionCall?: { name?: string; args?: Record<string, unknown> } };
+
+export function parseActionsDetailed(
+  parts: ActionPart[],
+  targets: ActionTarget[] = [],
+  allowedFunctions?: ReadonlySet<string>,
+): ParsedActions {
+  const valid: ProposedAction[] = [];
+  let invalid = 0;
+  for (const part of parts) {
+    const name = part.functionCall?.name;
+    if (!name || !name.startsWith("propose_") || (allowedFunctions && !allowedFunctions.has(name))) continue;
+    const args = part.functionCall?.args ?? {};
+    const action = name.startsWith("propose_update") || name.startsWith("propose_delete")
+      ? toControlledAction(name, args, targets)
+      : toAction(name, args);
+    if (action) valid.push(action);
+    else invalid += 1;
+  }
+  return {
+    actions: valid.slice(0, maxActions),
+    dropped: Math.max(0, valid.length - maxActions),
+    invalid,
+  };
+}
+
 export function parseActions(
-  parts: Array<{ functionCall?: { name?: string; args?: Record<string, unknown> } }>,
+  parts: ActionPart[],
   targets: ActionTarget[] = [],
   allowedFunctions?: ReadonlySet<string>,
 ) {
-  return parts
-    .map((part) => {
-      const name = part.functionCall?.name;
-      if (!name || (allowedFunctions && !allowedFunctions.has(name))) return null;
-      const args = part.functionCall?.args ?? {};
-      return name.startsWith("propose_update") || name.startsWith("propose_delete")
-        ? toControlledAction(name, args, targets)
-        : toAction(name, args);
-    })
-    .filter((action): action is ProposedAction => action !== null)
-    .slice(0, maxActions);
+  return parseActionsDetailed(parts, targets, allowedFunctions).actions;
 }
 
 // Saved with the reply so the conversation still makes sense after a reload.

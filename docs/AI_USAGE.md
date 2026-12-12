@@ -75,7 +75,7 @@ Set the following in Supabase Edge Function secrets:
 
 - `GEMINI_API_KEY` — secret from Google AI Studio.
 - `GEMINI_MODEL` — the current model ID from AI Studio.
-- `GEMINI_MAX_OUTPUT_TOKENS` — optional; defaults to `512`, capped at `2048`.
+- `GEMINI_MAX_OUTPUT_TOKENS` — optional; defaults to `512`, capped at `8192`. Chats always get at least 2048 tokens and create or planning requests at least 4096, because thinking tokens count against the limit. The function also keeps Gemini 2.5 and 3 thinking small. One reply can propose up to 30 cards.
 - `APP_ORIGIN` — optional production origin for CORS; leave unset while testing locally.
 
 The Supabase runtime provides `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. Do not expose or paste the service-role key or Gemini API key into frontend variables, source files, commits, or chat.
