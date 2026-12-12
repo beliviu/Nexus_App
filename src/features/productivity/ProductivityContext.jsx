@@ -1,8 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../auth/AuthContext.jsx'
+import { isNetworkError, isOffline, readOffline, saveOffline } from '../../services/offline/cache.js'
 import * as repository from '../../services/productivity/repository.js'
 
 const ProductivityContext = createContext(null)
+
+// Once per visit, after the first successful load: save the study notes too.
+let studyCopied = false
+function keepStudyCopy() {
+  if (studyCopied) return
+  studyCopied = true
+  import('../study/services/offlineCopy.js')
+    .then((copy) => copy.saveStudyCopy())
+    .catch(() => { studyCopied = false })
+}
 const emptyData = { tasks: [], schedules: [], habits: [], habit_logs: [], goals: [], notes: [], transactions: [] }
 
 export function ProductivityProvider({ children }) {
@@ -35,14 +46,26 @@ export function ProductivityProvider({ children }) {
 
     if (!quiet) setLoading(true)
     setError('')
+    // Show the saved copy at once, then replace it with what the server says.
+    const saved = mode === 'configured' ? await readOffline('productivity') : undefined
+    if (currentRequestId !== requestId.current) return
+    if (saved && !quiet) {
+      setData({ ...emptyData, ...saved })
+      setLoading(false)
+    }
     try {
+      if (saved && isOffline()) return
       const { warning = '', ...nextData } = await repository.loadProductivityData(requestedUserId)
       if (currentRequestId === requestId.current) {
         setData({ ...emptyData, ...nextData })
         setError(warning)
+        if (mode === 'configured') {
+          if (!warning) saveOffline('productivity', nextData)
+          keepStudyCopy()
+        }
       }
     } catch (loadError) {
-      if (currentRequestId === requestId.current) setError(loadError.message)
+      if (currentRequestId === requestId.current && !(saved && isNetworkError(loadError))) setError(loadError.message)
     } finally {
       if (!quiet && currentRequestId === requestId.current) setLoading(false)
     }
@@ -56,6 +79,9 @@ export function ProductivityProvider({ children }) {
     setError('')
     setSaving(true)
     try {
+      if (mode === 'configured' && isOffline()) {
+        throw new Error('You are offline. Changes need a connection.')
+      }
       const result = await mutation(user?.id)
       await refresh({ quiet: true })
       return result
@@ -65,7 +91,7 @@ export function ProductivityProvider({ children }) {
     } finally {
       setSaving(false)
     }
-  }, [refresh, user])
+  }, [mode, refresh, user])
 
   const actions = useMemo(() => ({
     createTask: (input) => runMutation((userId) => repository.createTask(input, userId)),

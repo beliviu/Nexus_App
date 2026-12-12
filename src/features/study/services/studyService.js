@@ -1,6 +1,7 @@
 // Courses, topics and notes. Every call goes through the signed-in user's
 // Supabase session, so row-level security is the access check.
 
+import { readOffline, readThrough, removeOffline, saveOffline } from '../../../services/offline/cache.js'
 import { emptyDoc } from '../utils/noteText.js'
 import { raise, requireUser, StudyError, studyDb } from './studyClient.js'
 import {
@@ -14,7 +15,7 @@ const noteListColumns = 'id,course_id,topic_id,title,preview,version,created_at,
 
 // ---------- Courses ----------
 
-export async function listCourses() {
+export const listCourses = () => readThrough('study:courses', async () => {
   const db = await studyDb()
   const { data, error } = await db
     .from('study_courses')
@@ -24,7 +25,7 @@ export async function listCourses() {
     .limit(200)
   raise(error, 'Loading courses')
   return data ?? []
-}
+})
 
 export async function createCourse(userId, input) {
   requireUser(userId)
@@ -59,7 +60,7 @@ export async function removeCourse(id) {
 
 // ---------- Topics ----------
 
-export async function listTopics() {
+export const listTopics = () => readThrough('study:topics', async () => {
   const db = await studyDb()
   const { data, error } = await db
     .from('study_topics')
@@ -69,7 +70,7 @@ export async function listTopics() {
     .limit(2000)
   raise(error, 'Loading topics')
   return data ?? []
-}
+})
 
 export async function createTopic(userId, courseId, input) {
   requireUser(userId)
@@ -105,7 +106,7 @@ export async function removeTopic(id) {
 // ---------- Notes ----------
 
 // Lists never carry the full body: only a short preview.
-export async function listNotes(courseId) {
+export const listNotes = (courseId) => readThrough(`study:notes:${courseId}`, async () => {
   const db = await studyDb()
   const { data, error } = await db
     .from('study_notes')
@@ -115,9 +116,9 @@ export async function listNotes(courseId) {
     .limit(500)
   raise(error, 'Loading notes')
   return data ?? []
-}
+})
 
-export async function listRecentNotes(limit = 6) {
+export const listRecentNotes = (limit = 6) => readThrough(`study:recent:${limit}`, async () => {
   const db = await studyDb()
   const { data, error } = await db
     .from('study_notes')
@@ -126,15 +127,15 @@ export async function listRecentNotes(limit = 6) {
     .limit(limit)
   raise(error, 'Loading recent notes')
   return data ?? []
-}
+})
 
-export async function getNote(id) {
+export const getNote = (id) => readThrough(`study:note:${id}`, async () => {
   const db = await studyDb()
   const { data, error } = await db.from('study_notes').select('*').eq('id', id).maybeSingle()
   raise(error, 'Opening the note')
   if (!data) throw new StudyError('That note was not found.', 'not_found')
   return data
-}
+})
 
 export async function createNote(userId, { course_id: courseId, topic_id: topicId = null, title = '' }) {
   requireUser(userId)
@@ -168,6 +169,9 @@ export async function saveNoteContent(id, content, expectedVersion) {
     .maybeSingle()
   raise(error, 'Saving the note')
   if (!data) throw new StudyError('This note was changed somewhere else.', 'conflict')
+  // Keep the saved copy in step, or offline would show the text from before.
+  const saved = await readOffline(`study:note:${id}`)
+  if (saved) saveOffline(`study:note:${id}`, { ...saved, ...content, ...data })
   return data
 }
 
@@ -189,6 +193,7 @@ export async function removeNote(id) {
   const db = await studyDb()
   const { error } = await db.from('study_notes').delete().eq('id', id)
   raise(error, 'Deleting the note')
+  removeOffline(`study:note:${id}`)
 }
 
 function likePattern(text) {
@@ -215,7 +220,7 @@ export async function searchNotes(query, limit = 20) {
 // ---------- Course overview ----------
 
 // One light query per table, summed here. Enough for course cards.
-export async function loadCourseStats() {
+export const loadCourseStats = () => readThrough('study:stats', async () => {
   const db = await studyDb()
   const [notes, nodes] = await Promise.all([
     db.from('study_notes').select('course_id').limit(5000),
@@ -232,10 +237,10 @@ export async function loadCourseStats() {
     if (row.understanding_status === 'review') item.needsReview += 1
   })
   return stats
-}
+})
 
 // Every note of the user, without bodies, for the books in the Mind Library.
-export async function listAllNotes() {
+export const listAllNotes = () => readThrough('study:all-notes', async () => {
   const db = await studyDb()
   const { data, error } = await db
     .from('study_notes')
@@ -244,4 +249,4 @@ export async function listAllNotes() {
     .limit(2000)
   raise(error, 'Loading the Mind Palace')
   return data ?? []
-}
+})

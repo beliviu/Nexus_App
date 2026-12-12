@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { getSupabaseClient, supabaseConfigState } from '../../services/supabase/client.js'
+import { claimOfflineData, clearOfflineData, isOffline } from '../../services/offline/cache.js'
+import { getSupabaseClient, readStoredSession, supabaseConfigState } from '../../services/supabase/client.js'
 
 const AuthContext = createContext(null)
 const RECOVERY_KEY = 'nexus-password-recovery'
@@ -44,29 +45,42 @@ export function AuthProvider({ children }) {
     let active = true
     let subscription
 
+    // Offline, an expired token cannot be renewed; the stored sign-in still
+    // says whose saved data this is.
+    const orStored = (next) => next ?? (isOffline() ? readStoredSession() : null)
+    function accept(next) {
+      claimOfflineData(next?.user?.id)
+      setSession(next)
+    }
+
     async function initializeSession() {
+      if (isOffline() && readStoredSession()) {
+        accept(readStoredSession())
+        setLoading(false)
+      }
       try {
         const client = await getSupabaseClient()
         if (!active || !client) return
         const { data: { subscription: authSubscription } } = client.auth.onAuthStateChange((event, nextSession) => {
           if (!active) return
+          if (event === 'SIGNED_OUT') clearOfflineData()
           if (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_OUT') {
             const isRecovery = event === 'PASSWORD_RECOVERY'
             writeRecoveryFlag(isRecovery)
             setRecovering(isRecovery)
           }
-          setSession(nextSession)
+          accept(event === 'SIGNED_OUT' ? null : orStored(nextSession))
           setLoading(false)
           if (nextSession) setAuthError('')
         })
         subscription = authSubscription
         const { data, error } = await client.auth.getSession()
         if (!active) return
-        if (error) {
+        if (error && !orStored(null)) {
           setAuthError(`Could not restore your sign-in session: ${error.message}`)
           return
         }
-        setSession(data.session)
+        accept(orStored(data.session))
       } catch (error) {
         if (active) setAuthError(`Could not restore your sign-in session: ${error.message}`)
       } finally {
