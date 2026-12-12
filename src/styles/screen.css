@@ -64,7 +64,7 @@
   body:has(.screen-page) .page-content {
     padding-top: 10px;
     /* Room for the floating dock. */
-    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+    padding-bottom: calc(102px + env(safe-area-inset-bottom));
   }
 }
 

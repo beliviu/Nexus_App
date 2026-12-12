@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, BookOpen, Camera, Hash, Link2, MoreHorizontal, Pin, PinOff, Plus, Search, Sparkles, Trash2, X } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import useMediaQuery from '../../../hooks/useMediaQuery.js'
+import { ScreenHeader, ScreenPage } from '../../../components/layout/OneScreen.jsx'
 import GoalLinkSelect from '../../../components/ui/GoalLinkSelect.jsx'
 import { noteColors } from '../../../lib/productivityValidation.js'
 import { removeNoteImage, uploadNoteImage } from '../../../services/productivity/noteImages.js'
@@ -368,25 +369,27 @@ export default function KnowledgePage() {
   )
 
   return (
-    <div className={`module-page knowledge-page${editorOpen && view === 'notes' ? ' is-editing' : ''}`}>
+    <ScreenPage className={`knowledge-page${editorOpen && view === 'notes' ? ' is-editing' : ''}`}>
       <input accept="image/*" hidden onChange={handlePhotoFile} ref={photoInputRef} type="file" />
-      <div className="module-heading">
-        <div>
-          <span className="eyebrow"><BookOpen size={14} /> Knowledge</span>
-          <h1>Your second brain</h1>
-          <p>Capture ideas, lecture notes, and things worth remembering.</p>
-        </div>
-        <div className="heading-actions">
-          <div className="segmented" role="radiogroup" aria-label="Knowledge view">
-            <button aria-checked={view === 'board'} onClick={() => { if (dirty) void save(); setView('board') }} role="radio" type="button">Board</button>
-            <button aria-checked={view === 'notes'} onClick={() => setView('notes')} role="radio" type="button">Notes</button>
-          </div>
-          <button className="primary-button" onClick={() => startNewNote()} type="button"><Plus size={16} /> New note</button>
-        </div>
-      </div>
+      <ScreenHeader
+        actions={(
+          <>
+            <div className="segmented" role="radiogroup" aria-label="Knowledge view">
+              <button aria-checked={view === 'board'} onClick={() => { if (dirty) void save(); setView('board') }} role="radio" type="button">Board</button>
+              <button aria-checked={view === 'notes'} onClick={() => setView('notes')} role="radio" type="button">Notes</button>
+            </div>
+            <button className="primary-button" onClick={() => startNewNote()} type="button"><Plus size={16} /> New note</button>
+          </>
+        )}
+        className="knowledge-heading"
+        eyebrow="Knowledge"
+        icon={<BookOpen size={14} />}
+        subtitle="Capture ideas, lecture notes, and things worth remembering."
+        title="Your second brain"
+      />
 
       {view === 'board' ? (
-        <>
+        <div className="screen-body board-frame">
           {error && <p className="form-message form-message-error" role="alert">{error}</p>}
           {uploading && <p className="form-message" role="status">Uploading photo…</p>}
           <StickyBoard
@@ -401,9 +404,9 @@ export default function KnowledgePage() {
             }}
             onOpen={openFromBoard}
           />
-        </>
+        </div>
       ) : (
-      <div className="knowledge-layout">
+      <div className="screen-body knowledge-layout">
         <aside className="card notes-panel">
           <label className="search-input">
             <Search size={15} />
@@ -610,6 +613,6 @@ export default function KnowledgePage() {
         </section>
       </div>
       )}
-    </div>
+    </ScreenPage>
   )
 }

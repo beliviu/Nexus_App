@@ -319,6 +319,48 @@
   background-size: 22px 22px;
 }
 
+/* ---------- Knowledge on one screen ---------- */
+
+/* The board is a window onto the corkboard: it scrolls inside its frame
+   (both ways) while the toolbar and the key stay put. */
+.board-frame,
+.knowledge-layout { min-height: 0; }
+
+.sticky-board { overscroll-behavior: contain; }
+
+@media (min-height: 34em) {
+  .board-frame { display: flex; flex-direction: column; }
+  .board-frame .sticky-board { min-height: 220px; flex: 1; }
+  .board-frame .board-hint { flex-shrink: 0; margin-top: 10px; }
+
+  .knowledge-layout { align-items: stretch; }
+  .knowledge-layout .notes-panel { position: static; height: 100%; max-height: none; min-height: 0; }
+  .knowledge-layout .note-list { overscroll-behavior: contain; }
+
+  /* Only the writing scrolls (inside the text box); the toolbar, title and
+     markers stay put. A tall photo or person card lets the card scroll. */
+  .knowledge-layout .note-editor { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .knowledge-layout .note-toolbar { position: static; }
+  .knowledge-layout .note-body-input { min-height: 160px; overscroll-behavior: contain; }
+}
+
+.knowledge-heading .segmented { width: 170px; }
+
+@media (max-width: 860px) {
+  .knowledge-heading { flex-wrap: wrap; }
+  .knowledge-heading .screen-heading-actions { width: 100%; }
+  .knowledge-heading .segmented { flex: 1; }
+  .knowledge-heading .primary-button { height: 44px; }
+}
+
+@media (min-height: 34em) and (max-width: 860px) {
+  .knowledge-layout .notes-panel { height: auto; min-height: 0; }
+  .knowledge-page:not(.is-editing) .knowledge-layout { display: flex; flex-direction: column; }
+  .knowledge-page:not(.is-editing) .notes-panel { flex: 1; }
+  .knowledge-page.is-editing .knowledge-layout { display: flex; flex-direction: column; }
+  .knowledge-page.is-editing.screen-page .note-editor { min-height: 0; flex: 1; }
+}
+
 /* ---------- Strings and pins (detective board) ---------- */
 
 .board-strings {
