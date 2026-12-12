@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { CalendarClock, ChevronDown } from 'lucide-react'
 import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import { getSky } from '../../components/scenery/sky.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { useProductivity } from '../productivity/ProductivityContext.jsx'
-import { rankTasks } from '../today/planDay.js'
+import { nextImportant, rankTasks } from '../today/planDay.js'
 
 const reflections = [
   'Small, steady steps still move you forward.',
@@ -34,7 +34,7 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 // the time, a greeting, today's one focus and the daily line. The dashboard
 // lives one step down at /dashboard: the chevron or a swipe up opens it.
 export default function HomeScreen() {
-  const { tasks } = useProductivity()
+  const { tasks, schedules } = useProductivity()
   const { user } = useAuth()
   const { world, wallpaper } = useOutletContext() ?? {}
   const navigate = useNavigate()
@@ -54,6 +54,7 @@ export default function HomeScreen() {
 
   const name = user?.user_metadata?.display_name || user?.email?.split('@')[0] || ''
   const focusTask = rankTasks(tasks)[0]?.task
+  const next = nextImportant(tasks, schedules, now)
   const timeParts = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).formatToParts(now)
   const clock = timeParts.filter((part) => part.type !== 'dayPeriod').map((part) => part.value).join('').trim()
   const period = timeParts.find((part) => part.type === 'dayPeriod')?.value
@@ -109,6 +110,13 @@ export default function HomeScreen() {
           <small>{focusTask ? 'Today’s focus' : 'Today'}</small>
           <span>{focusTask ? focusTask.title : 'Choose what matters today'}</span>
         </Link>
+        {next && (
+          <Link className="home-next" to={next.href} aria-label={`Next: ${next.title}, ${next.when}`}>
+            <CalendarClock aria-hidden="true" size={14} strokeWidth={2} />
+            <span className="home-next-title">{next.title}</span>
+            <span className="home-next-when">{next.when}</span>
+          </Link>
+        )}
       </div>
       <p className="home-quote">{reflections[dayOfYear(now) % reflections.length]}</p>
       <button aria-label="Open the dashboard" className="home-chevron" onClick={openDashboard} title="Dashboard (or swipe up)" type="button">

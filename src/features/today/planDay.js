@@ -67,6 +67,42 @@ export function countdownLabel(event, now = new Date()) {
   return days === 1 ? 'Tomorrow' : `In ${days} days`
 }
 
+const clockFormat = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
+
+function deadlineWhen(due, now) {
+  const away = daysUntil(due, now)
+  if (away === 0) return 'Due today'
+  if (away === 1) return 'Due tomorrow'
+  return `in ${away} days`
+}
+
+// The one date worth a glance on Home: the next calendar event (not a
+// planned focus block) or the next open deadline, whichever comes first.
+// Exams are booked weeks ahead, so deadlines look `days` ahead.
+export function nextImportant(tasks, schedules, now = new Date(), days = 60) {
+  const event = nextEvent(schedules.filter((item) => !item.title?.startsWith(focusPrefix)), now)
+  const deadline = upcomingDeadlines(tasks, now, days).find((task) => new Date(task.due_at) >= now)
+  const candidates = []
+  if (event && daysUntil(event.starts_at, now) <= days) {
+    const start = new Date(event.starts_at)
+    const away = daysUntil(start, now)
+    const minutesAway = (start - now) / minute
+    let when
+    if (minutesAway <= 0) when = 'happening now'
+    else if (minutesAway < 60) when = countdownLabel(event, now).toLowerCase()
+    else if (away === 0) when = `Today ${clockFormat.format(start)}`
+    else if (away === 1) when = `Tomorrow ${clockFormat.format(start)}`
+    else when = `in ${away} days`
+    candidates.push({ kind: 'event', id: event.id, title: event.title, at: start, when })
+  }
+  if (deadline) {
+    const due = new Date(deadline.due_at)
+    candidates.push({ kind: 'deadline', id: deadline.id, title: deadline.title, at: due, when: deadlineWhen(due, now) })
+  }
+  const next = candidates.sort((left, right) => left.at - right.at)[0]
+  return next ? { ...next, href: `/planner?date=${getLocalDateKey(next.at)}` } : null
+}
+
 function roundUp(time, stepMinutes) {
   const step = stepMinutes * minute
   return Math.ceil(time / step) * step

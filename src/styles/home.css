@@ -200,6 +200,44 @@ body:has(.home-screen) .companion-orb { display: none; }
 .tone-light .home-focus { border-color: rgb(255 255 255 / 70%); background: rgb(255 255 255 / 52%); }
 .tone-light .home-focus:hover { background: rgb(255 255 255 / 68%); }
 
+/* The next important date: one quiet line under the focus. */
+.home-next {
+  display: inline-flex;
+  min-height: 34px;
+  max-width: min(calc(100vw - 40px), 440px);
+  align-items: center;
+  justify-self: center;
+  gap: 6px;
+  margin-top: clamp(4px, 1.2vh, 10px);
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 600;
+  opacity: .86;
+  transition: opacity .2s var(--ease), background .2s var(--ease);
+}
+
+.home-next:hover { background: var(--home-hover); opacity: 1; }
+.home-next:focus-visible { outline: 2px solid var(--home-ink); outline-offset: 2px; opacity: 1; }
+.home-next svg { flex-shrink: 0; opacity: .8; }
+
+.home-next-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-next-when { flex-shrink: 0; white-space: nowrap; }
+.home-next-when::before { content: "·"; margin-right: 6px; opacity: .7; }
+
+/* A short landscape screen has no room for both lines under the focus:
+   the date wins over the daily line. */
+@media (max-height: 460px) {
+  .home-next { min-height: 30px; margin-top: 6px; }
+  .home-screen:has(.home-next) .home-quote { display: none; }
+}
+
 .home-quote {
   max-width: 40ch;
   margin: 0 0 2px;
