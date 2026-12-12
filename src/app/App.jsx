@@ -6,6 +6,7 @@ import AnalyticsPage from '../features/analytics/pages/AnalyticsPage.jsx'
 import IntelligenceCenter from '../features/intelligence/IntelligenceCenter.jsx'
 import AuthPage from '../features/auth/AuthPage.jsx'
 import DashboardPage from '../features/dashboard/pages/DashboardPage.jsx'
+import HomeScreen from '../features/home/HomeScreen.jsx'
 import FinancePage from '../features/finance/pages/FinancePage.jsx'
 import GrowthPage from '../features/growth/pages/GrowthPage.jsx'
 import KnowledgePage from '../features/knowledge/pages/KnowledgePage.jsx'
@@ -68,7 +69,8 @@ function AppRoutes() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
-        <Route index element={<DashboardPage />} />
+        <Route index element={<HomeScreen />} />
+        <Route path="dashboard" element={<DashboardPage />} />
         <Route path="assistant" element={<IntelligenceCenter />} />
         <Route path="planner" element={<PlannerPage />} />
         <Route path="growth" element={<GrowthPage />} />

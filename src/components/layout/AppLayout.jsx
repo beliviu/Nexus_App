@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
 import BottomNavigation from './BottomNavigation.jsx'
+import CoreMenuButton from './CoreMenuButton.jsx'
 import Header from './Header.jsx'
 import Sidebar from './Sidebar.jsx'
 import useTheme from '../../hooks/useTheme.js'
@@ -31,6 +32,15 @@ export default function AppLayout() {
   const accountUser = authMode === 'configured' ? user : null
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const wallpaper = useWallpaper()
+  const location = useLocation()
+  // Home is a full-screen home screen: no sidebar or dock, only a drawer.
+  const isHome = location.pathname === '/'
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const coreButton = useRef(null)
+  const homeRef = useRef(isHome)
+  homeRef.current = isHome
+
+  useEffect(() => setDrawerOpen(false), [location.key])
 
   // Picking a world from a world picker means "show me that scenery", so it
   // also removes the owner's picture (the pickers say so while one is set).
@@ -60,7 +70,8 @@ export default function AppLayout() {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'b') return
       if (event.target.closest?.('input, textarea, select, [contenteditable="true"]')) return
       event.preventDefault()
-      setCollapsed((current) => !current)
+      if (homeRef.current) setDrawerOpen((current) => !current)
+      else setCollapsed((current) => !current)
     }
     document.addEventListener('keydown', handleShortcut)
     return () => document.removeEventListener('keydown', handleShortcut)
@@ -81,10 +92,15 @@ export default function AppLayout() {
     <FocusProvider>
       <CaptureProvider>
         <CompanionProvider>
-          <WorldBackdrop picture={wallpaper.url} world={world} />
-          <div className={`app-shell${collapsed ? ' sidebar-is-collapsed' : ''}`}>
+          <WorldBackdrop home={isHome} picture={wallpaper.url} world={world} />
+          <div className={`app-shell${collapsed && !isHome ? ' sidebar-is-collapsed' : ''}${isHome ? ' is-home' : ''}`}>
+            {isHome && <CoreMenuButton onOpen={() => setDrawerOpen(true)} open={drawerOpen} ref={coreButton} />}
             <Sidebar
               collapsed={collapsed}
+              drawer={isHome}
+              onClose={() => setDrawerOpen(false)}
+              open={drawerOpen}
+              returnFocusRef={coreButton}
               onSignOut={handleSignOut}
               onTheme={(next) => { setTheme(next); setWorld('classic') }}
               onToggle={() => setCollapsed((current) => !current)}
@@ -92,7 +108,7 @@ export default function AppLayout() {
               user={accountUser}
             />
             <div className="app-main">
-              <Header onWorld={chooseWorld} wallpaper={wallpaper} world={world} />
+              <Header home={isHome} onWorld={chooseWorld} wallpaper={wallpaper} world={world} />
               {(error || signOutError) && (
                 <div className="app-error-banner" role="alert">{signOutError || error}</div>
               )}
@@ -100,7 +116,7 @@ export default function AppLayout() {
                 <Outlet context={{ theme, setTheme, effectiveTheme, world, setWorld, chooseWorld, wallpaper, onSignOut: handleSignOut }} />
               </main>
             </div>
-            <BottomNavigation />
+            {!isHome && <BottomNavigation />}
           </div>
         </CompanionProvider>
       </CaptureProvider>

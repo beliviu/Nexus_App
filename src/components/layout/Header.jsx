@@ -7,7 +7,8 @@ import SearchDialog from '../../features/search/SearchDialog.jsx'
 import WorldMenu from '../world/WorldMenu.jsx'
 import { getPageName } from './navigation.js'
 
-export default function Header({ world, onWorld, wallpaper }) {
+// On the home screen only the actions show, faint, like status icons.
+export default function Header({ world, onWorld, wallpaper, home = false }) {
   const location = useLocation()
   const [searching, setSearching] = useState(false)
 
@@ -23,7 +24,7 @@ export default function Header({ world, onWorld, wallpaper }) {
   }, [])
 
   return (
-    <header className="topbar">
+    <header className={`topbar${home ? ' is-home' : ''}`}>
       <Link className="mobile-brand" to="/" aria-label="NEXUS home">
         <Sparkle size={19} strokeWidth={1.6} />
         <span>NEXUS</span>

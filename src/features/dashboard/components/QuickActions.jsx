@@ -10,7 +10,21 @@ const actions = [
   { label: 'Ask NEXUS', icon: Sparkles, to: '/assistant' },
 ]
 
-export default function QuickActions() {
+export default function QuickActions({ compact = false }) {
+  // A slim row along the bottom of the one-screen dashboard.
+  if (compact) {
+    return (
+      <nav aria-label="Quick actions" className="quick-row">
+        {actions.map(({ label, icon: Icon, to }) => (
+          <Link className="quick-row-item" key={label} to={to}>
+            <Icon aria-hidden="true" size={17} strokeWidth={1.8} />
+            <span>{label}</span>
+          </Link>
+        ))}
+      </nav>
+    )
+  }
+
   return (
     <Card className="dash-card">
       <div className="card-heading">

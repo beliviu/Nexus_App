@@ -11,7 +11,7 @@ const pages = [
 ]
 
 export function pageFocus(pathname) {
-  if (pathname === '/') return { focus: 'home', label: 'Home' }
+  if (pathname === '/' || pathname === '/dashboard') return { focus: 'home', label: 'Home' }
   return pages.find((page) => pathname.startsWith(page.path)) ?? { focus: null, label: 'NEXUS' }
 }
 
