@@ -5,6 +5,7 @@ import CoreMenuButton from './CoreMenuButton.jsx'
 import Header from './Header.jsx'
 import Sidebar from './Sidebar.jsx'
 import useTheme from '../../hooks/useTheme.js'
+import useStatusBarColor from '../../hooks/useStatusBarColor.js'
 import useWallpaper from '../../hooks/useWallpaper.js'
 import WorldBackdrop from '../world/WorldBackdrop.jsx'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
@@ -55,6 +56,9 @@ export default function AppLayout() {
     if (wallpaper.url) root.dataset.wallpaper = 'on'
     else delete root.dataset.wallpaper
   }, [wallpaper.url])
+
+  // Declared after the wallpaper flag above, which the backdrop styles depend on.
+  useStatusBarColor(wallpaper.url, world, effectiveTheme, location.pathname)
 
   useEffect(() => {
     try {
