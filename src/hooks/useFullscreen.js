@@ -21,9 +21,9 @@ function enter() {
 export default function useFullscreen() {
   const [wanted, setWanted] = useState(readWanted)
   const [active, setActive] = useState(() => Boolean(document.fullscreenElement))
-  // Already fullscreen because of how the app was installed: nothing to offer.
-  const byInstall = !active && window.matchMedia('(display-mode: fullscreen)').matches
-  const supported = Boolean(document.fullscreenEnabled) && !byInstall
+  // Offered even when the installed app claims to be fullscreen already: some
+  // tablets report that and keep their status bar anyway.
+  const supported = Boolean(document.fullscreenEnabled)
 
   useEffect(() => {
     const sync = () => setActive(Boolean(document.fullscreenElement))
