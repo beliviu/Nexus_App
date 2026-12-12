@@ -1071,8 +1071,6 @@
   top: 62px;
   margin: 0 -24px 10px;
   padding: 6px 0;
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(10px);
 }
 
 .study-toolbar {
@@ -1083,13 +1081,14 @@
   padding: 4px;
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: var(--surface);
+  /* Glass only on the bar itself, so no dark slab shows against the scenery. */
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  backdrop-filter: blur(16px) saturate(1.3);
   box-shadow: var(--shadow);
 }
 
 .study-toolbar.is-context {
   margin-top: 6px;
-  background: var(--surface-2);
   box-shadow: none;
 }
 
