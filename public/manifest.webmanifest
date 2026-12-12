@@ -4,7 +4,7 @@
   "description": "Your calm personal assistant for study, time, habits, and money.",
   "start_url": "/",
   "scope": "/",
-  "display": "standalone",
+  "display": "fullscreen",
   "background_color": "#f6f5f2",
   "theme_color": "#262433",
   "icons": [
