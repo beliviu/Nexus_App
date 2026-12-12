@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Brain, CalendarDays, Check, CircleCheck, Clock3, ListTodo, NotebookPen, Pencil, Target, Trash2, Wallet, X } from 'lucide-react'
 import { formatDate } from '../../../lib/dateUtils.js'
 import { money } from '../../../lib/format.js'
@@ -190,13 +190,15 @@ function previewValue(key, value) {
   return text.length > 180 ? `${text.slice(0, 180)}…` : text
 }
 
-export default function ProposalCard({ action, createdAt, onResolve, disabled = false }) {
+export default function ProposalCard({ action, createdAt, onResolve, disabled = false, registerSaver, hidden = false }) {
   const productivity = useProductivity()
   const { user, mode } = useAuth()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(false)
   const [edited, setEdited] = useState(null)
+  const saveRef = useRef(null)
+  useEffect(() => registerSaver?.(action.id, (options) => saveRef.current?.(options) ?? 'skipped'), [registerSaver, action.id])
   const kind = kinds[action.type]
   if (!kind) return null
   const Icon = kind.icon
@@ -212,12 +214,15 @@ export default function ProposalCard({ action, createdAt, onResolve, disabled = 
     ? findConflicts(scheduleAction, productivity.schedules).filter((event) => event.id !== current.targetId)
     : []
 
-  async function save() {
+  // In a batch ("Save all") deletions, edits in progress and expired cards
+  // are left for the user to handle one by one.
+  async function save({ batch = false } = {}) {
+    if (batch && (status !== 'pending' || editing || saving || current.type === 'delete')) return 'skipped'
     setSaving(true)
     setError('')
     try {
       if (current.type === 'delete' && !window.confirm(`Delete “${heading(current)}”? This cannot be undone.${current.entity === 'goal' ? ' Records linked to this goal will be unlinked.' : ''}`)) {
-        return
+        return 'skipped'
       }
       if (current.type === 'update' || current.type === 'delete') {
         await applyProposal(productivity, current)
@@ -226,15 +231,19 @@ export default function ProposalCard({ action, createdAt, onResolve, disabled = 
         await saveProposal(productivity, current, { userId: user?.id, mode })
         await onResolve('saved')
       }
+      return 'done'
     } catch (saveError) {
-      setError(saveError.message)
+      setError(saveError.message || 'This suggestion could not be saved.')
+      return 'failed'
     } finally {
       setSaving(false)
     }
   }
 
+  saveRef.current = save
+
   return (
-    <div className={`proposal-card is-${status}`}>
+    <div className={`proposal-card is-${status}`} hidden={hidden}>
       <span className="proposal-icon"><Icon size={15} /></span>
       <div className="proposal-copy">
         <small>{current.type === 'update' || current.type === 'delete' ? `${kind.label} · ${kinds[current.entity]?.label ?? current.entity}` : kind.label}{edited ? ' · edited' : ''}</small>
@@ -291,7 +300,7 @@ export default function ProposalCard({ action, createdAt, onResolve, disabled = 
       {!editing && (status === 'pending' || status === 'expired') ? (
         <div className="proposal-actions">
           {status === 'pending' && (
-            <button className="primary-button" disabled={saving || disabled} onClick={save} type="button">
+            <button className="primary-button" disabled={saving || disabled} onClick={() => save()} type="button">
               <Check size={13} /> {saving ? 'Applying…' : current.type === 'delete' ? 'Delete' : current.type === 'update' ? 'Apply changes' : conflicts.length ? 'Save anyway' : 'Save'}
             </button>
           )}

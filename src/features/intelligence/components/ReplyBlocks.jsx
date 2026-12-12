@@ -1,6 +1,8 @@
-import { AlertTriangle, CheckCircle2, Info, ListChecks, ScanSearch, TrendingDown, TrendingUp } from 'lucide-react'
+import { useCallback, useRef, useState } from 'react'
+import { AlertTriangle, CheckCheck, CheckCircle2, ChevronDown, Info, ListChecks, ScanSearch, TrendingDown, TrendingUp, X } from 'lucide-react'
 import { money } from '../../../lib/format.js'
 import ProposalCard from '../../assistant/components/ProposalCard.jsx'
+import { isExpired } from '../../assistant/proposals.js'
 
 // The structured parts of a NEXUS reply. Report figures were computed by the
 // server from the user's data; the model only adds the one-line note.
@@ -122,9 +124,111 @@ function Alert({ block }) {
   )
 }
 
+const collapsedCount = 3
+
+// Several suggestions in one reply: one header to save or dismiss them all,
+// and a short list that opens on request so a week's plan stays readable.
+function ProposalGroup({ message, blocks, onResolveProposal, disabled }) {
+  const savers = useRef(new Map())
+  const [progress, setProgress] = useState(null)
+  const [result, setResult] = useState('')
+  const [expanded, setExpanded] = useState(false)
+  const registerSaver = useCallback((id, save) => {
+    savers.current.set(id, save)
+    return () => savers.current.delete(id)
+  }, [])
+
+  const open = blocks.filter((block) => block.status === 'pending' &&
+    !isExpired({ ...block.proposal, status: 'pending' }, message.created_at))
+  const batchable = open.filter((block) => block.proposal.type !== 'delete')
+  const resolved = blocks.length - open.length
+  const busy = Boolean(progress)
+  const collapsible = blocks.length > collapsedCount + 1
+
+  async function saveAll() {
+    const ids = batchable.map((block) => block.id)
+    const counts = { done: 0, failed: 0, skipped: 0 }
+    setResult('')
+    setProgress({ done: 0, total: ids.length })
+    // One at a time: each save refreshes the data the next card checks.
+    for (const [index, id] of ids.entries()) {
+      const save = savers.current.get(id)
+      const outcome = save ? await save({ batch: true }) : 'skipped'
+      counts[outcome] = (counts[outcome] ?? 0) + 1
+      setProgress({ done: index + 1, total: ids.length })
+    }
+    setProgress(null)
+    if (counts.failed) {
+      setExpanded(true)
+      setResult(`${counts.done} saved · ${counts.failed} failed. The reason is shown on each card.`)
+    } else {
+      setResult(`${counts.done} saved${counts.skipped ? ` · ${counts.skipped} left for you to check` : ''}.`)
+    }
+  }
+
+  async function dismissAll() {
+    for (const block of open) await onResolveProposal(message, block.id, 'dismissed')
+    setResult('')
+  }
+
+  return (
+    <section className="proposal-group" aria-label={`${blocks.length} suggestions`}>
+      <header className="proposal-group-head">
+        <span className="proposal-group-count">
+          <strong>{blocks.length} suggestions</strong>
+          <small>
+            {busy
+              ? `Saving ${progress.done} of ${progress.total}…`
+              : result || (resolved ? `${resolved} handled · ${open.length} waiting` : 'Nothing is saved until you confirm')}
+          </small>
+        </span>
+        {open.length > 0 && (
+          <span className="proposal-group-actions">
+            {batchable.length > 0 && (
+              <button className="primary-button" disabled={busy || disabled} onClick={saveAll} type="button">
+                <CheckCheck size={14} /> Save all ({batchable.length})
+              </button>
+            )}
+            <button className="secondary-button" disabled={busy || disabled} onClick={dismissAll} type="button" aria-label="Dismiss all">
+              <X size={13} /> <span className="proposal-dismiss-label">Dismiss all</span>
+            </button>
+          </span>
+        )}
+        {busy && (
+          <span className="proposal-group-meter" aria-hidden="true">
+            <span style={{ width: `${(progress.done / Math.max(1, progress.total)) * 100}%` }} />
+          </span>
+        )}
+      </header>
+      <div className="proposal-group-list">
+        {blocks.map((block, index) => (
+          <ProposalCard
+            action={{ ...block.proposal, id: block.id, status: block.status }}
+            createdAt={message.created_at}
+            disabled={disabled || busy}
+            hidden={collapsible && !expanded && index >= collapsedCount}
+            key={block.id ?? index}
+            onResolve={(status) => onResolveProposal(message, block.id, status)}
+            registerSaver={registerSaver}
+          />
+        ))}
+      </div>
+      {collapsible && (
+        <button className="proposal-group-more" onClick={() => setExpanded((value) => !value)} type="button" aria-expanded={expanded}>
+          <ChevronDown size={14} aria-hidden="true" />
+          {expanded ? 'Show fewer' : `Show ${blocks.length - collapsedCount} more`}
+        </button>
+      )}
+    </section>
+  )
+}
+
 export default function ReplyBlocks({ message, onResolveProposal, disabled }) {
   const blocks = message.blocks ?? []
   if (!blocks.length) return null
+  const proposals = blocks.filter((block) => block.type === 'proposal' && block.proposal)
+  const grouped = proposals.length > 1
+  let groupShown = false
   return (
     <div className="reply-blocks">
       {blocks.map((block, index) => {
@@ -135,6 +239,11 @@ export default function ReplyBlocks({ message, onResolveProposal, disabled }) {
         if (block.type === 'habit_report' && block.habits?.length) return <HabitReport block={block} key={key} />
         if (block.type === 'alert') return <Alert block={block} key={key} />
         if (block.type === 'proposal' && block.proposal) {
+          if (grouped) {
+            if (groupShown) return null
+            groupShown = true
+            return <ProposalGroup blocks={proposals} disabled={disabled} key="proposal-group" message={message} onResolveProposal={onResolveProposal} />
+          }
           return (
             <ProposalCard
               action={{ ...block.proposal, id: block.id, status: block.status }}
