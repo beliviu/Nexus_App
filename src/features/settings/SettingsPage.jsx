@@ -4,6 +4,7 @@ import { useLocation, useOutletContext } from 'react-router-dom'
 import { ScreenHeader, ScreenPage, ScreenPanel, ScreenTabs, ScrollArea, useTabsId } from '../../components/layout/OneScreen.jsx'
 import SceneGrid from '../../components/scenery/SceneGrid.jsx'
 import useScene from '../../components/scenery/useScene.js'
+import WallpaperControls from '../../components/world/WallpaperControls.jsx'
 import WorldScene from '../../components/world/WorldScene.jsx'
 import { worlds } from '../../components/world/worlds.js'
 import useMediaQuery from '../../hooks/useMediaQuery.js'
@@ -23,7 +24,7 @@ const sections = [
 const anchorSections = { 'core-insights': 'reminders' }
 
 export default function SettingsPage() {
-  const { theme, setTheme, world, setWorld, onSignOut } = useOutletContext()
+  const { theme, setTheme, world, setWorld, chooseWorld = setWorld, wallpaper, onSignOut } = useOutletContext()
   const [scene, setScene] = useScene()
   const location = useLocation()
   const [section, setSection] = useState('appearance')
@@ -49,9 +50,12 @@ export default function SettingsPage() {
     appearance: (
       <>
         <span className="settings-label">World</span>
+        {wallpaper?.hasWallpaper && (
+          <p className="settings-note">Your own picture is showing. Picking a world removes it and brings that world’s scenery back.</p>
+        )}
         <div className="world-grid" role="radiogroup" aria-label="World">
           {worlds.map((item) => (
-            <button aria-checked={world === item.id} className="world-option" key={item.id} onClick={() => setWorld(item.id)} role="radio" type="button">
+            <button aria-checked={world === item.id} className="world-option" key={item.id} onClick={() => chooseWorld(item.id)} role="radio" type="button">
               <span className={`world-preview${item.id === 'classic' ? ' is-classic' : ''}`}>
                 {item.id !== 'classic' && <WorldScene world={item.id} />}
               </span>
@@ -65,6 +69,13 @@ export default function SettingsPage() {
           <button aria-checked={world === 'classic' && theme === 'dark'} onClick={() => { setTheme('dark'); setWorld('classic') }} role="radio" type="button"><Moon size={15} /> Dark</button>
         </div>
         <p className="settings-note">Each world paints its own landscape behind every page. Classic keeps the plain look in light or dark.</p>
+        {wallpaper && (
+          <>
+            <span className="settings-label">Your own picture</span>
+            <WallpaperControls wallpaper={wallpaper} />
+            <p className="settings-note">The picture fills the backdrop of every page in every world, on all your devices. It keeps the colours of the world you have now.</p>
+          </>
+        )}
         <span className="settings-label">Scenery</span>
         <SceneGrid onChoose={setScene} scene={scene} />
         <p className="settings-note">Used on the Classic Home, the focus timer, and sign-in. The sun and moon follow your local time.</p>

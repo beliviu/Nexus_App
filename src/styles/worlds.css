@@ -383,3 +383,114 @@ body:has(.dashboard-page.is-horizon) .world-scrim {
 .world-scene[data-phase="day"] .world-aurora { opacity: .25; }
 
 :root[data-world]:not([data-world="classic"]) .topbar { border-bottom: 0; box-shadow: none; }
+
+/* ---------- The owner's own picture ---------- */
+
+/* A picture replaces the scene in every world, Classic included, so the
+   page background has to let it through there too. */
+:root[data-wallpaper] body { background: transparent; }
+:root[data-wallpaper] .app-shell { position: relative; z-index: 1; }
+
+.world-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: world-in .9s var(--ease) both;
+}
+
+/* Photos can be bright anywhere, so the scrim is heavier than over the
+   painted scenes, darkest at the top (top bar) and bottom (dock). */
+.world-backdrop.has-picture .world-scrim {
+  background: linear-gradient(180deg, rgb(4 6 14 / 58%) 0%, rgb(4 6 14 / 46%) 45%, rgb(4 6 14 / 66%) 100%);
+}
+
+/* Classic light keeps dark text, so it washes the photo out instead. */
+:root[data-world="classic"][data-theme="light"] .world-backdrop.has-picture .world-scrim {
+  background: linear-gradient(180deg, rgb(246 245 242 / 78%) 0%, rgb(246 245 242 / 64%) 45%, rgb(246 245 242 / 80%) 100%);
+}
+
+:root[data-wallpaper][data-world="classic"] .topbar {
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+
+:root[data-wallpaper]:not([data-world="classic"]) .screen-heading :is(h1, p, .screen-eyebrow),
+:root[data-wallpaper] .module-heading :is(h1, p) {
+  text-shadow: 0 1px 14px rgb(0 0 0 / 45%);
+}
+
+:root[data-wallpaper][data-world="classic"][data-theme="light"] :is(.screen-heading, .module-heading) :is(h1, p, .screen-eyebrow) {
+  text-shadow: 0 1px 12px rgb(255 255 255 / 70%);
+}
+
+/* ---------- Picture controls (world menu and Settings) ---------- */
+
+.world-menu-panel {
+  max-height: calc(100dvh - 90px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.world-menu-list { display: grid; gap: 2px; }
+
+.world-menu-note {
+  margin: 2px 4px 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.world-menu-picture {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 10px 6px 4px;
+  border-top: 1px solid var(--border);
+}
+
+.world-menu-picture > strong { padding: 0 4px; font-size: 13px; font-weight: 650; }
+
+.wallpaper-controls { display: grid; gap: 8px; margin: 4px 0 8px; }
+.wallpaper-controls.is-compact { margin: 0; padding: 0 4px; }
+
+.wallpaper-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--text-3);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.wallpaper-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wallpaper-button { display: inline-flex; min-height: 38px; align-items: center; gap: 7px; }
+.wallpaper-controls.is-compact .wallpaper-button { flex: 1; justify-content: center; padding: 0 10px; font-size: 13px; }
+.wallpaper-button.is-remove svg { color: var(--warn); }
+.wallpaper-controls .inline-form-error { margin: 0; }
+
+.wallpaper-spin { flex-shrink: 0; color: var(--accent); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .wallpaper-spin { animation: wallpaper-spin 1s linear infinite; }
+}
+
+@keyframes wallpaper-spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 860px) {
+  .wallpaper-button { min-height: 44px; }
+
+  /* On phones the menu spans the screen under the top bar. */
+  .world-menu-panel {
+    position: fixed;
+    top: calc(62px + env(safe-area-inset-top));
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-height: calc(100dvh - 180px);
+  }
+}

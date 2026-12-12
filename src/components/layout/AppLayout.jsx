@@ -4,6 +4,7 @@ import BottomNavigation from './BottomNavigation.jsx'
 import Header from './Header.jsx'
 import Sidebar from './Sidebar.jsx'
 import useTheme from '../../hooks/useTheme.js'
+import useWallpaper from '../../hooks/useWallpaper.js'
 import WorldBackdrop from '../world/WorldBackdrop.jsx'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
 import { useProductivity } from '../../features/productivity/ProductivityContext.jsx'
@@ -29,6 +30,21 @@ export default function AppLayout() {
   const [signOutError, setSignOutError] = useState('')
   const accountUser = authMode === 'configured' ? user : null
   const [collapsed, setCollapsed] = useState(readCollapsed)
+  const wallpaper = useWallpaper()
+
+  // Picking a world from a world picker means "show me that scenery", so it
+  // also removes the owner's picture (the pickers say so while one is set).
+  // The light/dark theme switches keep the picture.
+  function chooseWorld(next) {
+    if (wallpaper.hasWallpaper && !wallpaper.busy) wallpaper.clearWallpaper()
+    setWorld(next)
+  }
+
+  useEffect(() => {
+    const root = document.documentElement
+    if (wallpaper.url) root.dataset.wallpaper = 'on'
+    else delete root.dataset.wallpaper
+  }, [wallpaper.url])
 
   useEffect(() => {
     try {
@@ -65,7 +81,7 @@ export default function AppLayout() {
     <FocusProvider>
       <CaptureProvider>
         <CompanionProvider>
-          <WorldBackdrop world={world} />
+          <WorldBackdrop picture={wallpaper.url} world={world} />
           <div className={`app-shell${collapsed ? ' sidebar-is-collapsed' : ''}`}>
             <Sidebar
               collapsed={collapsed}
@@ -76,12 +92,12 @@ export default function AppLayout() {
               user={accountUser}
             />
             <div className="app-main">
-              <Header onWorld={setWorld} world={world} />
+              <Header onWorld={chooseWorld} wallpaper={wallpaper} world={world} />
               {(error || signOutError) && (
                 <div className="app-error-banner" role="alert">{signOutError || error}</div>
               )}
               <main className="page-content">
-                <Outlet context={{ theme, setTheme, effectiveTheme, world, setWorld, onSignOut: handleSignOut }} />
+                <Outlet context={{ theme, setTheme, effectiveTheme, world, setWorld, chooseWorld, wallpaper, onSignOut: handleSignOut }} />
               </main>
             </div>
             <BottomNavigation />

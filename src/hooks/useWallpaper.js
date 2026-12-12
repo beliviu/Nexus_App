@@ -41,8 +41,10 @@ export default function useWallpaper() {
     }
     loadWallpaper(path)
       .then((next) => {
-        if (active) setUrl(next)
-        else if (next.startsWith('blob:')) URL.revokeObjectURL(next)
+        if (active) {
+          setUrl(next)
+          setError('') // an earlier failed load no longer applies
+        } else if (next.startsWith('blob:')) URL.revokeObjectURL(next)
       })
       .catch((loadError) => {
         if (!active) return

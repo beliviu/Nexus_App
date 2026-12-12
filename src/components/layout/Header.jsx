@@ -7,7 +7,7 @@ import SearchDialog from '../../features/search/SearchDialog.jsx'
 import WorldMenu from '../world/WorldMenu.jsx'
 import { getPageName } from './navigation.js'
 
-export default function Header({ world, onWorld }) {
+export default function Header({ world, onWorld, wallpaper }) {
   const location = useLocation()
   const [searching, setSearching] = useState(false)
 
@@ -40,7 +40,7 @@ export default function Header({ world, onWorld }) {
           <kbd>Ctrl K</kbd>
         </button>
         <FocusButton />
-        {onWorld && <WorldMenu onWorld={onWorld} world={world} />}
+        {onWorld && <WorldMenu onWorld={onWorld} wallpaper={wallpaper} world={world} />}
         <NotificationMenu />
         <NavLink className="icon-button" to="/settings" aria-label="Settings" title="Settings">
           <Settings size={18} />

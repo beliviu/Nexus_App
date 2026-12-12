@@ -33,7 +33,8 @@ function useAspect() {
 
 // The landscape fixed behind the whole app. Switching worlds crossfades the
 // old scene out over the new one, the one moment of motion in the theme.
-export default function WorldBackdrop({ world }) {
+// The owner's own picture, when set, replaces the scene in every world.
+export default function WorldBackdrop({ world, picture = null }) {
   const [shown, setShown] = useState(world)
   const [leaving, setLeaving] = useState(null)
   const now = useMinuteClock()
@@ -49,6 +50,15 @@ export default function WorldBackdrop({ world }) {
     const timer = window.setTimeout(() => setLeaving(null), 900)
     return () => window.clearTimeout(timer)
   }, [leaving])
+
+  if (picture) {
+    return (
+      <div aria-hidden="true" className="world-backdrop has-picture">
+        <img alt="" className="world-picture" decoding="async" key={picture} src={picture} />
+        <span className="world-scrim" />
+      </div>
+    )
+  }
 
   if (world === 'classic' && !leaving) return null
   return (
