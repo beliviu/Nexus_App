@@ -54,7 +54,7 @@
         /* The screen behind opens out of the orb, like a lens widening. */
         -webkit-mask-image: radial-gradient(circle at 50% calc(50% - var(--s) * .3), transparent var(--nx-iris), #000 calc(var(--nx-iris) + 22%));
         mask-image: radial-gradient(circle at 50% calc(50% - var(--s) * .3), transparent var(--nx-iris), #000 calc(var(--nx-iris) + 22%));
-        animation: nx-open 450ms cubic-bezier(.45, 0, .25, 1) 1050ms forwards;
+        animation: nx-open 600ms cubic-bezier(.45, 0, .25, 1) 2200ms forwards;
       }
       #nexus-splash.nx-leaving { pointer-events: none; }
       #nexus-splash.nx-quick { animation: nx-fade 260ms ease-out forwards; }
@@ -68,7 +68,7 @@
           radial-gradient(circle at 50% calc(50% - var(--s) * .3), rgb(157 144 224 / 16%), rgb(157 144 224 / 0) calc(var(--s) * 2.2)),
           radial-gradient(ellipse 120% 70% at 50% 110%, rgb(96 150 200 / 9%), rgb(96 150 200 / 0) 70%);
         opacity: 0;
-        animation: nx-in 900ms ease-out 80ms forwards;
+        animation: nx-in 1600ms ease-out 140ms forwards;
       }
 
       .nx-stage {
@@ -78,7 +78,7 @@
         align-items: center;
         gap: calc(var(--s) * .3);
       }
-      #nexus-splash .nx-stage { animation: nx-lift 320ms cubic-bezier(.4, 0, .2, 1) 1050ms forwards; }
+      #nexus-splash .nx-stage { animation: nx-lift 450ms cubic-bezier(.4, 0, .2, 1) 2200ms forwards; }
       #nexus-splash.nx-quick .nx-stage { animation: none; }
 
       .nx-emblem { position: relative; width: var(--s); height: var(--s); }
@@ -89,7 +89,7 @@
         background: radial-gradient(circle, rgb(157 144 224 / 38%), rgb(157 144 224 / 0) 66%);
         opacity: 0;
         transform: scale(.5);
-        animation: nx-halo 900ms cubic-bezier(.2, .7, .2, 1) 120ms forwards;
+        animation: nx-halo 1600ms cubic-bezier(.2, .7, .2, 1) 220ms forwards;
       }
 
       .nx-sphere {
@@ -102,7 +102,7 @@
           0 0 calc(var(--s) * .26) rgb(157 144 224 / 45%);
         opacity: 0;
         transform: scale(.55);
-        animation: nx-sphere 640ms cubic-bezier(.2, .75, .25, 1) 80ms forwards;
+        animation: nx-sphere 1150ms cubic-bezier(.2, .75, .25, 1) 140ms forwards;
       }
       .nx-band {
         --tilt: -24deg;
@@ -137,7 +137,7 @@
         fill: #cfc6fa;
         filter: drop-shadow(0 0 calc(var(--s) * .06) rgb(190 178 255 / 70%));
         opacity: 0;
-        animation: nx-spark 560ms cubic-bezier(.4, 0, .2, 1) forwards;
+        animation: nx-spark 1000ms cubic-bezier(.4, 0, .2, 1) forwards;
       }
 
       .nx-ring {
@@ -154,12 +154,12 @@
         stroke-linecap: round;
         stroke-dasharray: 100;
         stroke-dashoffset: 100;
-        animation: nx-draw 720ms cubic-bezier(.45, .05, .25, 1) 260ms forwards;
+        animation: nx-draw 1300ms cubic-bezier(.45, .05, .25, 1) 470ms forwards;
       }
       .nx-ring-head {
         fill: #eef0ff;
         opacity: 0;
-        animation: nx-head 740ms linear 270ms forwards;
+        animation: nx-head 1330ms linear 480ms forwards;
       }
 
       .nx-word {
@@ -171,7 +171,7 @@
         letter-spacing: .52em;
         color: #e4e0fa;
         opacity: 0;
-        animation: nx-word 620ms cubic-bezier(.2, .7, .2, 1) 560ms forwards;
+        animation: nx-word 1100ms cubic-bezier(.2, .7, .2, 1) 1000ms forwards;
       }
 
       @keyframes nx-in { to { opacity: 1; } }
@@ -242,7 +242,7 @@
                 d="M-14 50A64 15 0 1 0 114 50A64 15 0 1 0 -14 50"
               />
               <circle class="nx-ring-head" r="1.9">
-                <animateMotion begin="0.26s" dur="0.72s" fill="freeze" calcMode="spline" keyPoints="0;1" keyTimes="0;1" keySplines=".45 .05 .25 1">
+                <animateMotion begin="0.47s" dur="1.3s" fill="freeze" calcMode="spline" keyPoints="0;1" keyTimes="0;1" keySplines=".45 .05 .25 1">
                   <mpath href="#nx-ring-line" />
                 </animateMotion>
               </circle>
@@ -273,7 +273,7 @@
           leaving = true
           splash.classList.add('nx-leaving')
           if (quick) splash.classList.add('nx-quick')
-          window.setTimeout(finish, quick ? 320 : 520)
+          window.setTimeout(finish, quick ? 320 : 670)
         }
         function onKey() { leave(true) }
 
@@ -282,8 +282,8 @@
           leave(true)
         })
         window.addEventListener('keydown', onKey, true)
-        window.setTimeout(function () { leave(false) }, still ? 600 : 1050)
-        window.setTimeout(finish, 3000) // whatever happens, it is gone by now
+        window.setTimeout(function () { leave(false) }, still ? 600 : 2200)
+        window.setTimeout(finish, 4500) // whatever happens, it is gone by now
       })()
     </script>
     <script type="module" src="/src/main.jsx"></script>

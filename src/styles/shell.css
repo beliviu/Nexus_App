@@ -264,3 +264,18 @@
   .more-sheet { bottom: calc(86px + env(safe-area-inset-bottom)); }
   .page-content { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
 }
+
+/* ---------- Top bar band ---------- */
+
+/* The bar's shade runs to the left edge of the screen, passing under the
+   floating sidebar, so it does not look cut off beside it. Its contents stay
+   where they were. */
+@media (min-width: 861px) {
+  .app-shell:not(.is-home) .sidebar { z-index: 21; }
+
+  .app-shell:not(.is-home) .topbar {
+    width: 100vw;
+    margin-left: calc(100% - 100vw);
+    padding-left: calc(100vw - 100% + 40px);
+  }
+}
