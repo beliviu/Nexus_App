@@ -118,44 +118,7 @@
   .dashboard-page .review-suggestions { display: none; }
 }
 
-/* ---------- Folding form cards (CollapsibleCard) ---------- */
-
-.collapse-toggle,
 .calendar-week-strip { display: none; }
-
-@media (max-width: 860px) {
-  .collapsible-card .module-card-heading { position: relative; }
-
-  .collapse-toggle {
-    display: grid;
-    width: 36px;
-    height: 36px;
-    flex-shrink: 0;
-    place-items: center;
-    border: 0;
-    border-radius: 10px;
-    background: var(--accent-soft);
-    color: var(--accent-strong);
-  }
-
-  /* The whole heading row is the tap target. */
-  .collapse-toggle::after {
-    position: absolute;
-    inset: -8px;
-    content: "";
-  }
-
-  .collapse-toggle svg { transition: transform .2s var(--ease); }
-  .collapsible-card.is-open .collapse-toggle { background: var(--surface-2); color: var(--text-2); }
-  .collapsible-card.is-open .collapse-toggle svg { transform: rotate(45deg); }
-
-  .collapsible-card:not(.is-open) { padding-top: 14px; padding-bottom: 14px; }
-  .collapsible-card:not(.is-open) .module-card-heading { margin-bottom: 0; }
-  .collapsible-card:not(.is-open) .collapsible-body { display: none; }
-
-  /* What is already planned comes before the form that adds to it. */
-  .module-column > .list-first { order: -1; }
-}
 
 /* ---------- Planner ---------- */
 
@@ -281,16 +244,16 @@
   }
 
   .tx-open:active { background: color-mix(in srgb, var(--text) 6%, transparent); }
+}
 
-  .sheet-delete {
-    display: inline-flex;
-    height: 44px;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    color: var(--warn);
-    font-size: 14px;
-  }
+.sheet-delete {
+  display: inline-flex;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--warn);
+  font-size: 14px;
 }
 
 /* ---------- Knowledge editor ---------- */
