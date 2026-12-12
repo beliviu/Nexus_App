@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { CalendarDays, Check, Clock3, Pencil, Plus, Repeat, Save, Trash2, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { CalendarDays, CalendarPlus, Check, Clock3, ListPlus, Pencil, Plus, Repeat, Save, Trash2 } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
+import { ScreenHeader, ScreenPage, ScreenPanel, ScreenTabs, ScrollArea, useTabsId } from '../../../components/layout/OneScreen.jsx'
 import Badge from '../../../components/ui/Badge.jsx'
-import Card from '../../../components/ui/Card.jsx'
-import CollapsibleCard from '../../../components/ui/CollapsibleCard.jsx'
+import BottomSheet from '../../../components/ui/BottomSheet.jsx'
 import GoalLinkSelect from '../../../components/ui/GoalLinkSelect.jsx'
+import useMediaQuery from '../../../hooks/useMediaQuery.js'
 import CalendarView from '../components/CalendarView.jsx'
 import { formatClock, formatDate, getLocalDateKey, overlaps, toDateTimeLocalValue } from '../../../lib/dateUtils.js'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
@@ -49,12 +50,16 @@ export default function PlannerPage() {
   const [pageError, setPageError] = useState('')
   const [repeatWeeks, setRepeatWeeks] = useState('1')
   const [seriesDelete, setSeriesDelete] = useState(null)
+  // Adding and editing happen in a sheet so the planner stays one screen.
   const [taskFormOpen, setTaskFormOpen] = useState(false)
   const [eventFormOpen, setEventFormOpen] = useState(false)
+  // Narrow screens show the calendar as a third tab next to the two lists.
+  const narrow = useMediaQuery('(max-width: 699px)')
+  const [panel, setPanel] = useState('tasks')
+  const tabsId = useTabsId('planner')
+  const activePanel = !narrow && panel === 'calendar' ? 'tasks' : panel
 
   const location = useLocation()
-  const taskTitleRef = useRef(null)
-  const eventTitleRef = useRef(null)
 
   function selectDate(dateKey) {
     setSelectedDate(dateKey)
@@ -71,17 +76,27 @@ export default function PlannerPage() {
     }
     // Quick actions on Home link here with ?new=task or ?new=event.
     const requested = new URLSearchParams(location.search).get('new')
-    if (requested === 'event') setEventFormOpen(true)
-    if (requested === 'task') setTaskFormOpen(true)
-    // The form may have just unfolded, so reach the field after it renders.
-    window.setTimeout(() => {
-      const field = requested === 'event' ? eventTitleRef.current : requested === 'task' ? taskTitleRef.current : null
-      if (field) {
-        field.scrollIntoView({ block: 'center' })
-        field.focus({ preventScroll: true })
-      }
-    }, 0)
+    if (requested === 'event') openSheet('event')
+    if (requested === 'task') openSheet('task')
   }, [location.key])
+
+  // One sheet at a time: adding a task, adding an event, or editing either.
+  function closeSheets() {
+    setTaskFormOpen(false)
+    setEventFormOpen(false)
+    setEditingTaskId(null)
+    setTaskEditDraft(null)
+    setEditingScheduleId(null)
+    setScheduleEditDraft(null)
+    setAllowConflict(false)
+    setPageError('')
+  }
+
+  function openSheet(kind) {
+    closeSheets()
+    if (kind === 'task') setTaskFormOpen(true)
+    else setEventFormOpen(true)
+  }
 
   const dayTasks = useMemo(() => tasks.filter((task) => {
     if (!task.due_at) return !task.completed
@@ -127,6 +142,8 @@ export default function PlannerPage() {
       if (taskDate) setSelectedDate(getLocalDateKey(new Date(taskDate)))
       setTaskTitle('')
       setTaskGoalId('')
+      setTaskFormOpen(false)
+      setPanel('tasks')
     } catch (error) {
       setPageError(error.message)
     }
@@ -157,6 +174,8 @@ export default function PlannerPage() {
       const nextDate = getLocalDateKey(new Date(eventStart))
       setEventStart(timeOnDate(nextDate, 13))
       setEventEnd(timeOnDate(nextDate, 13, 30))
+      setEventFormOpen(false)
+      setPanel('schedule')
     } catch (error) {
       setPageError(error.message)
     }
@@ -172,7 +191,7 @@ export default function PlannerPage() {
   }
 
   function startTaskEdit(task) {
-    setPageError('')
+    closeSheets()
     setEditingTaskId(task.id)
     setTaskEditDraft({
       title: task.title,
@@ -201,7 +220,7 @@ export default function PlannerPage() {
   }
 
   function startScheduleEdit(event) {
-    setPageError('')
+    closeSheets()
     setEditingScheduleId(event.id)
     setScheduleEditDraft({
       title: event.title,
@@ -274,253 +293,292 @@ export default function PlannerPage() {
     }
   }
 
-  function revealField(getElement) {
-    window.setTimeout(() => {
-      const element = getElement()
-      element?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      element?.focus({ preventScroll: true })
-    }, 0)
-  }
-
   function pickCalendarSlot(dateKey, hour) {
     selectDate(dateKey)
+    openSheet('event')
     setEventStart(timeOnDate(dateKey, hour))
     setEventEnd(timeOnDate(dateKey, hour + 1))
-    setAllowConflict(false)
-    setEventFormOpen(true)
-    revealField(() => eventTitleRef.current)
   }
 
   function openEventFromCalendar(event) {
     selectDate(getLocalDateKey(new Date(event.starts_at)))
+    setPanel('schedule')
     startScheduleEdit(event)
-    window.setTimeout(() => {
-      document.getElementById(`schedule-row-${event.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    }, 50)
   }
 
   if (loading) return <div className="page-loading" role="status">Loading your planner…</div>
 
-  return (
-    <div className="module-page">
-      <div className="module-heading">
-        <div>
-          <span className="eyebrow"><CalendarDays size={14} /> Planner</span>
-          <h1>Daily planner</h1>
-          <p>{formatDate(`${selectedDate}T12:00:00`, { weekday: 'long', month: 'long', day: 'numeric' })} · Adjust your day as it changes.</p>
+  const dayLabel = formatDate(`${selectedDate}T12:00:00`, { weekday: 'long', month: 'long', day: 'numeric' })
+  const openCount = dayTasks.filter((task) => !task.completed).length
+  const editingTask = editingTaskId ? tasks.find((task) => task.id === editingTaskId) : null
+  const sheetError = pageError && <p className="inline-form-error" role="alert">{pageError}</p>
+
+  const calendar = (
+    <CalendarView
+      onOpenEvent={openEventFromCalendar}
+      onPickSlot={pickCalendarSlot}
+      onSelectDate={selectDate}
+      schedules={schedules}
+      selectedDate={selectedDate}
+      tasks={tasks}
+    />
+  )
+
+  const taskList = dayTasks.length === 0 ? (
+    <p className="empty-copy">Nothing due on this day. Use “Task” to add one.</p>
+  ) : (
+    <div className="management-list">
+      {dayTasks.map((task) => (
+        <div className={`management-row${task.completed ? ' is-complete' : ''}`} key={task.id}>
+          <button className={`task-check${task.completed ? ' task-check-complete' : ''}`} type="button" onClick={() => handleToggleTask(task)} aria-label={`${task.completed ? 'Mark incomplete' : 'Complete'} ${task.title}`} aria-pressed={task.completed}>
+            {task.completed && <Check size={13} />}
+          </button>
+          <div className="management-copy">
+            <strong>{task.title}</strong>
+            <span>
+              <Clock3 size={12} /> {task.due_at ? formatClock(task.due_at) : 'Unscheduled'}
+              {task.due_at && getLocalDateKey(new Date(task.due_at)) < selectedDate && <span className="carry-label">from {formatDate(task.due_at, { month: 'short', day: 'numeric' })}</span>}
+              <span className={`priority-label priority-text-${task.priority}`}>{task.priority}</span>
+            </span>
+          </div>
+          {task.goal_id && <Badge tone="demo">{goals.find((goal) => goal.id === task.goal_id)?.title || 'Goal'}</Badge>}
+          <button className="row-icon-button" type="button" onClick={() => startTaskEdit(task)} aria-label={`Edit ${task.title}`}><Pencil size={14} /></button>
+          <button className="row-icon-button" type="button" onClick={() => handleDeleteTask(task)} aria-label={`Delete ${task.title}`}><Trash2 size={15} /></button>
         </div>
-        <div className="planner-date-tools">
-          <label>
-            <span className="sr-only">Choose planner date</span>
-            <input
-              aria-label="Choose planner date"
-              onChange={(event) => { if (event.target.value) selectDate(event.target.value) }}
-              type="date"
-              value={selectedDate}
-            />
-          </label>
-          <Badge>{dayTasks.filter((task) => !task.completed).length} open tasks</Badge>
-        </div>
-      </div>
-      {pageError && <p className="form-message form-message-error" role="alert">{pageError}</p>}
-
-      <CalendarView
-        onOpenEvent={openEventFromCalendar}
-        onPickSlot={pickCalendarSlot}
-        onSelectDate={selectDate}
-        schedules={schedules}
-        selectedDate={selectedDate}
-        tasks={tasks}
-      />
-
-      <div className="module-grid">
-        <div className="module-column">
-          <CollapsibleCard onToggle={() => setTaskFormOpen((open) => !open)} open={taskFormOpen} title="Add a task">
-            <form className="productivity-form" onSubmit={handleTaskSubmit}>
-              <label className="field-wide">
-                <span>Task title</span>
-                <input maxLength={200} onChange={(event) => setTaskTitle(event.target.value)} ref={taskTitleRef} placeholder="What needs to get done?" required value={taskTitle} />
-              </label>
-              <label>
-                <span>Due date & time</span>
-                <input onChange={(event) => setTaskDate(event.target.value)} type="datetime-local" value={taskDate} />
-              </label>
-              <label>
-                <span>Priority</span>
-                <select onChange={(event) => setTaskPriority(event.target.value)} value={taskPriority}>
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                </select>
-              </label>
-              {goals.length > 0 && (
-                <label className="field-wide">
-                  <span>Linked goal (optional)</span>
-                  <select onChange={(event) => setTaskGoalId(event.target.value)} value={taskGoalId}>
-                    <option value="">No linked goal</option>
-                    {goals.filter((goal) => goal.status === 'active').map((goal) => (
-                      <option key={goal.id} value={goal.id}>{goal.title}</option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <button className="primary-button field-wide" disabled={saving} type="submit">
-                <Plus size={16} /> {saving ? 'Saving…' : 'Add task'}
-              </button>
-            </form>
-          </CollapsibleCard>
-
-          <Card className="module-card list-first">
-            <div className="module-card-heading">
-              <div><h2>Tasks and carry-over</h2></div>
-              <Badge>{dayTasks.filter((task) => task.completed).length} done</Badge>
-            </div>
-            {dayTasks.length === 0 ? (
-              <p className="empty-copy">No tasks due today. Use “Add a task” to get started.</p>
-            ) : (
-              <div className="management-list">
-                {dayTasks.map((task) => (
-                  <div className={`management-row${task.completed ? ' is-complete' : ''}`} key={task.id}>
-                    {editingTaskId === task.id ? (
-                      <form className="inline-edit-form" onSubmit={(event) => handleTaskEditSubmit(event, task)}>
-                        <input aria-label="Edit task title" maxLength={200} onChange={(event) => setTaskEditDraft((current) => ({ ...current, title: event.target.value }))} required value={taskEditDraft.title} />
-                        <input aria-label="Edit task due date" onChange={(event) => setTaskEditDraft((current) => ({ ...current, due_at: event.target.value }))} type="datetime-local" value={taskEditDraft.due_at} />
-                        <select aria-label="Edit task priority" onChange={(event) => setTaskEditDraft((current) => ({ ...current, priority: event.target.value }))} value={taskEditDraft.priority}>
-                          <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
-                        </select>
-                        <button className="row-icon-button" disabled={saving} type="submit" aria-label="Save task"><Save size={15} /></button>
-                        <button className="row-icon-button" type="button" onClick={() => setEditingTaskId(null)} aria-label="Cancel task edit"><X size={15} /></button>
-                      </form>
-                    ) : (
-                      <>
-                        <button className={`task-check${task.completed ? ' task-check-complete' : ''}`} type="button" onClick={() => handleToggleTask(task)} aria-label={`${task.completed ? 'Mark incomplete' : 'Complete'} ${task.title}`} aria-pressed={task.completed}>
-                          {task.completed && <Check size={13} />}
-                        </button>
-                        <div className="management-copy">
-                          <strong>{task.title}</strong>
-                          <span>
-                            <Clock3 size={12} /> {task.due_at ? formatClock(task.due_at) : 'Unscheduled'}
-                            <span className={`priority-label priority-text-${task.priority}`}>{task.priority}</span>
-                          </span>
-                        </div>
-                        {task.goal_id && <Badge tone="demo">{goals.find((goal) => goal.id === task.goal_id)?.title || 'Goal'}</Badge>}
-                        <button className="row-icon-button" type="button" onClick={() => startTaskEdit(task)} aria-label={`Edit ${task.title}`}><Pencil size={14} /></button>
-                        <button className="row-icon-button" type="button" onClick={() => handleDeleteTask(task)} aria-label={`Delete ${task.title}`}><Trash2 size={15} /></button>
-                      </>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
-        </div>
-
-        <div className="module-column">
-          <CollapsibleCard onToggle={() => setEventFormOpen((open) => !open)} open={eventFormOpen} title="Add to your schedule">
-            <form className="productivity-form" onSubmit={handleScheduleSubmit}>
-              <label className="field-wide">
-                <span>Event title</span>
-                <input maxLength={160} onChange={(event) => setEventTitle(event.target.value)} ref={eventTitleRef} placeholder="Study block, meeting…" required value={eventTitle} />
-              </label>
-              <label className="field-wide">
-                <span>Notes (optional)</span>
-                <input maxLength={2000} onChange={(event) => setEventDescription(event.target.value)} placeholder="Add a little context" value={eventDescription} />
-              </label>
-              <label>
-                <span>Starts</span>
-                <input onChange={(event) => setEventStart(event.target.value)} required type="datetime-local" value={eventStart} />
-              </label>
-              <label>
-                <span>Ends</span>
-                <input onChange={(event) => setEventEnd(event.target.value)} required type="datetime-local" value={eventEnd} />
-              </label>
-              <GoalLinkSelect goals={goals} onChange={setEventGoalId} value={eventGoalId} />
-              <label className="field-wide">
-                <span>Repeat</span>
-                <select onChange={(event) => setRepeatWeeks(event.target.value)} value={repeatWeeks}>
-                  <option value="1">Does not repeat</option>
-                  <option value="4">Weekly for 4 weeks</option>
-                  <option value="8">Weekly for 8 weeks</option>
-                  <option value="14">Weekly for 14 weeks (one semester)</option>
-                  <option value="16">Weekly for 16 weeks</option>
-                </select>
-              </label>
-              {formConflicts.length > 0 && (
-                <div className="conflict-notice field-wide" role="status">
-                  <strong>Time conflict</strong>
-                  <span>Overlaps {formConflicts.map((item) => item.title).join(', ')}.</span>
-                  <label className="conflict-confirm">
-                    <input checked={allowConflict} onChange={(event) => setAllowConflict(event.target.checked)} type="checkbox" />
-                    Save this block anyway
-                  </label>
-                </div>
-              )}
-              <button className="primary-button field-wide" disabled={saving} type="submit">
-                <Plus size={16} /> {saving ? 'Saving…' : 'Add schedule block'}
-              </button>
-            </form>
-          </CollapsibleCard>
-
-          <Card className="module-card list-first">
-            <div className="module-card-heading">
-              <div><h2>Schedule</h2></div>
-              <Badge>{daySchedules.length} blocks</Badge>
-            </div>
-            {daySchedules.length === 0 ? (
-              <p className="empty-copy">Your calendar is open. Use “Add to your schedule” to block out time.</p>
-            ) : (
-              <div className="management-list">
-                {daySchedules.map((event) => {
-                  return (
-                    <div className="management-row schedule-management-row" id={`schedule-row-${event.id}`} key={event.id}>
-                      {editingScheduleId === event.id ? (
-                        <form className="schedule-inline-edit" onSubmit={handleScheduleEditSubmit}>
-                          <input aria-label="Edit schedule title" maxLength={160} onChange={(change) => setScheduleEditDraft((current) => ({ ...current, title: change.target.value }))} required value={scheduleEditDraft.title} />
-                          <input aria-label="Edit schedule notes" maxLength={2000} onChange={(change) => setScheduleEditDraft((current) => ({ ...current, description: change.target.value }))} value={scheduleEditDraft.description} />
-                          <label><span>Starts</span><input aria-label="Edit schedule start" onChange={(change) => setScheduleEditDraft((current) => ({ ...current, starts_at: change.target.value }))} required type="datetime-local" value={scheduleEditDraft.starts_at} /></label>
-                          <label><span>Ends</span><input aria-label="Edit schedule end" onChange={(change) => setScheduleEditDraft((current) => ({ ...current, ends_at: change.target.value }))} required type="datetime-local" value={scheduleEditDraft.ends_at} /></label>
-                          <GoalLinkSelect
-                            className="field-wide"
-                            goals={goals}
-                            onChange={(value) => setScheduleEditDraft((current) => ({ ...current, goal_id: value }))}
-                            value={scheduleEditDraft.goal_id}
-                          />
-                          {scheduleEditConflicts.length > 0 && (
-                            <div className="conflict-notice field-wide" role="status">
-                              <span>Overlaps {scheduleEditConflicts.map((item) => item.title).join(', ')}.</span>
-                              <label className="conflict-confirm"><input checked={allowConflict} onChange={(change) => setAllowConflict(change.target.checked)} type="checkbox" /> Save anyway</label>
-                            </div>
-                          )}
-                          <button className="row-icon-button" disabled={saving} type="submit" aria-label="Save schedule"><Save size={15} /></button>
-                          <button className="row-icon-button" type="button" onClick={() => setEditingScheduleId(null)} aria-label="Cancel schedule edit"><X size={15} /></button>
-                        </form>
-                      ) : seriesDelete === event.id ? (
-                        <div className="series-delete" role="group" aria-label={`Delete ${event.title}`}>
-                          <span>“{event.title}” repeats weekly. Delete which?</span>
-                          <button className="secondary-button" disabled={saving} onClick={() => runScheduleDelete(() => removeSchedule(event.id))} type="button">Only this one</button>
-                          <button className="secondary-button" disabled={saving} onClick={() => runScheduleDelete(() => removeScheduleSeries(event.series_id))} type="button">Whole series</button>
-                          <button className="text-button" onClick={() => setSeriesDelete(null)} type="button">Cancel</button>
-                        </div>
-                      ) : (
-                        <>
-                          <span className="schedule-marker marker-mint" />
-                          <div className="management-copy">
-                            <strong>{event.title}{event.series_id && <Repeat size={12} aria-label="Repeats weekly" />}</strong>
-                            <span><Clock3 size={12} /> {formatClock(event.starts_at)} – {formatClock(event.ends_at)} {event.description && `· ${event.description}`}</span>
-                          </div>
-                          {conflictingScheduleIds.has(event.id) && <Badge tone="warning">Overlap</Badge>}
-                          <button className="row-icon-button" type="button" onClick={() => startScheduleEdit(event)} aria-label={`Edit ${event.title}`}><Pencil size={14} /></button>
-                          <button className="row-icon-button" type="button" onClick={() => handleDeleteSchedule(event)} aria-label={`Delete ${event.title}`}><Trash2 size={15} /></button>
-                        </>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </Card>
-        </div>
-      </div>
+      ))}
     </div>
+  )
+
+  const scheduleList = daySchedules.length === 0 ? (
+    <p className="empty-copy">Your calendar is open. Use “Event” or tap an empty hour to block out time.</p>
+  ) : (
+    <div className="management-list">
+      {daySchedules.map((event) => (
+        <div className="management-row schedule-management-row" id={`schedule-row-${event.id}`} key={event.id}>
+          {seriesDelete === event.id ? (
+            <div className="series-delete" role="group" aria-label={`Delete ${event.title}`}>
+              <span>“{event.title}” repeats weekly. Delete which?</span>
+              <button className="secondary-button" disabled={saving} onClick={() => runScheduleDelete(() => removeSchedule(event.id))} type="button">Only this one</button>
+              <button className="secondary-button" disabled={saving} onClick={() => runScheduleDelete(() => removeScheduleSeries(event.series_id))} type="button">Whole series</button>
+              <button className="text-button" onClick={() => setSeriesDelete(null)} type="button">Cancel</button>
+            </div>
+          ) : (
+            <>
+              <span className="schedule-marker marker-mint" />
+              <div className="management-copy">
+                <strong>{event.title}{event.series_id && <Repeat size={12} aria-label="Repeats weekly" />}</strong>
+                <span><Clock3 size={12} /> {formatClock(event.starts_at)} – {formatClock(event.ends_at)} {event.description && `· ${event.description}`}</span>
+              </div>
+              {conflictingScheduleIds.has(event.id) && <Badge tone="warning">Overlap</Badge>}
+              <button className="row-icon-button" type="button" onClick={() => startScheduleEdit(event)} aria-label={`Edit ${event.title}`}><Pencil size={14} /></button>
+              <button className="row-icon-button" type="button" onClick={() => handleDeleteSchedule(event)} aria-label={`Delete ${event.title}`}><Trash2 size={15} /></button>
+            </>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+
+  const tabs = [
+    ...(narrow ? [{ id: 'calendar', label: 'Calendar' }] : []),
+    { id: 'tasks', label: 'Tasks', count: openCount },
+    { id: 'schedule', label: 'Schedule', count: daySchedules.length },
+  ]
+
+  return (
+    <ScreenPage className="planner-page">
+      <ScreenHeader
+        actions={(
+          <>
+            <label className="planner-date-tools">
+              <span className="sr-only">Choose planner date</span>
+              <input
+                aria-label="Choose planner date"
+                onChange={(event) => { if (event.target.value) selectDate(event.target.value) }}
+                type="date"
+                value={selectedDate}
+              />
+            </label>
+            <button className="secondary-button" onClick={() => openSheet('task')} type="button"><ListPlus size={16} /> Task</button>
+            <button className="primary-button" onClick={() => openSheet('event')} type="button"><CalendarPlus size={16} /> Event</button>
+          </>
+        )}
+        className="planner-heading"
+        eyebrow="Planner"
+        icon={<CalendarDays size={14} />}
+        subtitle={`${dayLabel} · ${openCount} open ${openCount === 1 ? 'task' : 'tasks'}`}
+        title="Daily planner"
+      />
+      {pageError && !taskFormOpen && !eventFormOpen && !editingTaskId && !editingScheduleId && (
+        <p className="form-message form-message-error" role="alert">{pageError}</p>
+      )}
+
+      <div className="screen-body planner-layout">
+        {!narrow && <div className="planner-calendar">{calendar}</div>}
+
+        <section className="screen-card planner-day" aria-label={`Plan for ${dayLabel}`}>
+          <div className="screen-card-bar planner-day-bar">
+            <h2>{narrow ? dayLabel : formatDate(`${selectedDate}T12:00:00`, { weekday: 'long', day: 'numeric', month: 'short' })}</h2>
+            <Badge>{dayTasks.filter((task) => task.completed).length} done</Badge>
+          </div>
+          <ScreenTabs idBase={tabsId} label="Day plan" onChange={setPanel} tabs={tabs} value={activePanel} />
+          {narrow && (
+            <ScreenPanel className="planner-calendar" id="calendar" idBase={tabsId} value={activePanel}>
+              {calendar}
+            </ScreenPanel>
+          )}
+          <ScreenPanel id="tasks" idBase={tabsId} value={activePanel}>
+            <ScrollArea className="planner-scroll is-capped" label={`Tasks for ${dayLabel}`}>{taskList}</ScrollArea>
+          </ScreenPanel>
+          <ScreenPanel id="schedule" idBase={tabsId} value={activePanel}>
+            <ScrollArea className="planner-scroll is-capped" label={`Schedule for ${dayLabel}`}>{scheduleList}</ScrollArea>
+          </ScreenPanel>
+        </section>
+      </div>
+
+      {taskFormOpen && (
+        <BottomSheet icon={<ListPlus size={18} />} onClose={closeSheets} title="Add a task">
+          {sheetError}
+          <form className="productivity-form" onSubmit={handleTaskSubmit}>
+            <label className="field-wide">
+              <span>Task title</span>
+              <input data-autofocus maxLength={200} onChange={(event) => setTaskTitle(event.target.value)} placeholder="What needs to get done?" required value={taskTitle} />
+            </label>
+            <label>
+              <span>Due date & time</span>
+              <input onChange={(event) => setTaskDate(event.target.value)} type="datetime-local" value={taskDate} />
+            </label>
+            <label>
+              <span>Priority</span>
+              <select onChange={(event) => setTaskPriority(event.target.value)} value={taskPriority}>
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+              </select>
+            </label>
+            {goals.length > 0 && (
+              <label className="field-wide">
+                <span>Linked goal (optional)</span>
+                <select onChange={(event) => setTaskGoalId(event.target.value)} value={taskGoalId}>
+                  <option value="">No linked goal</option>
+                  {goals.filter((goal) => goal.status === 'active').map((goal) => (
+                    <option key={goal.id} value={goal.id}>{goal.title}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <button className="primary-button field-wide" disabled={saving} type="submit">
+              <Plus size={16} /> {saving ? 'Saving…' : 'Add task'}
+            </button>
+          </form>
+        </BottomSheet>
+      )}
+
+      {editingTask && taskEditDraft && (
+        <BottomSheet icon={<Pencil size={17} />} onClose={closeSheets} title="Edit task">
+          {sheetError}
+          <form className="productivity-form" onSubmit={(event) => handleTaskEditSubmit(event, editingTask)}>
+            <label className="field-wide">
+              <span>Task title</span>
+              <input data-autofocus maxLength={200} onChange={(event) => setTaskEditDraft((current) => ({ ...current, title: event.target.value }))} required value={taskEditDraft.title} />
+            </label>
+            <label>
+              <span>Due date & time</span>
+              <input onChange={(event) => setTaskEditDraft((current) => ({ ...current, due_at: event.target.value }))} type="datetime-local" value={taskEditDraft.due_at} />
+            </label>
+            <label>
+              <span>Priority</span>
+              <select onChange={(event) => setTaskEditDraft((current) => ({ ...current, priority: event.target.value }))} value={taskEditDraft.priority}>
+                <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
+              </select>
+            </label>
+            <GoalLinkSelect goals={goals} onChange={(value) => setTaskEditDraft((current) => ({ ...current, goal_id: value }))} value={taskEditDraft.goal_id} />
+            <button className="primary-button" disabled={saving} type="submit"><Save size={15} /> Save changes</button>
+            <button className="secondary-button" onClick={closeSheets} type="button">Cancel</button>
+          </form>
+        </BottomSheet>
+      )}
+
+      {eventFormOpen && (
+        <BottomSheet icon={<CalendarPlus size={18} />} onClose={closeSheets} title="Add to your schedule">
+          {sheetError}
+          <form className="productivity-form" onSubmit={handleScheduleSubmit}>
+            <label className="field-wide">
+              <span>Event title</span>
+              <input data-autofocus maxLength={160} onChange={(event) => setEventTitle(event.target.value)} placeholder="Study block, meeting…" required value={eventTitle} />
+            </label>
+            <label className="field-wide">
+              <span>Notes (optional)</span>
+              <input maxLength={2000} onChange={(event) => setEventDescription(event.target.value)} placeholder="Add a little context" value={eventDescription} />
+            </label>
+            <label>
+              <span>Starts</span>
+              <input onChange={(event) => setEventStart(event.target.value)} required type="datetime-local" value={eventStart} />
+            </label>
+            <label>
+              <span>Ends</span>
+              <input onChange={(event) => setEventEnd(event.target.value)} required type="datetime-local" value={eventEnd} />
+            </label>
+            <GoalLinkSelect goals={goals} onChange={setEventGoalId} value={eventGoalId} />
+            <label className="field-wide">
+              <span>Repeat</span>
+              <select onChange={(event) => setRepeatWeeks(event.target.value)} value={repeatWeeks}>
+                <option value="1">Does not repeat</option>
+                <option value="4">Weekly for 4 weeks</option>
+                <option value="8">Weekly for 8 weeks</option>
+                <option value="14">Weekly for 14 weeks (one semester)</option>
+                <option value="16">Weekly for 16 weeks</option>
+              </select>
+            </label>
+            {formConflicts.length > 0 && (
+              <div className="conflict-notice field-wide" role="status">
+                <strong>Time conflict</strong>
+                <span>Overlaps {formConflicts.map((item) => item.title).join(', ')}.</span>
+                <label className="conflict-confirm">
+                  <input checked={allowConflict} onChange={(event) => setAllowConflict(event.target.checked)} type="checkbox" />
+                  Save this block anyway
+                </label>
+              </div>
+            )}
+            <button className="primary-button field-wide" disabled={saving} type="submit">
+              <Plus size={16} /> {saving ? 'Saving…' : 'Add schedule block'}
+            </button>
+          </form>
+        </BottomSheet>
+      )}
+
+      {editingScheduleId && scheduleEditDraft && (
+        <BottomSheet icon={<Pencil size={17} />} onClose={closeSheets} title="Edit schedule block">
+          {sheetError}
+          <form className="productivity-form" onSubmit={handleScheduleEditSubmit}>
+            <label className="field-wide">
+              <span>Event title</span>
+              <input data-autofocus maxLength={160} onChange={(change) => setScheduleEditDraft((current) => ({ ...current, title: change.target.value }))} required value={scheduleEditDraft.title} />
+            </label>
+            <label className="field-wide">
+              <span>Notes (optional)</span>
+              <input maxLength={2000} onChange={(change) => setScheduleEditDraft((current) => ({ ...current, description: change.target.value }))} value={scheduleEditDraft.description} />
+            </label>
+            <label>
+              <span>Starts</span>
+              <input onChange={(change) => setScheduleEditDraft((current) => ({ ...current, starts_at: change.target.value }))} required type="datetime-local" value={scheduleEditDraft.starts_at} />
+            </label>
+            <label>
+              <span>Ends</span>
+              <input onChange={(change) => setScheduleEditDraft((current) => ({ ...current, ends_at: change.target.value }))} required type="datetime-local" value={scheduleEditDraft.ends_at} />
+            </label>
+            <GoalLinkSelect goals={goals} onChange={(value) => setScheduleEditDraft((current) => ({ ...current, goal_id: value }))} value={scheduleEditDraft.goal_id} />
+            {scheduleEditConflicts.length > 0 && (
+              <div className="conflict-notice field-wide" role="status">
+                <span>Overlaps {scheduleEditConflicts.map((item) => item.title).join(', ')}.</span>
+                <label className="conflict-confirm"><input checked={allowConflict} onChange={(change) => setAllowConflict(change.target.checked)} type="checkbox" /> Save anyway</label>
+              </div>
+            )}
+            <button className="primary-button" disabled={saving} type="submit"><Save size={15} /> Save changes</button>
+            <button className="secondary-button" onClick={closeSheets} type="button">Cancel</button>
+          </form>
+        </BottomSheet>
+      )}
+    </ScreenPage>
   )
 }

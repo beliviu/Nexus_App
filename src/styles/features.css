@@ -995,6 +995,64 @@
   background: var(--chart);
 }
 
+/* ---------- Planner on one screen ---------- */
+
+/* Calendar on the left, the chosen day's tasks and blocks on the right. */
+.planner-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+  gap: 18px;
+}
+
+.planner-calendar { min-width: 0; min-height: 0; }
+.planner-calendar .calendar-card { margin: 0; }
+.planner-day { min-width: 0; }
+.planner-day-bar h2 { overflow: hidden; font-size: 16px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.planner-day .screen-tabs { margin-bottom: 8px; }
+.planner-scroll { flex: 1; margin: 0 -6px; padding: 0 6px; }
+.planner-scroll .empty-copy { padding: 10px 0; }
+
+.carry-label {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+@media (min-height: 34em) {
+  .planner-calendar,
+  .planner-calendar .calendar-card,
+  .planner-calendar .calendar-frame {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+  }
+
+  .planner-calendar .calendar-card { height: 100%; }
+  .planner-calendar .calendar-frame { flex: 1; }
+  .planner-calendar .calendar-scroll { max-height: none; min-height: 120px; flex: 1; overscroll-behavior: contain; }
+  .planner-day .planner-calendar:not([hidden]) { flex: 1; }
+}
+
+@media (max-width: 860px) {
+  .planner-heading { flex-wrap: wrap; }
+  .planner-heading .screen-heading-actions { width: 100%; }
+  .planner-heading .planner-date-tools { min-width: 0; flex: 1; }
+  .planner-heading .planner-date-tools input { width: 100%; padding-right: 8px; padding-left: 10px; }
+  .planner-heading :is(.primary-button, .secondary-button) { height: 44px; }
+}
+
+@media (max-width: 699px) {
+  .planner-layout { display: flex; flex-direction: column; }
+  .screen-card.planner-day { flex: 1; min-height: 340px; }
+
+  /* The calendar sits inside the day card here, so it drops its own frame. */
+  .planner-day .calendar-card { padding: 0; border: 0; background: none; box-shadow: none; }
+  .planner-day .calendar-hint { display: none; }
+}
+
 /* ---------- Finance on one screen ---------- */
 
 /* Left: the card, money in and out, and the savings jar. Right: one

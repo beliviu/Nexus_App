@@ -227,6 +227,12 @@
   .screen-card { padding: 12px 14px; }
 }
 
+/* Three or more tabs on a small phone: the names win over the counts. */
+@media (max-width: 420px) {
+  .screen-tabs:has(> :nth-child(3)) .screen-tab { gap: 5px; padding: 0 6px; }
+  .screen-tabs:has(> :nth-child(3)) .screen-tab small { display: none; }
+}
+
 /* ---------- Top bar over scrolling pages ---------- */
 
 /* Pages that still scroll (Home, short windows) pass under the top bar.
