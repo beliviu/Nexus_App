@@ -47,7 +47,7 @@ export default function AppLayout() {
   // also removes the owner's picture (the pickers say so while one is set).
   // The light/dark theme switches keep the picture.
   function chooseWorld(next) {
-    if (wallpaper.hasWallpaper && !wallpaper.busy) wallpaper.clearWallpaper()
+    if (wallpaper.hasWallpaper && !wallpaper.busy) wallpaper.clearAll()
     setWorld(next)
   }
 

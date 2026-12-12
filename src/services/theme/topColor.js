@@ -27,20 +27,21 @@ function backgroundOf(element) {
   return readColor(style.backgroundImage) ?? readColor(style.backgroundColor)
 }
 
-// The top edge of a picture as `object-fit: cover` crops it onto the screen.
-async function pictureTop(url, width, height) {
-  const image = new Image()
-  image.src = url
-  await image.decode()
-  const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight)
+// The top edge of a picture or video frame as `object-fit: cover` crops it onto
+// the screen. Null until it has something to show.
+function pictureTop(media, width, height) {
+  const naturalWidth = media.videoWidth ?? media.naturalWidth
+  const naturalHeight = media.videoHeight ?? media.naturalHeight
+  if (!naturalWidth || (media.readyState ?? 4) < 2) return null
+  const scale = Math.max(width / naturalWidth, height / naturalHeight)
   const shownWidth = width / scale
   const canvas = document.createElement('canvas')
   canvas.width = 32
   canvas.height = 1
   const context = canvas.getContext('2d', { willReadFrequently: true })
   context.drawImage(
-    image,
-    (image.naturalWidth - shownWidth) / 2, (image.naturalHeight - height / scale) / 2,
+    media,
+    (naturalWidth - shownWidth) / 2, (naturalHeight - height / scale) / 2,
     shownWidth, Math.max(12 / scale, 1),
     0, 0, 32, 1,
   )
@@ -65,15 +66,18 @@ function sceneTop(scene) {
   return over(sky, tint)
 }
 
-export async function readTopColor(pictureUrl) {
+export function readTopColor(pictureUrl) {
   const backdrop = document.querySelector('.world-backdrop')
   const scene = backdrop?.querySelector('.world-scene:not(.is-leaving)')
   const page = readColor(getComputedStyle(document.documentElement).getPropertyValue('--bg'))
 
   let base = null
-  if (pictureUrl) base = await pictureTop(pictureUrl, window.innerWidth, window.innerHeight)
+  const media = backdrop?.querySelector('.world-picture')
+  if (pictureUrl) base = media ? pictureTop(media, window.innerWidth, window.innerHeight) : null
   else if (scene) base = sceneTop(scene)
   else base = backgroundOf(backdrop?.querySelector('.scenery'))
+  // A picture still loading keeps the current colour; its load event retries.
+  if (pictureUrl && !base) return null
   base ??= page
   if (!base) return null
 

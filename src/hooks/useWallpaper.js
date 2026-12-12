@@ -3,8 +3,10 @@ import { useAuth } from '../features/auth/AuthContext.jsx'
 import {
   deleteWallpaper, fetchWallpaperPath, initialWallpaperPath, loadWallpaper, saveWallpaper,
 } from '../services/wallpaper/wallpaper.js'
+import { deleteLiveWallpaper, loadLiveWallpaper, saveLiveWallpaper } from '../services/wallpaper/liveWallpaper.js'
 
-// Call once (in the app layout) and pass the result down.
+// Call once (in the app layout) and pass the result down. A live wallpaper on
+// this device shows in place of the synced picture.
 export default function useWallpaper() {
   const { user } = useAuth()
   const userId = user?.id
@@ -13,6 +15,21 @@ export default function useWallpaper() {
   const [url, setUrl] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [live, setLive] = useState(null)
+  const [liveVersion, setLiveVersion] = useState(0) // bumped to read it again
+
+  useEffect(() => {
+    let active = true
+    loadLiveWallpaper(userId).then((next) => {
+      if (active) setLive(next)
+      else if (next) URL.revokeObjectURL(next.url)
+    })
+    return () => { active = false }
+  }, [userId, liveVersion])
+
+  useEffect(() => () => {
+    if (live) URL.revokeObjectURL(live.url)
+  }, [live])
 
   useEffect(() => setPath(initialWallpaperPath(user)), [userId, savedPath])
 
@@ -62,7 +79,7 @@ export default function useWallpaper() {
     setBusy(true)
     setError('')
     try {
-      setPath(await action())
+      await action()
     } catch (actionError) {
       setError(actionError.message)
     } finally {
@@ -70,15 +87,38 @@ export default function useWallpaper() {
     }
   }
 
+  async function removeLive() {
+    await deleteLiveWallpaper(userId)
+    setLive(null)
+  }
+
+  async function removePicture() {
+    await deleteWallpaper(path)
+    setPath(null)
+  }
+
   return {
-    url,
-    hasWallpaper: Boolean(path),
+    url: live?.url ?? url,
+    kind: live?.kind ?? 'image',
+    isLive: Boolean(live),
+    hasPicture: Boolean(path), // the synced still picture, shown or not
+    hasWallpaper: Boolean(path || live),
     busy,
     error,
-    setWallpaper: (file) => run(() => saveWallpaper(file, userId, path)),
-    clearWallpaper: () => run(async () => {
-      await deleteWallpaper(path)
-      return null
+    setWallpaper: (file) => run(async () => {
+      setPath(await saveWallpaper(file, userId, path))
+      await removeLive() // otherwise the new picture stays hidden behind it
+    }),
+    setLiveWallpaper: (file) => run(async () => {
+      await saveLiveWallpaper(file, userId)
+      setLiveVersion((version) => version + 1)
+    }),
+    // Removes what is showing: the live one first, revealing the still picture.
+    clearWallpaper: () => run(() => (live ? removeLive() : removePicture())),
+    // For picking a world: both go, so the scenery shows.
+    clearAll: () => run(async () => {
+      if (live) await removeLive()
+      if (path) await removePicture()
     }),
   }
 }
