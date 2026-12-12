@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, MountainSnow } from 'lucide-react'
 import WallpaperControls from './WallpaperControls.jsx'
-import { worlds } from './worlds.js'
+import { pickNote, worlds } from './worlds.js'
 
 function Swatch({ colors }) {
   return (
@@ -42,9 +42,7 @@ export default function WorldMenu({ world, onWorld, wallpaper }) {
       </button>
       {open && (
         <div className="world-menu-panel">
-          {wallpaper?.hasWallpaper && (
-            <p className="world-menu-note">Your picture is showing. Picking a world removes it and brings the scenery back.</p>
-          )}
+          {wallpaper?.hasWallpaper && <p className="world-menu-note">{pickNote(wallpaper)}</p>}
           <div className="world-menu-list" role="radiogroup" aria-label="World">
             {worlds.map((item) => (
               <button
@@ -62,8 +60,8 @@ export default function WorldMenu({ world, onWorld, wallpaper }) {
             ))}
           </div>
           {wallpaper && (
-            <section className="world-menu-picture" aria-label="Your own picture">
-              <strong>Your own picture</strong>
+            <section className="world-menu-picture" aria-label="Your own wallpaper">
+              <strong>Your own wallpaper</strong>
               <WallpaperControls compact wallpaper={wallpaper} />
             </section>
           )}

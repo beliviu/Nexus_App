@@ -18,6 +18,8 @@ function checkPlayable(file) {
   return new Promise((resolve, reject) => {
     const fail = () => reject(new Error('This file cannot be played here. Try an MP4 (H.264), WebM or GIF.'))
     element.onerror = fail
+    // Some browsers never load a file they cannot decode; do not wait forever.
+    window.setTimeout(fail, 20_000)
     if (video) {
       element.muted = true
       element.preload = 'auto'

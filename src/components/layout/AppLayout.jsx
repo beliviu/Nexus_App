@@ -96,7 +96,14 @@ export default function AppLayout() {
     <FocusProvider>
       <CaptureProvider>
         <CompanionProvider>
-          <WorldBackdrop home={isHome} picture={wallpaper.url} world={world} />
+          <WorldBackdrop
+            home={isHome}
+            kind={wallpaper.kind}
+            live={wallpaper.isLive && !wallpaper.liveFailed}
+            onLiveFail={wallpaper.reportLiveFailure}
+            picture={wallpaper.url}
+            world={world}
+          />
           <div className={`app-shell${collapsed && !isHome ? ' sidebar-is-collapsed' : ''}${isHome ? ' is-home' : ''}`}>
             {isHome && <CoreMenuButton onOpen={() => setDrawerOpen(true)} open={drawerOpen} ref={coreButton} />}
             <Sidebar

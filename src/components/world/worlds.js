@@ -13,3 +13,11 @@ export const worlds = [
 export function getWorld(id) {
   return worlds.find((world) => world.id === id) ?? worlds[0]
 }
+
+// What picking a world takes away (clearAll removes both kinds).
+export function pickNote({ isLive, liveFailed, hasPicture }) {
+  const live = liveFailed ? 'Your live wallpaper is set on this device.' : 'Your live wallpaper is showing.'
+  if (isLive && hasPicture) return `${live} Picking a world removes it from this device and removes your picture too, bringing the scenery back.`
+  if (isLive) return `${live} Picking a world removes it from this device and brings the scenery back.`
+  return 'Your picture is showing. Picking a world removes it and brings the scenery back.'
+}

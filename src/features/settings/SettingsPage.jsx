@@ -6,7 +6,7 @@ import SceneGrid from '../../components/scenery/SceneGrid.jsx'
 import useScene from '../../components/scenery/useScene.js'
 import WallpaperControls from '../../components/world/WallpaperControls.jsx'
 import WorldScene from '../../components/world/WorldScene.jsx'
-import { worlds } from '../../components/world/worlds.js'
+import { pickNote, worlds } from '../../components/world/worlds.js'
 import useMediaQuery from '../../hooks/useMediaQuery.js'
 import AccountPanel from './AccountPanel.jsx'
 import ReminderPanel from './ReminderPanel.jsx'
@@ -51,7 +51,7 @@ export default function SettingsPage() {
       <>
         <span className="settings-label">World</span>
         {wallpaper?.hasWallpaper && (
-          <p className="settings-note">Your own picture is showing. Picking a world removes it and brings that world’s scenery back.</p>
+          <p className="settings-note">{pickNote(wallpaper)}</p>
         )}
         <div className="world-grid" role="radiogroup" aria-label="World">
           {worlds.map((item) => (
@@ -71,9 +71,9 @@ export default function SettingsPage() {
         <p className="settings-note">Each world paints its own landscape behind every page. Classic keeps the plain look in light or dark.</p>
         {wallpaper && (
           <>
-            <span className="settings-label">Your own picture</span>
+            <span className="settings-label">Your own wallpaper</span>
             <WallpaperControls wallpaper={wallpaper} />
-            <p className="settings-note">The picture fills the backdrop of every page in every world, on all your devices. It keeps the colours of the world you have now.</p>
+            <p className="settings-note">A picture fills the backdrop of every page in every world, on all your devices. A live wallpaper shows in its place on this device only. Both keep the colours of the world you have now.</p>
           </>
         )}
         <span className="settings-label">Scenery</span>

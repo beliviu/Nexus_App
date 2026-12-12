@@ -371,9 +371,31 @@ body:has(.home-screen) .world-scrim {
 
 .wallpaper-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .wallpaper-button { display: inline-flex; min-height: 38px; align-items: center; gap: 7px; }
-.wallpaper-controls.is-compact .wallpaper-button { flex: 1; justify-content: center; padding: 0 10px; font-size: 13px; }
+.wallpaper-controls.is-compact .wallpaper-button { flex: 1; padding: 0 12px; font-size: 13px; }
 .wallpaper-button.is-remove svg { color: var(--warn); }
+.wallpaper-button svg { flex-shrink: 0; }
 .wallpaper-controls .inline-form-error { margin: 0; }
+
+/* In the narrow menu the actions stack, each a full-width row. */
+.wallpaper-controls.is-compact .wallpaper-actions { display: grid; gap: 6px; }
+.wallpaper-controls.is-compact .wallpaper-button { min-width: 0; justify-content: flex-start; }
+
+.wallpaper-status.is-warning { color: var(--text-2); }
+.wallpaper-status.is-warning::before {
+  content: "";
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+
+.wallpaper-hint {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.45;
+}
 
 .wallpaper-spin { flex-shrink: 0; color: var(--accent); }
 

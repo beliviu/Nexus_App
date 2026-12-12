@@ -17,6 +17,7 @@ export default function useWallpaper() {
   const [error, setError] = useState('')
   const [live, setLive] = useState(null)
   const [liveVersion, setLiveVersion] = useState(0) // bumped to read it again
+  const [liveFailed, setLiveFailed] = useState(false) // stored, but this device cannot play it
 
   useEffect(() => {
     let active = true
@@ -27,8 +28,11 @@ export default function useWallpaper() {
     return () => { active = false }
   }, [userId, liveVersion])
 
-  useEffect(() => () => {
-    if (live) URL.revokeObjectURL(live.url)
+  useEffect(() => {
+    setLiveFailed(false)
+    return () => {
+      if (live) URL.revokeObjectURL(live.url)
+    }
   }, [live])
 
   useEffect(() => setPath(initialWallpaperPath(user)), [userId, savedPath])
@@ -98,9 +102,13 @@ export default function useWallpaper() {
   }
 
   return {
-    url: live?.url ?? url,
-    kind: live?.kind ?? 'image',
+    // A live wallpaper that failed to play steps aside for the picture or scenery.
+    url: (liveFailed ? null : live?.url) ?? url,
+    kind: (!liveFailed && live?.kind) || 'image',
     isLive: Boolean(live),
+    liveFailed: Boolean(live) && liveFailed,
+    // Called by the backdrop when the file will not play.
+    reportLiveFailure: () => setLiveFailed(true),
     hasPicture: Boolean(path), // the synced still picture, shown or not
     hasWallpaper: Boolean(path || live),
     busy,
