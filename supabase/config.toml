@@ -20,3 +20,8 @@ verify_jwt = false
 # Meta's X-Hub-Signature-256 signature and its verify token instead.
 [functions.whatsapp-bot]
 verify_jwt = false
+
+# Called by the service worker when a notification button is pressed. There is
+# no Supabase login; the function checks a signed, expiring token instead.
+[functions.reminder-action]
+verify_jwt = false

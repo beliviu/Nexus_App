@@ -54,17 +54,61 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { body: event.data?.text() }
   }
+  // Buttons ("Done", "Tomorrow") come with a signed token that lets them act
+  // without a login; Android shows at most two.
+  const actions = Array.isArray(data.actions) && data.actions.length && data.actionToken && data.actionUrl
+    ? data.actions.slice(0, 2).map(({ action, title }) => ({ action: String(action), title: String(title) }))
+    : undefined
   event.waitUntil(self.registration.showNotification(data.title || 'NEXUS', {
     body: data.body || '',
     tag: data.tag,
     icon: '/icons/icon-192.png',
     badge: '/icons/icon-192.png',
-    data: { url: data.url || '/' },
+    actions,
+    data: { url: data.url || '/', tag: data.tag, actionToken: actions ? data.actionToken : undefined, actionUrl: actions ? data.actionUrl : undefined },
   }))
 })
 
+// Runs a pressed button on the server and says how it went in a short-lived
+// notification, since there is no page open to show it.
+async function runButton(notification, action) {
+  const { actionToken, actionUrl, url, tag } = notification.data ?? {}
+  let text = 'Could not do that. Tap to open NEXUS.'
+  try {
+    const endpoint = new URL(actionUrl)
+    if (endpoint.protocol !== 'https:') throw new Error('Not secure')
+    // text/plain keeps this a simple request, so the browser sends no preflight.
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ token: actionToken, action }),
+    })
+    const result = await response.json().catch(() => ({}))
+    text = response.ok && result.text ? result.text : result.error || text
+  } catch {
+    text = 'No connection. Tap to open NEXUS.'
+  }
+  const resultTag = `${tag || 'nexus'}:result`
+  await self.registration.showNotification('NEXUS', {
+    body: text,
+    tag: resultTag,
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    silent: true,
+    data: { url: url || '/' },
+  })
+  // Nobody needs to dismiss a confirmation.
+  await new Promise((resolve) => setTimeout(resolve, 6000))
+  const shown = await self.registration.getNotifications({ tag: resultTag })
+  shown.forEach((item) => item.close())
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
+  if (event.action && event.notification.data?.actionToken) {
+    event.waitUntil(runButton(event.notification, event.action))
+    return
+  }
   const target = new URL(event.notification.data?.url || '/', self.location.origin)
   // Never follow a link away from the app.
   const url = target.origin === self.location.origin ? target.href : self.location.origin

@@ -85,6 +85,21 @@ Reminders need a deployed `send-reminders` function, a schedule that calls it, a
 
 Reminders arrive within about five minutes of their set time. Signing out turns them off for that device.
 
+**Buttons on notifications.** A "Due tomorrow" reminder for a single task shows **Done** and **Tomorrow** (moves the deadline a day), and
+a habit reminder for a single unfinished habit shows **Done today**. They work without opening NEXUS, through the
+`reminder-action` function. Deploy it and apply the migrations, then redeploy `send-reminders` and open the app once so the
+updated service worker installs:
+
+```sh
+npx supabase db push --remote
+npx supabase functions deploy reminder-action --no-verify-jwt
+npx supabase functions deploy send-reminders
+```
+
+The function trusts only a token signed with `CRON_SECRET` that expires after 24 hours and names one task or habit. Reminders about
+several tasks or habits have no buttons, so a button can never be ambiguous. Browsers that do not show notification buttons
+(for example iOS Safari) still get the plain reminder.
+
 ## WhatsApp assistant
 
 Send a message or voice note to NEXUS on WhatsApp ("makan siang 25rb", "besok jam 3 meeting") and it is saved, or ask for

@@ -20,7 +20,7 @@ export type Settings = {
 };
 
 export type ReminderData = {
-  tasks: Array<{ title: string; due_at: string | null; completed: boolean }>;
+  tasks: Array<{ id?: string; title: string; due_at: string | null; completed: boolean }>;
   schedules: Array<{ id: string; title: string; starts_at: string; ends_at?: string }>;
   habits: Array<{ id: string; title: string }>;
   habitLogs: Array<{ habit_id: string; log_date: string; completed: boolean }>;
@@ -28,7 +28,12 @@ export type ReminderData = {
   overdueCount?: number;
 };
 
-export type Reminder = { key: string; title: string; body: string; url: string };
+// What the notification's buttons act on, when it is about exactly one record.
+export type ReminderAct =
+  | { kind: "task"; id: string; due: string }
+  | { kind: "habit"; id: string; date: string };
+
+export type Reminder = { key: string; title: string; body: string; url: string; act?: ReminderAct };
 
 const minute = 60_000;
 const eventLead = 30 * minute;
@@ -145,6 +150,8 @@ export function selectReminders(settings: Settings, data: ReminderData, now: Dat
         title: "Due tomorrow",
         body: listTitles(tasks),
         url: `/planner?date=${tomorrow}`,
+        // Buttons only when there is one task, so they cannot be ambiguous.
+        ...(tasks.length === 1 && tasks[0].id ? { act: { kind: "task" as const, id: tasks[0].id, due: tasks[0].due_at! } } : {}),
       });
     }
   }
@@ -162,6 +169,7 @@ export function selectReminders(settings: Settings, data: ReminderData, now: Dat
         title: "Still time for your habits",
         body: listTitles(remaining),
         url: "/growth",
+        ...(remaining.length === 1 ? { act: { kind: "habit" as const, id: remaining[0].id, date: today.date } } : {}),
       });
     }
   }

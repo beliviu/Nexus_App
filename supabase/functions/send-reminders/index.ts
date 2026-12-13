@@ -2,6 +2,7 @@
 // { "test": true } from the app to send themselves one test notification.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+import { actionsFor, type ActionClaim, createActionToken, tokenLifetimeMs } from "../_shared/actionToken.ts";
 import {
   inQuietHours,
   isDueAt,
@@ -69,13 +70,20 @@ Deno.serve(async (request) => {
   const at = (offset: number) => new Date(now.getTime() + offset).toISOString();
 
   // Returns the push service's HTTP status, or 0 if it could not be reached.
-  async function deliver(subscription: Subscription, reminder: Reminder) {
+  async function deliver(subscription: Subscription, reminder: Reminder, buttons?: { token: string; actions: Array<{ action: string; title: string }> }) {
     const details = webpush.generateRequestDetails(
       {
         endpoint: subscription.endpoint,
         keys: { p256dh: subscription.p256dh, auth: subscription.auth },
       },
-      JSON.stringify({ title: reminder.title, body: reminder.body, url: reminder.url, tag: reminder.key }),
+      JSON.stringify({
+        title: reminder.title,
+        body: reminder.body,
+        url: reminder.url,
+        tag: reminder.key,
+        // Buttons on the notification; they call reminder-action with the token.
+        ...(buttons ? { actions: buttons.actions, actionToken: buttons.token, actionUrl: `${supabaseUrl}/functions/v1/reminder-action` } : {}),
+      }),
       { TTL: 3600, vapidDetails: { subject: subject!, publicKey: publicKey!, privateKey: privateKey! } },
     );
     let response: Response;
@@ -253,6 +261,16 @@ Deno.serve(async (request) => {
     return candidates.filter((item) => !sent.has(item.key)).slice(0, room);
   }
 
+  // The token the buttons of one reminder carry (see _shared/actionToken.ts).
+  async function buttonsFor(userId: string, reminder: Reminder) {
+    if (!reminder.act) return undefined;
+    const x = now.getTime() + tokenLifetimeMs;
+    const claim: ActionClaim = reminder.act.kind === "task"
+      ? { k: "task", u: userId, i: reminder.act.id, due: reminder.act.due, x }
+      : { k: "habit", u: userId, i: reminder.act.id, date: reminder.act.date, x };
+    return { token: await createActionToken(claim, cronSecret), actions: actionsFor(claim.k) };
+  }
+
   async function remindUser(userId: string, subscriptions: Subscription[], waId?: string) {
     const { data: settings, error: settingsError } = await client
       .from("reminder_settings")
@@ -264,7 +282,7 @@ Deno.serve(async (request) => {
 
     const today = localParts(now, safeTimeZone(settings.timezone)).date;
     const results = await Promise.all([
-      client.from("tasks").select("title,due_at,completed").eq("user_id", userId).eq("completed", false)
+      client.from("tasks").select("id,title,due_at,completed").eq("user_id", userId).eq("completed", false)
         .gte("due_at", at(-36 * hour)).lte("due_at", at(60 * hour)).limit(200),
       client.from("schedules").select("id,title,starts_at,ends_at").eq("user_id", userId)
         .gte("starts_at", at(-36 * hour)).lte("starts_at", at(36 * hour)).limit(200),
@@ -299,7 +317,8 @@ Deno.serve(async (request) => {
         if (claimError.code !== "23505") throw new Error(claimError.message);
         continue;
       }
-      const outcomes = await Promise.allSettled(subscriptions.map((item) => deliver(item, reminder)));
+      const buttons = await buttonsFor(userId, reminder);
+      const outcomes = await Promise.allSettled(subscriptions.map((item) => deliver(item, reminder, buttons)));
       const viaWhatsApp = waId ? await sendWhatsApp(waId, reminder) : false;
       if (viaWhatsApp || outcomes.some((outcome) => outcome.status === "fulfilled" && delivered(outcome.value))) {
         sent += 1;
