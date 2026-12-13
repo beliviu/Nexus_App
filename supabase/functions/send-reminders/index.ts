@@ -111,30 +111,23 @@ Deno.serve(async (request) => {
 
   const delivered = (status: number) => status >= 200 && status < 300;
 
-  // The same reminder to a linked WhatsApp number. WhatsApp only allows a
-  // free-form message within 24 hours of the user's last message to the bot,
-  // so only numbers inside that window are included (see whatsappTargets).
-  const whatsappToken = Deno.env.get("WHATSAPP_TOKEN");
-  const whatsappPhoneId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
-  async function sendWhatsApp(waId: string, reminder: Reminder) {
-    if (!whatsappToken || !whatsappPhoneId) return false;
+  // The same reminder to a linked Telegram chat.
+  const telegramToken = Deno.env.get("TELEGRAM_BOT_TOKEN")?.trim();
+  async function sendTelegram(chatId: string, reminder: Reminder) {
+    if (!telegramToken) return false;
     try {
-      const response = await fetch(`https://graph.facebook.com/v21.0/${whatsappPhoneId}/messages`, {
+      const response = await fetch(`https://api.telegram.org/bot${telegramToken}/sendMessage`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${whatsappToken}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          messaging_product: "whatsapp",
-          to: waId,
-          type: "text",
-          text: { body: `*${reminder.title}*\n${reminder.body}`, preview_url: false },
-        }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, text: `${reminder.title}\n${reminder.body}` }),
         signal: AbortSignal.timeout(10_000),
       });
       await response.body?.cancel();
-      if (!response.ok) console.error("WhatsApp rejected a reminder with status", response.status);
+      // 403 means the user blocked the bot.
+      if (!response.ok) console.error("Telegram rejected a reminder with status", response.status);
       return response.ok;
     } catch {
-      console.error("WhatsApp could not be reached.");
+      console.error("Telegram could not be reached.");
       return false;
     }
   }
@@ -271,7 +264,7 @@ Deno.serve(async (request) => {
     return { token: await createActionToken(claim, cronSecret), actions: actionsFor(claim.k) };
   }
 
-  async function remindUser(userId: string, subscriptions: Subscription[], waId?: string) {
+  async function remindUser(userId: string, subscriptions: Subscription[], chatId?: string) {
     const { data: settings, error: settingsError } = await client
       .from("reminder_settings")
       .select("*")
@@ -319,8 +312,8 @@ Deno.serve(async (request) => {
       }
       const buttons = await buttonsFor(userId, reminder);
       const outcomes = await Promise.allSettled(subscriptions.map((item) => deliver(item, reminder, buttons)));
-      const viaWhatsApp = waId ? await sendWhatsApp(waId, reminder) : false;
-      if (viaWhatsApp || outcomes.some((outcome) => outcome.status === "fulfilled" && delivered(outcome.value))) {
+      const viaTelegram = chatId ? await sendTelegram(chatId, reminder) : false;
+      if (viaTelegram || outcomes.some((outcome) => outcome.status === "fulfilled" && delivered(outcome.value))) {
         sent += 1;
       } else {
         // Nothing arrived anywhere, so allow the next run to try again.
@@ -344,19 +337,18 @@ Deno.serve(async (request) => {
     byUser.set(item.user_id, [...(byUser.get(item.user_id) ?? []), item]);
   });
 
-  // Linked WhatsApp numbers still inside the 24 hour reply window. A user with
-  // no push device is reminded on WhatsApp alone.
-  const whatsappTargets = new Map<string, string>();
-  if (whatsappToken && whatsappPhoneId) {
+  // Linked Telegram chats. A user with no push device is reminded on
+  // Telegram alone.
+  const telegramChats = new Map<string, string>();
+  if (telegramToken) {
     const { data: links, error: linksError } = await client
       .from("chat_links")
-      .select("user_id,wa_id")
-      .gte("last_inbound_at", at(-23 * hour))
+      .select("user_id,chat_id")
       .limit(1000);
-    // A database without the WhatsApp migration simply has no links.
-    if (linksError) console.error("Could not load WhatsApp links:", linksError.message);
-    (links ?? []).forEach((link: { user_id: string; wa_id: string }) => {
-      whatsappTargets.set(link.user_id, link.wa_id);
+    // A database without the chat migrations simply has no links.
+    if (linksError) console.error("Could not load Telegram links:", linksError.message);
+    (links ?? []).forEach((link: { user_id: string; chat_id: string }) => {
+      telegramChats.set(link.user_id, link.chat_id);
       if (!byUser.has(link.user_id)) byUser.set(link.user_id, []);
     });
   }
@@ -365,7 +357,7 @@ Deno.serve(async (request) => {
   let failedUsers = 0;
   for (const [userId, items] of byUser) {
     try {
-      sent += await remindUser(userId, items, whatsappTargets.get(userId));
+      sent += await remindUser(userId, items, telegramChats.get(userId));
     } catch (userError) {
       failedUsers += 1;
       console.error("Reminders failed for one user:", userError instanceof Error ? userError.message : "Unknown error.");

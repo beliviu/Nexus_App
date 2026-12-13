@@ -1,6 +1,5 @@
-// Run with: node --test supabase/functions/whatsapp-bot/
+// Run with: node --test supabase/functions/telegram-bot/
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import {
   actionToRows,
@@ -9,13 +8,15 @@ import {
   dayRangeUtc,
   describeAction,
   formatAgenda,
-  insideReplyWindow,
   localToUtcIso,
   parseCommand,
+  readMessage,
   rupiah,
   shortWhen,
   splitMessage,
-  verifySignature,
+  webhookSecret,
+  sameSecret,
+  helpText,
 } from "./logic.ts";
 
 test("parseCommand matches the quick commands and leaves the rest to the AI", () => {
@@ -32,15 +33,51 @@ test("parseCommand matches the quick commands and leaves the rest to the AI", ()
   assert.equal(parseCommand("agenda rapat besok").type, "capture");
 });
 
-test("verifySignature accepts only Meta's HMAC of the exact body", async () => {
-  const body = '{"entry":[]}';
-  const good = `sha256=${createHmac("sha256", "secret").update(body).digest("hex")}`;
-  assert.equal(await verifySignature(body, good, "secret"), true);
-  assert.equal(await verifySignature(`${body} `, good, "secret"), false);
-  assert.equal(await verifySignature(body, good, "other"), false);
-  assert.equal(await verifySignature(body, null, "secret"), false);
-  assert.equal(await verifySignature(body, "sha256=abc", "secret"), false);
-  assert.equal(await verifySignature(body, good, ""), false);
+test("parseCommand understands Telegram's slash commands", () => {
+  assert.deepEqual(parseCommand("/start AB12CD34"), { type: "link", code: "AB12CD34" });
+  assert.deepEqual(parseCommand("/start"), { type: "help" });
+  assert.deepEqual(parseCommand("/agenda"), { type: "agenda" });
+  assert.deepEqual(parseCommand("/agenda@nexus_bot"), { type: "agenda" });
+  assert.deepEqual(parseCommand("/selesai 2"), { type: "done", numbers: [2] });
+  assert.deepEqual(parseCommand("/batal"), { type: "undo" });
+  // Without the slash "start belajar" is a note, not a link code.
+  assert.equal(parseCommand("start belajar").type, "capture");
+});
+
+test("readMessage takes text and voice notes from private chats only", () => {
+  const chat = { id: 12345, type: "private" };
+  assert.deepEqual(readMessage({ update_id: 7, message: { chat, text: "halo" } }), {
+    id: "tg:7",
+    chatId: "12345",
+    text: "halo",
+    audio: undefined,
+  });
+  assert.deepEqual(
+    readMessage({ update_id: 8, message: { chat, voice: { file_id: "f1", mime_type: "audio/ogg", file_size: 900 } } }),
+    { id: "tg:8", chatId: "12345", text: undefined, audio: { fileId: "f1", mimeType: "audio/ogg", size: 900 } },
+  );
+  // A group must never read or write one member's account.
+  assert.equal(readMessage({ update_id: 9, message: { chat: { id: -5, type: "group" }, text: "agenda" } }), null);
+  assert.equal(readMessage({ update_id: 10, edited_message: { chat, text: "x" } }), null);
+  assert.equal(readMessage(null), null);
+});
+
+test("the webhook secret is derived from the bot token", async () => {
+  const secret = await webhookSecret("123:abc");
+  assert.match(secret, /^[0-9a-f]{64}$/);
+  assert.equal(secret, await webhookSecret("123:abc"));
+  assert.notEqual(secret, await webhookSecret("123:abd"));
+  assert.equal(secret.includes("123:abc"), false);
+  assert.equal(sameSecret(secret, secret), true);
+  assert.equal(sameSecret(null, secret), false);
+  assert.equal(sameSecret(secret.slice(1), secret), false);
+  assert.equal(sameSecret("", ""), false);
+});
+
+test("replies are plain text, without WhatsApp markers", () => {
+  const agenda = formatAgenda({ timeZone: "Asia/Jakarta", now: new Date("2026-12-14T03:00:00Z"), events: [], tasks: [] });
+  for (const body of [agenda, helpText]) assert.doesNotMatch(body, /[*_]/);
+  assert.match(helpText, /Telegram/);
 });
 
 test("localToUtcIso converts local wall time, including daylight saving", () => {
@@ -125,13 +162,6 @@ test("long replies are split on line breaks", () => {
   assert.ok(chunks.length > 1);
   assert.ok(chunks.every((chunk) => chunk.length <= 500));
   assert.equal(chunks.join("\n").replace(/\s+/g, " "), body.replace(/\s+/g, " "));
-});
-
-test("the 24 hour reply window", () => {
-  const now = new Date("2026-12-14T12:00:00Z");
-  assert.equal(insideReplyWindow("2026-12-14T00:00:00Z", now), true);
-  assert.equal(insideReplyWindow("2026-12-13T12:00:00Z", now), false);
-  assert.equal(insideReplyWindow(null, now), false);
 });
 
 test("baseMime drops codec parameters", () => {

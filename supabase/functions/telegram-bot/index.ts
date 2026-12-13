@@ -1,12 +1,14 @@
-// WhatsApp assistant webhook (WhatsApp Cloud API).
+// Telegram assistant (Bot API webhook).
 //
-//   GET   Meta's one-time webhook check (verify token).
-//   POST  Incoming messages. The body is signed by Meta; nothing is read
-//         before the signature is checked.
+//   GET   Registers this function as the bot's webhook and returns the bot's
+//         username. Settings calls it before linking. It takes no input, so
+//         anyone calling it can only repeat the same registration.
+//   POST  Incoming messages. Nothing is read unless Telegram's secret header
+//         matches.
 //
-// A linked number can write or send a voice note ("tadi makan 25rb, besok jam
-// 3 meeting") and it is saved, or use the quick commands: agenda, selesai N,
-// batal. Setup is in docs/WHATSAPP.md.
+// A linked chat can write or send a voice note ("tadi makan 25rb, besok jam
+// 3 meeting") and it is saved, or use the quick commands: /agenda, selesai N,
+// /batal. Setup is in docs/TELEGRAM.md.
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { createFunctionDeclarations, parseActionsDetailed } from "../ai-assistant/actions.ts";
 import {
@@ -19,31 +21,26 @@ import {
   helpText,
   localDate,
   localDateTime,
+  type Incoming,
   parseCommand,
+  readMessage,
   safeTimeZone,
+  sameSecret,
   splitMessage,
-  verifySignature,
+  webhookSecret,
 } from "./logic.ts";
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
 
-const graph = "https://graph.facebook.com/v21.0";
+const telegram = "https://api.telegram.org";
 const maxAudioBytes = 4 * 1024 * 1024;
 const maxTextLength = 2000;
 // Tables the "batal" command may delete from.
 const undoTables = new Set(["tasks", "schedules", "habits", "goals", "notes", "finance_transactions"]);
 
-type Incoming = {
-  id: string;
-  from: string;
-  type: string;
-  text?: string;
-  audio?: { id: string; mime_type?: string };
-};
-
 type Link = {
   user_id: string;
-  wa_id: string;
+  chat_id: string;
   timezone: string;
   last_list: string[];
   last_batch: Array<{ table: string; ids: string[] }>;
@@ -52,30 +49,31 @@ type Link = {
 type Env = {
   admin: SupabaseClient;
   token: string;
-  phoneNumberId: string;
   geminiKey: string;
   geminiModel: string;
 };
 
-// ---- WhatsApp ---------------------------------------------------------------
+// ---- Telegram ---------------------------------------------------------------
 
-async function sendText(env: Env, to: string, body: string) {
+// The bot token is part of every URL, so URLs are never logged.
+function api(token: string, method: string, payload: Record<string, unknown>) {
+  return fetch(`${telegram}/bot${token}/${method}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(15_000),
+  });
+}
+
+async function sendText(env: Env, chatId: string, body: string) {
   for (const chunk of splitMessage(body)) {
-    const response = await fetch(`${graph}/${env.phoneNumberId}/messages`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${env.token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        to,
-        type: "text",
-        text: { body: chunk, preview_url: false },
-      }),
-      signal: AbortSignal.timeout(15_000),
+    const response = await api(env.token, "sendMessage", {
+      chat_id: chatId,
+      text: chunk,
+      link_preview_options: { is_disabled: true },
     });
     if (!response.ok) {
-      // 401 means the access token expired or is wrong; 131047 means the
-      // 24 hour window has closed.
-      console.error("WhatsApp send failed:", response.status, (await response.text()).slice(0, 300));
+      console.error("Telegram send failed:", response.status, (await response.text()).slice(0, 300));
       return;
     }
     await response.body?.cancel();
@@ -90,50 +88,18 @@ function toBase64(bytes: Uint8Array) {
   return btoa(binary);
 }
 
-async function downloadAudio(env: Env, mediaId: string) {
-  const headers = { Authorization: `Bearer ${env.token}` };
-  const meta = await fetch(`${graph}/${encodeURIComponent(mediaId)}`, { headers, signal: AbortSignal.timeout(15_000) });
-  if (!meta.ok) throw new Error(`Media lookup failed (${meta.status}).`);
-  const info = await meta.json() as { url?: string; mime_type?: string; file_size?: number };
-  if (!info.url || (info.file_size ?? 0) > maxAudioBytes) throw new Error("That voice note is too long.");
-  // The media URL must be on Meta's own hosts before the token is sent to it.
-  const host = new URL(info.url).hostname;
-  if (!/(^|\.)(facebook\.com|fbcdn\.net|whatsapp\.net)$/.test(host)) throw new Error("Unexpected media host.");
-  const file = await fetch(info.url, { headers, signal: AbortSignal.timeout(30_000) });
+async function downloadAudio(env: Env, audio: NonNullable<Incoming["audio"]>) {
+  if ((audio.size ?? 0) > maxAudioBytes) throw new Error("That voice note is too long.");
+  const lookup = await api(env.token, "getFile", { file_id: audio.fileId });
+  if (!lookup.ok) throw new Error(`Media lookup failed (${lookup.status}).`);
+  const path = (await lookup.json() as { result?: { file_path?: string } }).result?.file_path;
+  if (!path) throw new Error("Telegram returned no file.");
+  const file = await fetch(`${telegram}/file/bot${env.token}/${path}`, { signal: AbortSignal.timeout(30_000) })
+    .catch(() => { throw new Error("Media download failed."); });
   if (!file.ok) throw new Error(`Media download failed (${file.status}).`);
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes.length > maxAudioBytes) throw new Error("That voice note is too long.");
-  return { data: toBase64(bytes), mimeType: baseMime(info.mime_type ?? "audio/ogg") };
-}
-
-function readMessages(payload: unknown): Incoming[] {
-  const found: Incoming[] = [];
-  const entries = (payload as { entry?: unknown[] })?.entry;
-  if (!Array.isArray(entries)) return found;
-  for (const entry of entries) {
-    for (const change of (entry as { changes?: unknown[] })?.changes ?? []) {
-      const messages = (change as { value?: { messages?: unknown[] } })?.value?.messages;
-      if (!Array.isArray(messages)) continue;
-      for (const raw of messages) {
-        const message = raw as {
-          id?: string;
-          from?: string;
-          type?: string;
-          text?: { body?: string };
-          audio?: { id?: string; mime_type?: string };
-        };
-        if (typeof message.id !== "string" || typeof message.from !== "string") continue;
-        found.push({
-          id: message.id,
-          from: message.from,
-          type: message.type ?? "unknown",
-          text: message.text?.body,
-          audio: message.audio?.id ? { id: message.audio.id, mime_type: message.audio.mime_type } : undefined,
-        });
-      }
-    }
-  }
-  return found;
+  return { data: toBase64(bytes), mimeType: baseMime(audio.mimeType ?? "audio/ogg") };
 }
 
 // ---- Gemini -----------------------------------------------------------------
@@ -199,7 +165,7 @@ async function capture(env: Env, link: Link, userParts: GeminiPart[]) {
     return "Maaf, aku belum bisa memeriksa batas pemakaian AI. Coba lagi sebentar ya.";
   }
   if (!reservation.allowed) {
-    return `Batas AI harian (${reservation.daily_limit} permintaan) sudah habis. Perintah *agenda*, *selesai N*, dan *batal* tetap bisa dipakai.`;
+    return `Batas AI harian (${reservation.daily_limit} permintaan) sudah habis. Perintah /agenda, selesai N, dan /batal tetap bisa dipakai.`;
   }
   const requestId = reservation.request_id as string;
   const finish = (updates: Record<string, unknown>) =>
@@ -237,7 +203,7 @@ async function capture(env: Env, link: Link, userParts: GeminiPart[]) {
   });
 
   if (!actions.length) {
-    return replyText || "Belum ada yang bisa kucatat. Coba tulis lebih jelas, misalnya _makan siang 25rb_ atau _besok jam 3 meeting_.";
+    return replyText || "Belum ada yang bisa kucatat. Coba tulis lebih jelas, misalnya 'makan siang 25rb' atau 'besok jam 3 meeting'.";
   }
 
   const context = { userId: link.user_id, timeZone, now: new Date(), newId: () => crypto.randomUUID() };
@@ -249,7 +215,7 @@ async function capture(env: Env, link: Link, userParts: GeminiPart[]) {
     if (!plan) { failed += 1; continue; }
     const { data, error } = await env.admin.from(plan.table).insert(plan.rows).select("id");
     if (error || !data) {
-      console.error("Could not save a WhatsApp record:", plan.table, error?.message);
+      console.error("Could not save a Telegram record:", plan.table, error?.message);
       failed += 1;
       continue;
     }
@@ -260,7 +226,7 @@ async function capture(env: Env, link: Link, userParts: GeminiPart[]) {
   if (batch.length) await env.admin.from("chat_links").update({ last_batch: batch }).eq("user_id", link.user_id);
   const lines = [saved.length ? `Tercatat ${saved.length} item:` : "Tidak ada yang tersimpan.", ...saved];
   if (failed + invalid > 0) lines.push(`⚠️ ${failed + invalid} item dilewati karena ada detail yang kurang atau tidak valid.`);
-  if (saved.length) lines.push("", "Salah? Balas *batal*.");
+  if (saved.length) lines.push("", "Salah? Balas /batal.");
   return lines.join("\n");
 }
 
@@ -287,10 +253,10 @@ async function agenda(env: Env, link: Link) {
 }
 
 async function completeTasks(env: Env, link: Link, numbers: number[]) {
-  if (!numbers.length) return "Sebut nomor tugasnya, misalnya *selesai 2*. Ketik *agenda* untuk melihat daftarnya.";
-  if (!link.last_list.length) return "Aku belum punya daftar tugas. Ketik *agenda* dulu, lalu balas *selesai 1*.";
+  if (!numbers.length) return "Sebut nomor tugasnya, misalnya 'selesai 2'. Ketik /agenda untuk melihat daftarnya.";
+  if (!link.last_list.length) return "Aku belum punya daftar tugas. Ketik /agenda dulu, lalu balas 'selesai 1'.";
   const ids = numbers.map((number) => link.last_list[number - 1]).filter(Boolean);
-  if (!ids.length) return `Nomornya tidak ada. Pilih 1–${link.last_list.length}, atau ketik *agenda* untuk daftar terbaru.`;
+  if (!ids.length) return `Nomornya tidak ada. Pilih 1–${link.last_list.length}, atau ketik /agenda untuk daftar terbaru.`;
   const { data, error } = await env.admin.from("tasks").update({ completed: true })
     .in("id", ids).eq("user_id", link.user_id).select("title");
   if (error) {
@@ -315,26 +281,25 @@ async function undo(env: Env, link: Link) {
   return removed ? `Dibatalkan (${removed} item dihapus). 👍` : "Catatan itu sudah tidak ada.";
 }
 
-async function linkNumber(env: Env, from: string, code: string) {
+async function linkChat(env: Env, chatId: string, code: string) {
   const { data: row } = await env.admin.from("chat_link_codes")
     .select("user_id,timezone,expires_at").eq("code", code).maybeSingle();
   if (!row || Date.parse(row.expires_at) < Date.now()) {
-    return "Kode itu tidak valid atau sudah kedaluwarsa. Buka NEXUS → Settings → WhatsApp untuk membuat kode baru.";
+    return "Kode itu tidak valid atau sudah kedaluwarsa. Buka NEXUS → Settings → Telegram untuk membuat kode baru.";
   }
   const timeZone = safeTimeZone(row.timezone);
-  // A number belongs to one account: whoever proves they hold the newest code wins.
-  await env.admin.from("chat_links").delete().eq("wa_id", from).neq("user_id", row.user_id);
+  // A chat belongs to one account: whoever proves they hold the newest code wins.
+  await env.admin.from("chat_links").delete().eq("chat_id", chatId).neq("user_id", row.user_id);
   const { error } = await env.admin.from("chat_links").upsert({
     user_id: row.user_id,
-    wa_id: from,
+    chat_id: chatId,
     timezone: timeZone,
-    last_inbound_at: new Date().toISOString(),
     last_list: [],
     last_batch: [],
   }, { onConflict: "user_id" });
   if (error) {
-    console.error("Could not link a number:", error.message);
-    return "Maaf, nomor ini belum bisa ditautkan. Coba buat kode baru.";
+    console.error("Could not link a chat:", error.message);
+    return "Maaf, chat ini belum bisa ditautkan. Coba buat kode baru.";
   }
   await env.admin.from("chat_link_codes").delete().eq("user_id", row.user_id);
   // Reminders are decided per account; make sure this one has a row.
@@ -346,28 +311,27 @@ async function linkNumber(env: Env, from: string, code: string) {
 // ---- One message ------------------------------------------------------------
 
 async function handle(env: Env, message: Incoming) {
-  // WhatsApp retries a message it thinks we missed: handle each id once.
+  // Telegram retries an update it thinks we missed: handle each id once.
   const { error: seenError } = await env.admin.from("chat_seen").insert({ message_id: message.id });
   if (seenError) {
     if (seenError.code !== "23505") console.error("Could not record a message id:", seenError.message);
     return;
   }
 
-  const reply = (body: string) => sendText(env, message.from, body);
-  const command = message.type === "text" ? parseCommand((message.text ?? "").slice(0, maxTextLength)) : null;
+  const reply = (body: string) => sendText(env, message.chatId, body);
+  const command = message.text ? parseCommand(message.text.slice(0, maxTextLength)) : null;
 
-  if (command?.type === "link") return reply(await linkNumber(env, message.from, command.code));
+  if (command?.type === "link") return reply(await linkChat(env, message.chatId, command.code));
 
   const { data: link } = await env.admin.from("chat_links")
-    .select("user_id,wa_id,timezone,last_list,last_batch").eq("wa_id", message.from).maybeSingle();
+    .select("user_id,chat_id,timezone,last_list,last_batch").eq("chat_id", message.chatId).maybeSingle();
   if (!link) {
-    return reply("Nomor ini belum tersambung ke NEXUS. Buka NEXUS → Settings → WhatsApp, buat kode, lalu kirim *LINK KODE* ke sini.");
+    return reply("Chat ini belum tersambung ke NEXUS. Buka NEXUS → Settings → Telegram, lalu tekan Connect Telegram.");
   }
-  await env.admin.from("chat_links").update({ last_inbound_at: new Date().toISOString() }).eq("user_id", link.user_id);
 
-  if (message.type === "audio" && message.audio) {
+  if (message.audio) {
     try {
-      const audio = await downloadAudio(env, message.audio.id);
+      const audio = await downloadAudio(env, message.audio);
       return reply(await capture(env, link, [
         { text: "Pesan suara dari pengguna. Catat apa yang diucapkan." },
         { inlineData: { mimeType: audio.mimeType, data: audio.data } },
@@ -391,27 +355,68 @@ async function handle(env: Env, message: Incoming) {
 
 // ---- Entry point ------------------------------------------------------------
 
-Deno.serve(async (request) => {
-  const verifyToken = Deno.env.get("WHATSAPP_VERIFY_TOKEN") ?? "";
-  const appSecret = Deno.env.get("WHATSAPP_APP_SECRET") ?? "";
+const corsHeaders = {
+  "Access-Control-Allow-Origin": Deno.env.get("APP_ORIGIN") ?? "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+};
 
-  if (request.method === "GET") {
-    const query = new URL(request.url).searchParams;
-    if (verifyToken && query.get("hub.mode") === "subscribe" && query.get("hub.verify_token") === verifyToken) {
-      return new Response(query.get("hub.challenge") ?? "", { status: 200 });
-    }
-    return new Response("Forbidden", { status: 403 });
-  }
-  if (request.method !== "POST") return new Response("Use POST.", { status: 405 });
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+async function register(token: string, supabaseUrl: string) {
+  const me = await api(token, "getMe", {});
+  const username = me.ok ? (await me.json() as { result?: { username?: string } }).result?.username : undefined;
+  if (!username) throw new Error(`Telegram refused the bot token (${me.status}).`);
+  const hook = await api(token, "setWebhook", {
+    url: `${supabaseUrl}/functions/v1/telegram-bot`,
+    secret_token: await webhookSecret(token),
+    allowed_updates: ["message"],
+  });
+  if (!hook.ok) throw new Error(`Could not set the webhook (${hook.status}).`);
+  await hook.body?.cancel();
+  // Only fills Telegram's command menu, so a failure here does not matter.
+  await api(token, "setMyCommands", {
+    commands: [
+      { command: "agenda", description: "Jadwal dan tugas hari ini" },
+      { command: "batal", description: "Batalkan catatan terakhir" },
+      { command: "help", description: "Cara pakai" },
+    ],
+  }).then((response) => response.body?.cancel()).catch(() => {});
+  return username;
+}
+
+// Registered once per function instance; a failure is tried again next time.
+let registered: Promise<string> | null = null;
+
+Deno.serve(async (request) => {
+  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (request.method !== "GET" && request.method !== "POST") return new Response("Use POST.", { status: 405 });
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const token = Deno.env.get("TELEGRAM_BOT_TOKEN")?.trim();
+
+  if (request.method === "GET") {
+    if (!supabaseUrl || !token) return json({ error: "TELEGRAM_BOT_TOKEN is not set." }, 503);
+    try {
+      registered ??= register(token, supabaseUrl);
+      return json({ username: await registered });
+    } catch (error) {
+      registered = null;
+      console.error("Telegram setup failed:", error instanceof Error ? error.name : "unknown");
+      return json({ error: "Telegram did not accept the bot token." }, 502);
+    }
+  }
+
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const token = Deno.env.get("WHATSAPP_TOKEN");
-  const phoneNumberId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
   const geminiModel = Deno.env.get("GEMINI_MODEL")?.trim();
-  if (!supabaseUrl || !serviceRoleKey || !token || !phoneNumberId || !appSecret || !geminiKey || !geminiModel) {
-    console.error("WhatsApp bot secrets are incomplete.");
+  if (!supabaseUrl || !serviceRoleKey || !token || !geminiKey || !geminiModel) {
+    console.error("Telegram bot secrets are incomplete.");
     return new Response("Not configured", { status: 503 });
   }
   if (!/^[A-Za-z0-9._-]{1,100}$/.test(geminiModel)) {
@@ -419,37 +424,30 @@ Deno.serve(async (request) => {
     return new Response("Not configured", { status: 503 });
   }
 
-  const raw = await request.text();
-  if (!await verifySignature(raw, request.headers.get("x-hub-signature-256"), appSecret)) {
+  if (!sameSecret(request.headers.get("x-telegram-bot-api-secret-token"), await webhookSecret(token))) {
     return new Response("Unauthorized", { status: 401 });
   }
-  let payload: unknown;
-  try {
-    payload = JSON.parse(raw);
-  } catch {
-    return new Response("Bad request", { status: 400 });
-  }
+  const message = readMessage(await request.json().catch(() => null));
+  // Anything that is not a private message is accepted and ignored.
+  if (!message) return new Response("ok", { status: 200 });
 
   const env: Env = {
     admin: createClient(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } }),
     token,
-    phoneNumberId,
     geminiKey,
     geminiModel,
   };
 
-  // Meta wants an answer within seconds and retries otherwise, while an AI
-  // reply can take longer: answer now and finish in the background.
+  // Telegram retries if the answer is slow, and an AI reply can take a while:
+  // answer now and finish in the background.
   const work = (async () => {
-    for (const message of readMessages(payload)) {
-      try {
-        await handle(env, message);
-      } catch (error) {
-        console.error("WhatsApp message failed:", error instanceof Error ? error.message : "unknown");
-        await sendText(env, message.from, "Maaf, ada masalah di sisiku. Coba lagi sebentar ya.").catch(() => {});
-      }
+    try {
+      await handle(env, message);
+    } catch (error) {
+      console.error("Telegram message failed:", error instanceof Error ? error.name : "unknown");
+      await sendText(env, message.chatId, "Maaf, ada masalah di sisiku. Coba lagi sebentar ya.").catch(() => {});
     }
-    // Message ids older than a day can no longer be retried.
+    // Ids older than a day can no longer be retried.
     await env.admin.from("chat_seen").delete().lt("seen_at", new Date(Date.now() - 24 * 3600 * 1000).toISOString());
   })();
   if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(work);

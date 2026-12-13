@@ -424,8 +424,8 @@
   .reminder-options li.reminder-weekly .reminder-inline { justify-content: flex-start; }
 }
 
-/* WhatsApp link panel */
-.whatsapp-code {
+/* Telegram link panel */
+.chat-code {
   margin: 10px 0 4px;
   padding: 14px 12px;
   border-radius: 14px;
@@ -435,7 +435,7 @@
   letter-spacing: 0.22em;
   user-select: all;
 }
-.whatsapp-examples { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
-.whatsapp-examples li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.whatsapp-examples code { padding: 2px 8px; border-radius: 8px; background: var(--surface-2); }
-.whatsapp-examples span { font-size: 0.85rem; opacity: 0.75; }
+.chat-examples { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
+.chat-examples li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.chat-examples code { padding: 2px 8px; border-radius: 8px; background: var(--surface-2); }
+.chat-examples span { font-size: 0.85rem; opacity: 0.75; }

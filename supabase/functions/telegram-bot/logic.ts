@@ -1,4 +1,4 @@
-// Pure rules for the WhatsApp assistant: no database, network or Deno APIs,
+// Pure rules for the Telegram assistant: no database, network or Deno APIs,
 // so every piece here can be tested with plain Node (see logic.test.ts).
 
 export type ActionValue = string | number | boolean | null;
@@ -18,9 +18,13 @@ const maxDoneNumbers = 10;
 // exactly so they cost no AI request and never get misread as a note.
 export function parseCommand(input: string): Command {
   const text = input.trim();
-  const plain = text.toLowerCase().replace(/[.!?\s]+$/g, "").replace(/\s+/g, " ");
+  const typed = text.toLowerCase().replace(/[.!?\s]+$/g, "").replace(/\s+/g, " ");
+  // Telegram sends commands as "/agenda" or "/agenda@botname". The link button
+  // in Settings arrives as "/start CODE".
+  const plain = typed.replace(/^\/([a-z]+)(@\w+)?/, "$1");
 
-  const link = /^link\s+([a-z0-9]{6,12})$/i.exec(plain);
+  const link = (typed.startsWith("/") ? /^(?:link|start)\s+([a-z0-9]{6,12})$/ : /^link\s+([a-z0-9]{6,12})$/)
+    .exec(plain);
   if (link) return { type: "link", code: link[1].toUpperCase() };
 
   if (/^(agenda|hari ini|today|jadwal|tugas|tasks?|todo|to-do)$/.test(plain)) return { type: "agenda" };
@@ -38,24 +42,48 @@ export function parseCommand(input: string): Command {
   return { type: "capture", text };
 }
 
-// ---- Webhook signature -------------------------------------------------
+// ---- Webhook ------------------------------------------------------------
 
-const toHex = (bytes: ArrayBuffer) =>
-  [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+export type Incoming = {
+  id: string;
+  chatId: string;
+  text?: string;
+  audio?: { fileId: string; mimeType?: string; size?: number };
+};
 
-// Meta signs the raw body with the app secret: "sha256=<hex hmac>".
-export async function verifySignature(rawBody: string, header: string | null, secret: string) {
-  if (!header || !secret || !header.startsWith("sha256=")) return false;
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const expected = toHex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(rawBody)));
-  const given = header.slice("sha256=".length).toLowerCase();
-  if (given.length !== expected.length) return false;
+// Only new messages in private chats: in a group, anyone could read or write
+// the linked member's account.
+export function readMessage(update: unknown): Incoming | null {
+  const { update_id: updateId, message } = (update ?? {}) as {
+    update_id?: number;
+    message?: {
+      chat?: { id?: number; type?: string };
+      text?: string;
+      voice?: { file_id?: string; mime_type?: string; file_size?: number };
+      audio?: { file_id?: string; mime_type?: string; file_size?: number };
+    };
+  };
+  const chat = message?.chat;
+  if (typeof updateId !== "number" || chat?.type !== "private" || typeof chat.id !== "number") return null;
+  const sound = message?.voice ?? message?.audio;
+  return {
+    id: `tg:${updateId}`,
+    chatId: String(chat.id),
+    text: message?.text,
+    audio: sound?.file_id ? { fileId: sound.file_id, mimeType: sound.mime_type, size: sound.file_size } : undefined,
+  };
+}
+
+// Telegram repeats this value in a header on every call, which proves the call
+// came from the webhook we registered. Deriving it from the bot token means
+// there is only one secret to set.
+export async function webhookSecret(botToken: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`nexus-webhook:${botToken}`));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export function sameSecret(given: string | null, expected: string) {
+  if (!given || !expected || given.length !== expected.length) return false;
   let difference = 0;
   for (let index = 0; index < expected.length; index += 1) {
     difference |= expected.charCodeAt(index) ^ given.charCodeAt(index);
@@ -286,15 +314,15 @@ export function formatAgenda(
 ) {
   const { events, tasks, timeZone, now } = input;
   const today = localDate(now, timeZone);
-  const lines = [`*Agenda hari ini* (${shortWhen(today)})`];
+  const lines = [`Agenda hari ini (${shortWhen(today)})`];
 
-  lines.push("", "📅 *Jadwal*");
+  lines.push("", "📅 Jadwal");
   if (!events.length) lines.push("Kosong.");
   events.forEach((event) => {
     lines.push(`• ${clock(event.starts_at, timeZone)}–${clock(event.ends_at, timeZone)} ${event.title}`);
   });
 
-  lines.push("", "✅ *Tugas* (balas _selesai 1_ untuk mencentang)");
+  lines.push("", "✅ Tugas (balas \"selesai 1\" untuk mencentang)");
   if (!tasks.length) lines.push("Tidak ada tugas terbuka. 🎉");
   tasks.forEach((task, index) => {
     let note = "";
@@ -309,20 +337,20 @@ export function formatAgenda(
 }
 
 export const helpText = [
-  "*NEXUS di WhatsApp* 👋",
+  "NEXUS di Telegram 👋",
   "",
   "Tulis atau kirim voice note, aku catat:",
-  "• _makan siang 25rb_",
-  "• _besok jam 3 meeting dengan Dina_",
-  "• _tugas laporan deadline Jumat_",
+  "• makan siang 25rb",
+  "• besok jam 3 meeting dengan Dina",
+  "• tugas laporan deadline Jumat",
   "",
   "Perintah cepat:",
-  "• *agenda* — jadwal dan tugas hari ini",
-  "• *selesai 2* — centang tugas nomor 2",
-  "• *batal* — batalkan catatan terakhir",
+  "• /agenda — jadwal dan tugas hari ini",
+  "• selesai 2 — centang tugas nomor 2",
+  "• /batal — batalkan catatan terakhir",
 ].join("\n");
 
-// WhatsApp rejects text over 4096 characters.
+// Telegram rejects text over 4096 characters.
 export function splitMessage(body: string, limit = 3800) {
   if (body.length <= limit) return [body];
   const chunks: string[] = [];
@@ -335,15 +363,6 @@ export function splitMessage(body: string, limit = 3800) {
   }
   if (rest) chunks.push(rest);
   return chunks;
-}
-
-// A free-form message is only allowed within 24 hours of the user's last one;
-// stop an hour early so a slow delivery cannot fall outside it.
-const windowMs = 23 * 60 * 60 * 1000;
-export function insideReplyWindow(lastInboundAt: string | null | undefined, now: Date) {
-  if (!lastInboundAt) return false;
-  const last = Date.parse(lastInboundAt);
-  return Number.isFinite(last) && now.getTime() - last >= 0 && now.getTime() - last < windowMs;
 }
 
 export function baseMime(mime: string) {
