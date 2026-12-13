@@ -15,3 +15,8 @@ verify_jwt = true
 # Called by pg_cron, which has no user token. The function checks CRON_SECRET.
 [functions.send-reminders]
 verify_jwt = false
+
+# Called by WhatsApp (Meta), which sends no Supabase token. The function checks
+# Meta's X-Hub-Signature-256 signature and its verify token instead.
+[functions.whatsapp-bot]
+verify_jwt = false

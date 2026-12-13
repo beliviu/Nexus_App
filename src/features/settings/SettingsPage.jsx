@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BellRing, Check, Moon, Palette, Settings, Sun, Timer, UserRound } from 'lucide-react'
+import { BellRing, Check, MessageCircle, Moon, Palette, Settings, Sun, Timer, UserRound } from 'lucide-react'
 import { useLocation, useOutletContext } from 'react-router-dom'
 import { ScreenHeader, ScreenPage, ScreenPanel, ScreenTabs, ScrollArea, useTabsId } from '../../components/layout/OneScreen.jsx'
 import SceneGrid from '../../components/scenery/SceneGrid.jsx'
@@ -11,11 +11,13 @@ import useMediaQuery from '../../hooks/useMediaQuery.js'
 import AccountPanel from './AccountPanel.jsx'
 import ReminderPanel from './ReminderPanel.jsx'
 import TimerPanel from './TimerPanel.jsx'
+import WhatsAppPanel from './WhatsAppPanel.jsx'
 
 const sections = [
   { id: 'appearance', label: 'Appearance', short: 'Look', icon: Palette, note: 'World, theme and scenery' },
   { id: 'focus', label: 'Focus timer', short: 'Focus', icon: Timer, note: 'Lengths, sounds and alerts' },
   { id: 'reminders', label: 'Phone reminders', short: 'Reminders', icon: BellRing, note: 'Push alerts and Core insights' },
+  { id: 'whatsapp', label: 'WhatsApp', short: 'WhatsApp', icon: MessageCircle, note: 'Capture by chat or voice note' },
   { id: 'account', label: 'Account', short: 'Account', icon: UserRound, note: 'Name, password and sign out' },
 ]
 
@@ -83,6 +85,7 @@ export default function SettingsPage() {
     ),
     focus: <TimerPanel />,
     reminders: <ReminderPanel />,
+    whatsapp: <WhatsAppPanel />,
     account: <AccountPanel onSignOut={onSignOut} />,
   }
 

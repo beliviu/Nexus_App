@@ -85,6 +85,12 @@ Reminders need a deployed `send-reminders` function, a schedule that calls it, a
 
 Reminders arrive within about five minutes of their set time. Signing out turns them off for that device.
 
+## WhatsApp assistant
+
+Send a message or voice note to NEXUS on WhatsApp ("makan siang 25rb", "besok jam 3 meeting") and it is saved, or ask for
+`agenda`, `selesai 2`, or `batal`. Reminders also arrive there. Link your number in **Settings → WhatsApp**. Setup, limits and
+privacy notes are in [WhatsApp assistant](docs/WHATSAPP.md).
+
 ## What is protected and what is sent
 
 - Productivity tables and AI tables use RLS; records are scoped to the authenticated user.
