@@ -2,16 +2,21 @@ import { useEffect, useState } from 'react'
 import { ArrowRightLeft, Check, Clock3, Wand2 } from 'lucide-react'
 import { formatClock } from '../../lib/dateUtils.js'
 import { useProductivity } from '../productivity/ProductivityContext.jsx'
-import { guideNow, replanDay } from './dayGuide.js'
+import { guideNow, replanDay, todayScore, withDoneTasks } from './dayGuide.js'
 import { loadDay } from './daySettings.js'
+import useDay from './useDay.js'
 
 // What to do this hour, with one tap for done, later or something else.
-export default function NowCard({ onPlan }) {
+export default function NowCard({ onPlan, className = '' }) {
   const { tasks, schedules, updateSchedule, toggleTask, saving } = useProductivity()
   const [now, setNow] = useState(() => new Date())
   const [note, setNote] = useState('')
   const [working, setWorking] = useState(false)
-  const { current, next, missed, minutesLeft } = guideNow(schedules, now)
+  // Brings the account's day settings to this device.
+  useDay()
+  const marked = withDoneTasks(schedules, tasks)
+  const { current, next, missed, minutesLeft } = guideNow(marked, now)
+  const score = todayScore(marked, now)
   const busy = saving || working
 
   useEffect(() => {
@@ -33,7 +38,7 @@ export default function NowCard({ onPlan }) {
   }
 
   async function replan(options) {
-    const { moves, dropped } = replanDay({ schedules, now: new Date(), day: loadDay(), ...options })
+    const { moves, dropped } = replanDay({ schedules: marked, now: new Date(), day: loadDay(), ...options })
     for (const move of moves) {
       const block = schedules.find((item) => item.id === move.id)
       await updateSchedule(move.id, { ...block, starts_at: move.starts_at, ends_at: move.ends_at })
@@ -55,7 +60,7 @@ export default function NowCard({ onPlan }) {
   const flexible = current?.kind === 'focus'
 
   return (
-    <section className={`now-card${current ? ' is-live' : ''}`} aria-label="What to do now">
+    <section className={`now-card${current ? ' is-live' : ''}${className ? ` ${className}` : ''}`} aria-label="What to do now">
       <div className="now-copy">
         <span className="now-label">
           <Clock3 size={13} />
@@ -63,6 +68,9 @@ export default function NowCard({ onPlan }) {
         </span>
         <strong>{current ? current.title : next ? 'Free time' : 'Nothing planned for the rest of today'}</strong>
         {next && <span className="now-next">Next {formatClock(next.starts_at)}: {next.title}</span>}
+        {!current && !next && score.total > 0 && (
+          <span className="now-next">{score.done} of {score.total} planned blocks done today.</span>
+        )}
         {missed.length > 0 && (
           <span className="now-next">
             {missed.length === 1 ? `“${missed[0].title}” slipped.` : `${missed.length} blocks slipped.`}{' '}

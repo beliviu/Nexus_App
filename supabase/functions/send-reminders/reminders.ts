@@ -26,6 +26,8 @@ export type ReminderData = {
   habitLogs: Array<{ habit_id: string; log_date: string; completed: boolean }>;
   // Open tasks whose due time has passed; only counted for the morning briefing.
   overdueCount?: number;
+  // All open tasks, also only counted for the morning briefing.
+  openCount?: number;
 };
 
 // What the notification's buttons act on, when it is about exactly one record.
@@ -33,7 +35,17 @@ export type ReminderAct =
   | { kind: "task"; id: string; due: string }
   | { kind: "habit"; id: string; date: string };
 
-export type Reminder = { key: string; title: string; body: string; url: string; act?: ReminderAct };
+export type Reminder = {
+  key: string;
+  title: string;
+  body: string;
+  url: string;
+  act?: ReminderAct;
+  // Planned work that has just started; Telegram puts buttons under it.
+  block?: { id: string };
+  // The day has no plan yet; Telegram offers a button that opens the planner.
+  planNudge?: boolean;
+};
 
 const minute = 60_000;
 const eventLead = 30 * minute;
@@ -42,6 +54,7 @@ const startGrace = 10 * minute;
 // A timed reminder may still be sent this long after its set time.
 const windowMinutes = 60;
 const deadlineHour = 18;
+const recapTime = "21:00";
 
 export function safeTimeZone(value: string) {
   try {
@@ -88,6 +101,10 @@ function listTitles(items: Array<{ title: string }>) {
   return items.length > 3 ? `${names} and ${items.length - 3} more` : names;
 }
 
+function dotted(time: string) {
+  return time.replace(":", ".");
+}
+
 function plural(count: number, word: string) {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
@@ -109,9 +126,10 @@ export function selectReminders(settings: Settings, data: ReminderData, now: Dat
       if (startsIn <= 0) {
         reminders.push({
           key: `start:${event.id}:${startsAt.getTime()}`,
-          title: `Now: ${event.title}`,
-          body: event.ends_at ? `Until ${localParts(new Date(event.ends_at), timeZone).time}.` : "Starting now.",
+          title: `Sekarang: ${event.title}`,
+          body: event.ends_at ? `Sampai ${dotted(localParts(new Date(event.ends_at), timeZone).time)}.` : "Mulai sekarang.",
           url: `/planner?date=${local.date}`,
+          ...(event.kind === "focus" ? { block: { id: event.id } } : {}),
         });
         return;
       }
@@ -133,7 +151,20 @@ export function selectReminders(settings: Settings, data: ReminderData, now: Dat
       .filter((event) => localParts(new Date(event.starts_at), timeZone).date === today.date)
       .sort((left, right) => Date.parse(left.starts_at) - Date.parse(right.starts_at));
     const overdue = data.overdueCount ?? 0;
-    if (tasks.length || events.length || overdue) {
+    const open = data.openCount ?? 0;
+    // Without a plan nothing guides the day, so say that first.
+    if (open && !events.some((event) => event.kind === "focus")) {
+      const first = events[0]
+        ? ` Acara pertama: ${events[0].title} jam ${dotted(localParts(new Date(events[0].starts_at), timeZone).time)}.`
+        : "";
+      reminders.push({
+        key: `morning:${today.date}`,
+        title: "Pagi! Hari ini belum diplan",
+        body: `Ada ${open} tugas terbuka. Tekan Plan biar tau jam berapa ngapain.${first}`,
+        url: "/planner?plan=1",
+        planNudge: true,
+      });
+    } else if (tasks.length || events.length || overdue) {
       const parts = [`${plural(events.length, "event")} and ${plural(tasks.length, "task")} due today`];
       if (overdue) parts.push(`${overdue} past due`);
       const first = events[0]
@@ -150,6 +181,27 @@ export function selectReminders(settings: Settings, data: ReminderData, now: Dat
         title: "Good morning · NEXUS Core",
         body: `${parts.join(", ")}.${first}${warning}`,
         url: "/assistant",
+      });
+    }
+  }
+
+  if (settings.event_enabled && isDueAt(today.minutes, recapTime)) {
+    const focus = data.schedules.filter((event) =>
+      event.kind === "focus" && localParts(new Date(event.starts_at), timeZone).date === today.date
+    );
+    const left = focus.filter((event) => !event.done_at);
+    // Work still running or ahead is not "left undone" yet.
+    const waiting = left.some((event) => event.ends_at && Date.parse(event.ends_at) > now.getTime());
+    if (focus.length && !waiting) {
+      const names = left.slice(0, 3).map((event) => event.title).join(", ");
+      const more = left.length > 3 ? ` dan ${left.length - 3} lagi` : "";
+      reminders.push({
+        key: `recap:${today.date}`,
+        title: `Rekap: ${focus.length - left.length} dari ${focus.length} blok beres`,
+        body: left.length
+          ? `Belum: ${names}${more}. Tugasnya masih ada, bisa masuk lagi pas Plan besok.`
+          : "Mantap, semua kelar hari ini. 🎉",
+        url: `/planner?date=${today.date}`,
       });
     }
   }

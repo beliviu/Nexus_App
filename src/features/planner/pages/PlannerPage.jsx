@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarDays, CalendarPlus, Check, Clock3, ListPlus, Pencil, Plus, Repeat, Save, Trash2, Wand2 } from 'lucide-react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { ScreenHeader, ScreenPage, ScreenPanel, ScreenTabs, ScrollArea, useTabsId } from '../../../components/layout/OneScreen.jsx'
 import Badge from '../../../components/ui/Badge.jsx'
 import BottomSheet from '../../../components/ui/BottomSheet.jsx'
@@ -32,6 +32,7 @@ export default function PlannerPage() {
     updateSchedule,
     removeSchedule,
     removeScheduleSeries,
+    refresh,
   } = useProductivity()
   const [selectedDate, setSelectedDate] = useState(getLocalDateKey)
   const [taskTitle, setTaskTitle] = useState('')
@@ -60,6 +61,7 @@ export default function PlannerPage() {
   const tabsId = useTabsId('planner')
 
   const location = useLocation()
+  const navigate = useNavigate()
 
   function selectDate(dateKey) {
     setSelectedDate(dateKey)
@@ -79,6 +81,16 @@ export default function PlannerPage() {
     if (requested === 'event') openSheet('event')
     if (requested === 'task') openSheet('task')
   }, [location.key])
+
+  // The morning reminder links here with ?plan=1. Fetch first, so the plan is
+  // built on what is on the calendar now rather than on the saved copy.
+  useEffect(() => {
+    if (loading || new URLSearchParams(location.search).get('plan') !== '1') return
+    refresh({ quiet: true }).finally(() => {
+      setPlanning(true)
+      navigate(location.pathname, { replace: true })
+    })
+  }, [location.key, loading])
 
   // One sheet at a time: adding a task, adding an event, or editing either.
   function closeSheets() {

@@ -2,6 +2,7 @@
 // { "test": true } from the app to send themselves one test notification.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+import { blockKeyboard } from "../_shared/blockButtons.ts";
 import { actionsFor, type ActionClaim, createActionToken, tokenLifetimeMs } from "../_shared/actionToken.ts";
 import {
   inQuietHours,
@@ -113,13 +114,22 @@ Deno.serve(async (request) => {
 
   // The same reminder to a linked Telegram chat.
   const telegramToken = Deno.env.get("TELEGRAM_BOT_TOKEN")?.trim();
+  // Where the app lives, for the "plan my day" button. Without it there is none.
+  const appUrl = Deno.env.get("APP_URL")?.trim().replace(/\/+$/, "");
+  function telegramButtons(reminder: Reminder) {
+    if (reminder.block) return blockKeyboard(reminder.block.id);
+    if (reminder.planNudge && appUrl?.startsWith("https://")) {
+      return { inline_keyboard: [[{ text: "Susun hari ini", url: `${appUrl}${reminder.url}` }]] };
+    }
+    return undefined;
+  }
   async function sendTelegram(chatId: string, reminder: Reminder) {
     if (!telegramToken) return false;
     try {
       const response = await fetch(`https://api.telegram.org/bot${telegramToken}/sendMessage`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: chatId, text: `${reminder.title}\n${reminder.body}` }),
+        body: JSON.stringify({ chat_id: chatId, text: `${reminder.title}\n${reminder.body}`, reply_markup: telegramButtons(reminder) }),
         signal: AbortSignal.timeout(10_000),
       });
       await response.body?.cancel();
@@ -277,7 +287,7 @@ Deno.serve(async (request) => {
     const results = await Promise.all([
       client.from("tasks").select("id,title,due_at,completed").eq("user_id", userId).eq("completed", false)
         .gte("due_at", at(-36 * hour)).lte("due_at", at(60 * hour)).limit(200),
-      client.from("schedules").select("id,title,starts_at,ends_at,kind,done_at").eq("user_id", userId)
+      client.from("schedules").select("id,title,starts_at,ends_at,kind,done_at,task_id").eq("user_id", userId)
         .gte("starts_at", at(-36 * hour)).lte("starts_at", at(36 * hour)).limit(200),
       client.from("habits").select("id,title").eq("user_id", userId).eq("archived", false).limit(100),
       client.from("habit_logs").select("habit_id,log_date,completed").eq("user_id", userId).eq("log_date", today),
@@ -288,14 +298,29 @@ Deno.serve(async (request) => {
 
     const local = localParts(now, safeTimeZone(settings.timezone));
     let overdueCount = 0;
+    let openCount = 0;
     if (settings.morning_enabled && isDueAt(local.minutes, settings.morning_time)) {
-      const { count, error: overdueError } = await client.from("tasks").select("id", { count: "exact", head: true })
-        .eq("user_id", userId).eq("completed", false).lt("due_at", now.toISOString());
-      if (overdueError) throw new Error(overdueError.message);
-      overdueCount = count ?? 0;
+      const openTasks = () => client.from("tasks").select("id", { count: "exact", head: true })
+        .eq("user_id", userId).eq("completed", false);
+      const [overdue, open] = await Promise.all([openTasks().lt("due_at", now.toISOString()), openTasks()]);
+      const failure = overdue.error ?? open.error;
+      if (failure) throw new Error(failure.message);
+      overdueCount = overdue.count ?? 0;
+      openCount = open.count ?? 0;
     }
 
-    const due = selectReminders(settings, { tasks, schedules, habits, habitLogs, overdueCount } as never, now);
+    // A task ticked off in the app finishes its block too.
+    const blocks = schedules as Array<{ done_at: string | null; task_id: string | null }>;
+    const waiting = blocks.filter((block) => block.task_id && !block.done_at);
+    if (waiting.length) {
+      const { data: finished, error: finishedError } = await client.from("tasks").select("id,completed_at")
+        .eq("user_id", userId).eq("completed", true).in("id", waiting.map((block) => block.task_id));
+      if (finishedError) throw new Error(finishedError.message);
+      const doneAt = new Map((finished ?? []).map((task) => [task.id, task.completed_at ?? now.toISOString()]));
+      waiting.forEach((block) => { block.done_at = doneAt.get(block.task_id) ?? null; });
+    }
+
+    const due = selectReminders(settings, { tasks, schedules, habits, habitLogs, overdueCount, openCount } as never, now);
     if (isWeeklyDue(settings, now)) due.push(weeklyReview(settings, await loadWeek(userId, local.date), now));
     if (!inQuietHours(local.minutes, settings.quiet_start, settings.quiet_end)) {
       const money = isMoneyCheckDue(settings, now) ? await loadMoney(userId, local.date) : null;

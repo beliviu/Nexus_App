@@ -4,6 +4,8 @@ import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import { getSky } from '../../components/scenery/sky.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { useProductivity } from '../productivity/ProductivityContext.jsx'
+import { guideNow, withDoneTasks } from '../today/dayGuide.js'
+import NowCard from '../today/NowCard.jsx'
 import { nextImportant, rankTasks } from '../today/planDay.js'
 
 const reflections = [
@@ -55,6 +57,9 @@ export default function HomeScreen() {
   const name = user?.user_metadata?.display_name || user?.email?.split('@')[0] || ''
   const focusTask = rankTasks(tasks)[0]?.task
   const next = nextImportant(tasks, schedules, now)
+  const guide = guideNow(withDoneTasks(schedules, tasks), now)
+  // Home stays quiet until there is something on today's plan to point at.
+  const guiding = Boolean(guide.current || guide.next || guide.missed.length)
   const timeParts = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).formatToParts(now)
   const clock = timeParts.filter((part) => part.type !== 'dayPeriod').map((part) => part.value).join('').trim()
   const period = timeParts.find((part) => part.type === 'dayPeriod')?.value
@@ -106,11 +111,15 @@ export default function HomeScreen() {
         <p className="home-date" aria-hidden="true">{day}</p>
         <p className="home-clock" aria-hidden="true">{clock}{period && <small>{period}</small>}</p>
         <p className="home-greeting" aria-hidden="true">{greeting}</p>
-        <Link className="home-focus" to="/planner">
-          <small>{focusTask ? 'Today’s focus' : 'Today'}</small>
-          <span>{focusTask ? focusTask.title : 'Choose what matters today'}</span>
-        </Link>
-        {next && (
+        {/* Not twice the same title when the card below is already on it. */}
+        {guide.current?.task_id !== focusTask?.id || !focusTask ? (
+          <Link className="home-focus" to="/planner">
+            <small>{focusTask ? 'Today’s focus' : 'Today'}</small>
+            <span>{focusTask ? focusTask.title : 'Choose what matters today'}</span>
+          </Link>
+        ) : null}
+        {guiding && <NowCard className="home-now" onPlan={() => navigate('/planner?plan=1')} />}
+        {next && !guiding && (
           <Link className="home-next" to={next.href} aria-label={`Next: ${next.title}, ${next.when}`}>
             <CalendarClock aria-hidden="true" size={14} strokeWidth={2} />
             <span className="home-next-title">{next.title}</span>

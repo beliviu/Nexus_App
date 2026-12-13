@@ -29,6 +29,7 @@ import {
   splitMessage,
   webhookSecret,
 } from "./logic.ts";
+import { blockAction, type Callback, type DayBlock, readCallback } from "./blocks.ts";
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
 
@@ -353,6 +354,55 @@ async function handle(env: Env, message: Incoming) {
   }
 }
 
+// ---- Buttons under a "Sekarang: …" message ----------------------------------
+
+async function handleButton(env: Env, callback: Callback) {
+  // Stops the spinner on the button, whatever happens next.
+  await api(env.token, "answerCallbackQuery", { callback_query_id: callback.callbackId })
+    .then((response) => response.body?.cancel()).catch(() => {});
+  const { error: seenError } = await env.admin.from("chat_seen").insert({ message_id: callback.id });
+  if (seenError) {
+    if (seenError.code !== "23505") console.error("Could not record a button press:", seenError.message);
+    return;
+  }
+
+  const { data: link } = await env.admin.from("chat_links")
+    .select("user_id,timezone").eq("chat_id", callback.chatId).maybeSingle();
+  if (!link || !callback.action) return;
+
+  const now = new Date();
+  const hours = (offset: number) => new Date(now.getTime() + offset * 3600_000).toISOString();
+  const [schedules, settings] = await Promise.all([
+    env.admin.from("schedules").select("id,title,starts_at,ends_at,kind,done_at,task_id").eq("user_id", link.user_id)
+      .gte("starts_at", hours(-36)).lte("starts_at", hours(36)).limit(200),
+    env.admin.from("day_settings").select("sleep").eq("user_id", link.user_id).maybeSingle(),
+  ]);
+  if (schedules.error) throw new Error(schedules.error.message);
+
+  const result = blockAction({
+    action: callback.action,
+    blockId: callback.blockId,
+    blocks: (schedules.data ?? []) as DayBlock[],
+    now,
+    timeZone: safeTimeZone(link.timezone),
+    sleep: String(settings.data?.sleep ?? "22:00").slice(0, 5),
+  });
+
+  for (const { id, ...changes } of result.changes) {
+    const { error } = await env.admin.from("schedules").update(changes).eq("id", id).eq("user_id", link.user_id);
+    if (error) throw new Error(error.message);
+  }
+  if (result.completeTaskId) {
+    const { error } = await env.admin.from("tasks").update({ completed: true })
+      .eq("id", result.completeTaskId).eq("user_id", link.user_id);
+    if (error) throw new Error(error.message);
+  }
+  // Buttons go once used, so a second press cannot move the day twice.
+  await api(env.token, "editMessageReplyMarkup", { chat_id: callback.chatId, message_id: callback.messageId })
+    .then((response) => response.body?.cancel()).catch(() => {});
+  await sendText(env, callback.chatId, result.reply);
+}
+
 // ---- Entry point ------------------------------------------------------------
 
 const corsHeaders = {
@@ -375,7 +425,7 @@ async function register(token: string, supabaseUrl: string) {
   const hook = await api(token, "setWebhook", {
     url: `${supabaseUrl}/functions/v1/telegram-bot`,
     secret_token: await webhookSecret(token),
-    allowed_updates: ["message"],
+    allowed_updates: ["message", "callback_query"],
   });
   if (!hook.ok) throw new Error(`Could not set the webhook (${hook.status}).`);
   await hook.body?.cancel();
@@ -427,9 +477,12 @@ Deno.serve(async (request) => {
   if (!sameSecret(request.headers.get("x-telegram-bot-api-secret-token"), await webhookSecret(token))) {
     return new Response("Unauthorized", { status: 401 });
   }
-  const message = readMessage(await request.json().catch(() => null));
-  // Anything that is not a private message is accepted and ignored.
-  if (!message) return new Response("ok", { status: 200 });
+  const update = await request.json().catch(() => null);
+  const message = readMessage(update);
+  const callback = message ? null : readCallback(update);
+  // Anything that is not from a private chat is accepted and ignored.
+  const chatId = message?.chatId ?? callback?.chatId;
+  if (!chatId) return new Response("ok", { status: 200 });
 
   const env: Env = {
     admin: createClient(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } }),
@@ -442,10 +495,11 @@ Deno.serve(async (request) => {
   // answer now and finish in the background.
   const work = (async () => {
     try {
-      await handle(env, message);
+      if (message) await handle(env, message);
+      else if (callback) await handleButton(env, callback);
     } catch (error) {
       console.error("Telegram message failed:", error instanceof Error ? error.name : "unknown");
-      await sendText(env, message.chatId, "Maaf, ada masalah di sisiku. Coba lagi sebentar ya.").catch(() => {});
+      await sendText(env, chatId, "Maaf, ada masalah di sisiku. Coba lagi sebentar ya.").catch(() => {});
     }
     // Ids older than a day can no longer be retried.
     await env.admin.from("chat_seen").delete().lt("seen_at", new Date(Date.now() - 24 * 3600 * 1000).toISOString());

@@ -67,12 +67,21 @@ export function ProductivityProvider({ children }) {
     } catch (loadError) {
       if (currentRequestId === requestId.current && !(saved && isNetworkError(loadError))) setError(loadError.message)
     } finally {
-      if (!quiet && currentRequestId === requestId.current) setLoading(false)
+      // Whichever request is the latest ends the loading state.
+      if (currentRequestId === requestId.current) setLoading(false)
     }
   }, [authLoading, mode, user])
 
   useEffect(() => {
     refresh()
+  }, [refresh])
+
+  // The Telegram buttons and other devices change the day while the app waits
+  // in the background.
+  useEffect(() => {
+    const onReturn = () => { if (document.visibilityState === 'visible') refresh({ quiet: true }) }
+    document.addEventListener('visibilitychange', onReturn)
+    return () => document.removeEventListener('visibilitychange', onReturn)
   }, [refresh])
 
   const runMutation = useCallback(async (mutation) => {

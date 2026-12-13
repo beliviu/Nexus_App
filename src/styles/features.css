@@ -1858,3 +1858,38 @@
 }
 
 .note-list-kind { flex-shrink: 0; color: var(--text-3); }
+
+.routine-box { margin-bottom: 10px; border: 1px solid var(--border); border-radius: 12px; padding: 0 12px; }
+.routine-box summary { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; font-size: 13.5px; font-weight: 600; }
+.routine-box ul { margin: 0 0 8px; padding: 0; list-style: none; }
+.routine-box li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.routine-box li span { display: grid; min-width: 0; }
+.routine-box li strong { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.routine-box li small { color: var(--text-3); font-size: 12.5px; }
+.routine-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-bottom: 12px; }
+.routine-form > :is(input, div, p, button) { grid-column: 1 / -1; }
+.routine-form label { display: grid; gap: 4px; color: var(--text-3); font-size: 12.5px; }
+.routine-form input {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+}
+.routine-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.routine-days button {
+  min-height: 34px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: 12px;
+}
+.routine-days button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-strong); font-weight: 600; }

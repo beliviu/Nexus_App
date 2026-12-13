@@ -572,3 +572,12 @@ body:has(.home-screen) .companion-orb { display: none; }
 @media (max-width: 520px) {
   .dash-title span { display: none; }
 }
+
+/* What to do now, under the focus line. */
+.home-now {
+  width: min(calc(100vw - 32px), 440px);
+  margin: clamp(8px, 1.6vh, 14px) 0 0;
+  text-align: left;
+}
+
+.home-screen:has(.home-now) .home-quote { display: none; }

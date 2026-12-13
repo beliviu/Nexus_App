@@ -1,7 +1,7 @@
 // Run with: node --test src/features/today/
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { guideNow, planFullDay, replanDay } from './dayGuide.js'
+import { cleanDay, guideNow, planFullDay, replanDay, todayScore, withDoneTasks } from './dayGuide.js'
 
 const at = (hour, minute = 0, day = 14) => new Date(2026, 11, day, hour, minute)
 const iso = (hour, minute = 0, day = 14) => at(hour, minute, day).toISOString()
@@ -109,4 +109,59 @@ test('what no longer fits before bedtime is reported, not squeezed in', () => {
   const { moves, dropped } = replanDay({ schedules, now: at(21, 0), delayMinutes: 30 })
   assert.deepEqual(moves, [])
   assert.deepEqual(dropped, ['late'])
+})
+
+// 2026-12-14 is a Monday.
+const work = { id: 'r1', title: 'Work', start: '09:00', end: '17:00', days: [1, 2, 3, 4, 5] }
+const routineDay = { wake: '06:00', sleep: '22:00', focusHours: 5, routines: [work] }
+
+test('a daily routine is a fixed block that work is planned around, without a meal inside it', () => {
+  const { blocks } = planFullDay({ now: at(6, 0), schedules: [], tasks: [task('a', { estimated_minutes: 120 })], day: routineDay })
+  assert.deepEqual(blocks.map(span), ['06:00-08:00 a', '09:00-17:00 Work', '18:30-19:15 Dinner'])
+  assert.equal(blocks[1].kind, 'fixed')
+  assert.equal(blocks[1].key, 'routine:r1')
+})
+
+test('a routine is skipped on other days, when it is over, and when already on the calendar', () => {
+  const titles = (input) => planFullDay({ tasks: [], schedules: [], day: routineDay, ...input }).blocks.map((item) => item.title)
+  assert.ok(!titles({ now: at(6, 0, 19) }).includes('Work'))
+  assert.ok(!titles({ now: at(17, 30) }).includes('Work'))
+  assert.ok(!titles({ now: at(6, 0), schedules: [block('x', iso(9), iso(17), { title: 'Work', kind: 'fixed' })] }).includes('Work'))
+})
+
+test('a bedtime after midnight belongs to the next day', () => {
+  const { blocks } = planFullDay({ now: at(21, 0), schedules: [], tasks: [task('a')], day: { wake: '08:00', sleep: '00:30', focusHours: 5 } })
+  assert.equal(span(blocks[0]), '21:00-22:00 a')
+})
+
+test('a block whose task is completed counts as done, and the day is scored', () => {
+  const schedules = [
+    block('one', iso(8), iso(9), { task_id: 't1' }),
+    block('two', iso(10), iso(11), { done_at: iso(11) }),
+    block('three', iso(12), iso(13), { task_id: 't3' }),
+    block('lunch', iso(12), iso(13), { kind: 'rest' }),
+  ]
+  const marked = withDoneTasks(schedules, [task('t1', { completed: true, completed_at: iso(9) }), task('t3')])
+  assert.equal(marked[0].done_at, iso(9))
+  assert.equal(marked[2].done_at, null)
+  assert.deepEqual(todayScore(marked, at(15, 0)), { done: 2, total: 3 })
+})
+
+test('saved day settings are cleaned before use', () => {
+  const cleaned = cleanDay({
+    wake: '07:30',
+    sleep: 'late',
+    focusHours: 40,
+    routines: [work, { ...work, id: 'r2', end: '08:00' }, { ...work, id: 'r3', days: [] }, { ...work, id: 'r4', title: '  ' }, null],
+  })
+  assert.equal(cleaned.wake, '07:30')
+  assert.equal(cleaned.sleep, '22:00')
+  assert.equal(cleaned.focusHours, 5)
+  assert.deepEqual(cleaned.routines.map((item) => item.id), ['r1'])
+})
+
+test('planned work inside a long routine is what to do now', () => {
+  const schedules = [block('work', iso(9), iso(17), { kind: 'fixed' }), block('report', iso(10), iso(11))]
+  assert.equal(guideNow(schedules, at(10, 30)).current.id, 'report')
+  assert.equal(guideNow(schedules, at(11, 30)).current.id, 'work')
 })

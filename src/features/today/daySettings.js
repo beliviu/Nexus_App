@@ -1,19 +1,23 @@
-import { defaultDay } from './dayGuide.js'
+import { getSupabaseClient, supabaseConfigState } from '../../services/supabase/client.js'
+import { cleanDay } from './dayGuide.js'
 
-// Wake, sleep and focus limit, remembered on this device.
+// Wake, sleep, focus limit and routines. The account holds them; this device
+// keeps a copy so they are there at once and without a connection.
 const key = 'nexus-day'
-const clock = /^([01]\d|2[0-3]):[0-5]\d$/
 
 export function loadDay() {
   try {
-    const saved = JSON.parse(localStorage.getItem(key)) ?? {}
-    return {
-      wake: clock.test(saved.wake) ? saved.wake : defaultDay.wake,
-      sleep: clock.test(saved.sleep) ? saved.sleep : defaultDay.sleep,
-      focusHours: saved.focusHours >= 1 && saved.focusHours <= 12 ? saved.focusHours : defaultDay.focusHours,
-    }
+    return cleanDay(JSON.parse(localStorage.getItem(key)))
   } catch {
-    return defaultDay
+    return cleanDay(null)
+  }
+}
+
+export function hasSavedDay() {
+  try {
+    return localStorage.getItem(key) !== null
+  } catch {
+    return false
   }
 }
 
@@ -23,4 +27,28 @@ export function saveDay(day) {
   } catch {
     // Private windows may refuse storage; the choice then lasts this visit.
   }
+}
+
+// Null when there is nothing on the account yet, or no account at all.
+export async function fetchDay(userId) {
+  if (supabaseConfigState !== 'configured' || !userId) return null
+  const client = await getSupabaseClient()
+  const { data, error } = await client.from('day_settings').select('wake,sleep,focus_hours,routines').eq('user_id', userId).maybeSingle()
+  if (error) throw new Error(error.message)
+  if (!data) return null
+  return cleanDay({ wake: data.wake.slice(0, 5), sleep: data.sleep.slice(0, 5), focusHours: data.focus_hours, routines: data.routines })
+}
+
+export async function pushDay(day, userId) {
+  if (supabaseConfigState !== 'configured' || !userId) return
+  const client = await getSupabaseClient()
+  const { error } = await client.from('day_settings').upsert({
+    user_id: userId,
+    wake: day.wake,
+    sleep: day.sleep,
+    focus_hours: day.focusHours,
+    routines: day.routines,
+    updated_at: new Date().toISOString(),
+  })
+  if (error) throw new Error(error.message)
 }

@@ -1,12 +1,12 @@
 // The hour-by-hour guide: fills a day with blocks, says what to do now, and
 // reshuffles the rest of the day when it slips. Pure rules, no React.
 import { getLocalDateKey } from '../../lib/dateUtils.js'
+import { endOf, freeSlot, keepOut, minute, replanBlocks, roundUp, startOf, times } from '../../../supabase/functions/_shared/dayCore.js'
 import { rankTasks } from './planDay.js'
 
-const minute = 60_000
-
-export const defaultDay = { wake: '06:00', sleep: '22:00', focusHours: 5 }
+export const defaultDay = { wake: '06:00', sleep: '22:00', focusHours: 5, routines: [] }
 export const lengthChoices = [30, 60, 90, 120, 180]
+export const maxRoutines = 20
 
 // Kept free so the day has room to eat and breathe.
 const meals = [
@@ -15,7 +15,26 @@ const meals = [
 ]
 // Breathing room around work and fixed events. A meal is a break already.
 const planGap = 15
-const catchUpGap = 10
+
+const clockPattern = /^([01]\d|2[0-3]):[0-5]\d$/
+
+function cleanRoutine(item) {
+  const title = typeof item?.title === 'string' ? item.title.trim().slice(0, 160) : ''
+  const days = Array.isArray(item?.days) ? [...new Set(item.days)].filter((day) => Number.isInteger(day) && day >= 0 && day <= 6).sort() : []
+  const valid = title && days.length && typeof item.id === 'string'
+    && clockPattern.test(item.start) && clockPattern.test(item.end) && item.end > item.start
+  return valid ? { id: item.id, title, start: item.start, end: item.end, days } : null
+}
+
+// Saved settings come from storage or the server, so nothing is taken on trust.
+export function cleanDay(saved) {
+  return {
+    wake: clockPattern.test(saved?.wake) ? saved.wake : defaultDay.wake,
+    sleep: clockPattern.test(saved?.sleep) ? saved.sleep : defaultDay.sleep,
+    focusHours: saved?.focusHours >= 1 && saved.focusHours <= 12 ? saved.focusHours : defaultDay.focusHours,
+    routines: (Array.isArray(saved?.routines) ? saved.routines : []).map(cleanRoutine).filter(Boolean).slice(0, maxRoutines),
+  }
+}
 
 function onDay(now, clock) {
   const [hours, minutes] = clock.split(':').map(Number)
@@ -24,39 +43,38 @@ function onDay(now, clock) {
   return date.getTime()
 }
 
-const roundUp = (time, minutes) => Math.ceil(time / (minutes * minute)) * minutes * minute
-const startOf = (block) => new Date(block.starts_at).getTime()
-const endOf = (block) => new Date(block.ends_at).getTime()
+// A bedtime at or before waking up means after midnight.
+function bedtime(now, day) {
+  const end = onDay(now, day.sleep)
+  return day.sleep <= day.wake ? end + 24 * 60 * minute : end
+}
+
 const sameDay = (block, now) => getLocalDateKey(new Date(block.starts_at)) === getLocalDateKey(now)
-const times = (start, end) => ({ starts_at: new Date(start).toISOString(), ends_at: new Date(end).toISOString() })
-
-// The time a block keeps others out of, with room around it unless it is a rest.
-function keepOut(block, gapMinutes) {
-  const gap = block.kind === 'rest' ? 0 : gapMinutes * minute
-  return [startOf(block) - gap, endOf(block) + gap]
-}
-
-// The earliest start at or after `from` that fits between every busy span.
-function freeSlot(busy, from, length) {
-  let start = from
-  for (;;) {
-    const clash = busy.find(([busyFrom, busyTo]) => start < busyTo && start + length > busyFrom)
-    if (!clash) return start
-    start = roundUp(clash[1], 5)
-  }
-}
 
 export function planFullDay({ tasks, schedules, now = new Date(), day = defaultDay, durations = {} }) {
   const dayStart = Math.max(onDay(now, day.wake), roundUp(now.getTime(), 15))
-  const dayEnd = onDay(now, day.sleep)
+  const dayEnd = bedtime(now, day)
   const today = schedules.filter((block) => sameDay(block, now))
   const busy = today.map((block) => keepOut(block, planGap))
   const blocks = []
 
+  const routines = []
+  for (const routine of day.routines ?? []) {
+    const start = onDay(now, routine.start)
+    const end = onDay(now, routine.end)
+    if (!routine.days.includes(new Date(now).getDay()) || end <= now.getTime()) continue
+    if (today.some((block) => block.title === routine.title)) continue
+    const added = { key: `routine:${routine.id}`, kind: 'fixed', title: routine.title, reason: 'Daily routine', minutes: (end - start) / minute, ...times(start, end) }
+    busy.push(keepOut(added, planGap))
+    routines.push(added)
+    blocks.push(added)
+  }
+
   for (const meal of meals) {
     const start = onDay(now, meal.at)
     const end = start + meal.minutes * minute
-    if (start < dayStart || end > dayEnd || today.some((block) => startOf(block) < end && endOf(block) > start)) continue
+    const taken = [...today, ...routines].some((block) => startOf(block) < end && endOf(block) > start)
+    if (start < dayStart || end > dayEnd || taken) continue
     busy.push([start, end])
     blocks.push({ key: meal.key, kind: 'rest', title: meal.title, reason: 'Time to eat and rest', minutes: meal.minutes, ...times(start, end) })
   }
@@ -86,11 +104,26 @@ export function planFullDay({ tasks, schedules, now = new Date(), day = defaultD
   return { blocks, unplaced }
 }
 
+// Ticking a task off anywhere also finishes its block.
+export function withDoneTasks(schedules, tasks) {
+  const finished = new Map(tasks.filter((task) => task.completed).map((task) => [task.id, task.completed_at]))
+  return schedules.map((block) => (!block.done_at && finished.has(block.task_id)
+    ? { ...block, done_at: finished.get(block.task_id) ?? block.ends_at }
+    : block))
+}
+
+export function todayScore(schedules, now = new Date()) {
+  const focus = schedules.filter((block) => block.kind === 'focus' && sameDay(block, now))
+  return { done: focus.filter((block) => block.done_at).length, total: focus.length }
+}
+
 export function guideNow(schedules, now = new Date()) {
   const time = now.getTime()
   const today = schedules.filter((block) => sameDay(block, now)).sort((left, right) => startOf(left) - startOf(right))
   const open = today.filter((block) => !block.done_at)
-  const current = open.find((block) => startOf(block) <= time && endOf(block) > time) ?? null
+  // Planned work inside a long routine is what to do, not the routine itself.
+  const running = open.filter((block) => startOf(block) <= time && endOf(block) > time)
+  const current = running.find((block) => block.kind === 'focus') ?? running[0] ?? null
   return {
     current,
     minutesLeft: current ? Math.ceil((endOf(current) - time) / minute) : 0,
@@ -100,39 +133,12 @@ export function guideNow(schedules, now = new Date()) {
   }
 }
 
-// Gives unfinished planned work new times, moving as little as possible.
-// Fixed events and meals stay where they are. `swapId` sends that block to the
-// back of the queue so the next one starts now.
 export function replanDay({ schedules, now = new Date(), delayMinutes = 0, day = defaultDay, swapId = null }) {
-  const time = now.getTime()
-  const dayEnd = onDay(now, day.sleep)
-  const today = schedules.filter((block) => sameDay(block, now))
-  const movable = today.filter((block) => block.kind === 'focus' && !block.done_at)
-  const busy = today.filter((block) => !movable.includes(block)).map((block) => keepOut(block, catchUpGap))
-  const running = (block) => startOf(block) <= time && endOf(block) > time
-  const rank = (block) => (block.id === swapId ? 2 : running(block) ? 0 : 1)
-  const queue = [...movable].sort((left, right) => rank(left) - rank(right) || startOf(left) - startOf(right))
-
-  let cursor = roundUp(time + delayMinutes * minute, 5)
-  const moves = []
-  const dropped = []
-  queue.forEach((block, index) => {
-    let start = startOf(block)
-    let end = endOf(block)
-    // The block being worked on stays put unless it is delayed or swapped.
-    const stays = index === 0 && running(block) && !delayMinutes && block.id !== swapId
-    if (!stays) {
-      const length = running(block) ? Math.max(end - time, 15 * minute) : end - start
-      start = freeSlot(busy, index === 0 ? cursor : Math.max(cursor, start), length)
-      end = start + length
-      if (end > dayEnd) {
-        dropped.push(block.id)
-        return
-      }
-      if (start !== startOf(block) || end !== endOf(block)) moves.push({ id: block.id, ...times(start, end) })
-    }
-    busy.push([start, end])
-    cursor = roundUp(end + catchUpGap * minute, 5)
+  return replanBlocks({
+    blocks: schedules.filter((block) => sameDay(block, now)),
+    time: now.getTime(),
+    dayEnd: bedtime(now, day),
+    delayMinutes,
+    swapId,
   })
-  return { moves, dropped }
 }

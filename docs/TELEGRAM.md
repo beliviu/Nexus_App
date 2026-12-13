@@ -57,3 +57,10 @@ token, redeploy `telegram-bot` and connect again.
   to Gemini only to be turned into records. Voice notes are not stored by NEXUS.
 - **Saved at once.** Unlike the in-app review step, captures are saved immediately; send `/batal` to undo the last one.
 - **Troubleshooting.** `supabase functions logs telegram-bot`. A 401 when replying means the token is wrong.
+
+## The day guide
+
+- A planned block that starts sends `Sekarang: …` with three buttons: **Selesai** (ticks the block and its task), **+15 mnt** (pushes the rest of the day) and **Lewati** (does the next block first).
+- If the day has no planned work at the morning briefing time, the briefing says so. Set the `APP_URL` secret to the address of the app to get a **Susun hari ini** button under it.
+- At 21:00, once no planned block is still running, a recap says how many blocks were finished.
+- After deploying, open Settings → Telegram once: that registers the webhook again, which is what lets button presses reach the bot.

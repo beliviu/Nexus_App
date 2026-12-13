@@ -3,14 +3,15 @@ import { Wand2, X } from 'lucide-react'
 import { formatClock } from '../../lib/dateUtils.js'
 import { useProductivity } from '../productivity/ProductivityContext.jsx'
 import { lengthChoices, planFullDay } from './dayGuide.js'
-import { loadDay, saveDay } from './daySettings.js'
+import RoutineEditor from './RoutineEditor.jsx'
+import useDay from './useDay.js'
 
 export default function PlanDayDialog({ onClose }) {
   const { tasks, schedules, createSchedule, updateTask } = useProductivity()
   // Frozen at open so blocks do not shift while they are being reviewed or saved.
   const [snapshot] = useState(() => ({ tasks, schedules, now: new Date() }))
   const [durations, setDurations] = useState({})
-  const [day, setDay] = useState(loadDay)
+  const { day, changeDay, syncError } = useDay()
   const [skipped, setSkipped] = useState({})
   const [saving, setSaving] = useState(false)
   const [savedCount, setSavedCount] = useState(null)
@@ -18,12 +19,6 @@ export default function PlanDayDialog({ onClose }) {
   const dialogRef = useRef(null)
   const { blocks, unplaced } = planFullDay({ ...snapshot, durations, day })
   const chosen = blocks.filter((block) => !skipped[block.key])
-
-  function changeDay(updates) {
-    const next = { ...day, ...updates }
-    setDay(next)
-    saveDay(next)
-  }
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -84,6 +79,8 @@ export default function PlanDayDialog({ onClose }) {
               </select>
             </label>
           </div>
+          <RoutineEditor onChange={(routines) => changeDay({ routines })} routines={day.routines} />
+          {syncError && <p className="inline-form-error" role="alert">{syncError}</p>}
           {blocks.length === 0 ? (
             <p className="empty-copy">
               {unplaced.length
