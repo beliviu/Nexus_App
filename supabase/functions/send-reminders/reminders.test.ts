@@ -36,3 +36,29 @@ test("one unfinished habit gets a check-in button for today's local date", () =>
   const two = selectReminders({ ...settings, deadline_enabled: false }, { ...empty, habits: [...habits, { id: "h2", title: "Lari" }] }, at);
   assert.equal(two[0].act, undefined);
 });
+
+const eventSettings: Settings = { ...settings, event_enabled: true, deadline_enabled: false, habit_enabled: false };
+// 14:02 in Jakarta, just after a block that started at 14:00.
+const justStarted = new Date("2026-12-14T07:02:00Z");
+const running = { id: "s1", title: "Matematika", starts_at: "2026-12-14T07:00:00Z", ends_at: "2026-12-14T08:30:00Z", kind: "focus" };
+
+test("a block that has just started says what to do now and until when", () => {
+  const [reminder, ...rest] = selectReminders(eventSettings, { ...empty, schedules: [running] }, justStarted);
+  assert.equal(rest.length, 0);
+  assert.equal(reminder.title, "Now: Matematika");
+  assert.equal(reminder.body, "Until 15:30.");
+  assert.equal(reminder.key, `start:s1:${Date.parse(running.starts_at)}`);
+});
+
+test("no start message for a finished or long-running block", () => {
+  const done = { ...running, done_at: "2026-12-14T07:01:00Z" };
+  assert.deepEqual(selectReminders(eventSettings, { ...empty, schedules: [done] }, justStarted), []);
+  assert.deepEqual(selectReminders(eventSettings, { ...empty, schedules: [running] }, new Date("2026-12-14T07:20:00Z")), []);
+});
+
+test("planned blocks ping when they start, fixed events also half an hour early", () => {
+  const soon = new Date("2026-12-14T06:45:00Z");
+  assert.deepEqual(selectReminders(eventSettings, { ...empty, schedules: [running] }, soon), []);
+  const [early] = selectReminders(eventSettings, { ...empty, schedules: [{ ...running, kind: "fixed" }] }, soon);
+  assert.match(early.body, /in 15 minutes/);
+});

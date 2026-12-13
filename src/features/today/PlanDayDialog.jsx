@@ -2,20 +2,28 @@ import { useEffect, useRef, useState } from 'react'
 import { Wand2, X } from 'lucide-react'
 import { formatClock } from '../../lib/dateUtils.js'
 import { useProductivity } from '../productivity/ProductivityContext.jsx'
-import { durationChoices, planDay } from './planDay.js'
+import { lengthChoices, planFullDay } from './dayGuide.js'
+import { loadDay, saveDay } from './daySettings.js'
 
 export default function PlanDayDialog({ onClose }) {
-  const { tasks, schedules, createSchedule } = useProductivity()
+  const { tasks, schedules, createSchedule, updateTask } = useProductivity()
   // Frozen at open so blocks do not shift while they are being reviewed or saved.
   const [snapshot] = useState(() => ({ tasks, schedules, now: new Date() }))
   const [durations, setDurations] = useState({})
+  const [day, setDay] = useState(loadDay)
   const [skipped, setSkipped] = useState({})
   const [saving, setSaving] = useState(false)
   const [savedCount, setSavedCount] = useState(null)
   const [error, setError] = useState('')
   const dialogRef = useRef(null)
-  const { blocks, unplaced } = planDay({ ...snapshot, durations })
-  const chosen = blocks.filter((block) => !skipped[block.taskId])
+  const { blocks, unplaced } = planFullDay({ ...snapshot, durations, day })
+  const chosen = blocks.filter((block) => !skipped[block.key])
+
+  function changeDay(updates) {
+    const next = { ...day, ...updates }
+    setDay(next)
+    saveDay(next)
+  }
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -30,12 +38,15 @@ export default function PlanDayDialog({ onClose }) {
       for (const block of chosen) {
         await createSchedule({
           title: block.title,
-          description: 'Planned from your tasks',
+          description: '',
           starts_at: block.starts_at,
           ends_at: block.ends_at,
+          kind: block.kind,
+          task_id: block.task_id ?? null,
         })
+        if (durations[block.task_id]) await updateTask(block.task_id, { estimated_minutes: durations[block.task_id] })
         count += 1
-        setSkipped((current) => ({ ...current, [block.taskId]: true }))
+        setSkipped((current) => ({ ...current, [block.key]: true }))
       }
       setSavedCount(count)
     } catch (saveError) {
@@ -55,48 +66,62 @@ export default function PlanDayDialog({ onClose }) {
       {savedCount !== null ? (
         <>
           <p className="capture-reply" role="status">
-            {savedCount} focus {savedCount === 1 ? 'block' : 'blocks'} added to today’s calendar.
+            {savedCount} {savedCount === 1 ? 'block' : 'blocks'} added. NEXUS will guide you from here.
           </p>
           <div className="capture-actions">
             <button className="primary-button" onClick={onClose} type="button">Done</button>
           </div>
         </>
-      ) : blocks.length === 0 ? (
-        <p className="empty-copy">
-          {unplaced.length
-            ? 'There is no free time left today for another block. Tomorrow is a fine place for it.'
-            : 'There are no open tasks that still need time today.'}
-        </p>
       ) : (
         <>
-          <p className="plan-intro">Suggested around what is already on your calendar. Untick anything you would rather leave out.</p>
+          <div className="plan-day-settings">
+            <label><span>Wake</span><input onChange={(event) => event.target.value && changeDay({ wake: event.target.value })} type="time" value={day.wake} /></label>
+            <label><span>Sleep</span><input onChange={(event) => event.target.value && changeDay({ sleep: event.target.value })} type="time" value={day.sleep} /></label>
+            <label>
+              <span>Focus at most</span>
+              <select onChange={(event) => changeDay({ focusHours: Number(event.target.value) })} value={day.focusHours}>
+                {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((hours) => <option key={hours} value={hours}>{hours} h</option>)}
+              </select>
+            </label>
+          </div>
+          {blocks.length === 0 ? (
+            <p className="empty-copy">
+              {unplaced.length
+                ? 'There is no free time left today for another block. Tomorrow is a fine place for it.'
+                : 'There are no open tasks that still need time today.'}
+            </p>
+          ) : (
+            <p className="plan-intro">Built around what is already on your calendar, with meals and breathing room. Untick anything you would rather leave out.</p>
+          )}
           <ul className="plan-list">
             {blocks.map((block) => (
-              <li className={`plan-item${skipped[block.taskId] ? ' is-skipped' : ''}`} key={block.taskId}>
+              <li className={`plan-item${skipped[block.key] ? ' is-skipped' : ''}`} key={block.key}>
                 <label>
                   <input
-                    checked={!skipped[block.taskId]}
-                    onChange={(event) => setSkipped((current) => ({ ...current, [block.taskId]: !event.target.checked }))}
+                    checked={!skipped[block.key]}
+                    onChange={(event) => setSkipped((current) => ({ ...current, [block.key]: !event.target.checked }))}
                     type="checkbox"
                   />
                   <span>
                     <time>{formatClock(block.starts_at)} – {formatClock(block.ends_at)}</time>
-                    <strong>{block.taskTitle}</strong>
+                    <strong>{block.title}</strong>
                     <small>{block.reason}</small>
                   </span>
                 </label>
-                <select
-                  aria-label={`Length of ${block.taskTitle}`}
-                  onChange={(event) => setDurations((current) => ({ ...current, [block.taskId]: Number(event.target.value) }))}
-                  value={block.minutes}
-                >
-                  {durationChoices.map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}
-                </select>
+                {block.task_id && (
+                  <select
+                    aria-label={`Length of ${block.title}`}
+                    onChange={(event) => setDurations((current) => ({ ...current, [block.task_id]: Number(event.target.value) }))}
+                    value={block.minutes}
+                  >
+                    {[...new Set([...lengthChoices, block.minutes])].sort((left, right) => left - right).map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}
+                  </select>
+                )}
               </li>
             ))}
           </ul>
           {unplaced.length > 0 && (
-            <p className="plan-intro">Not enough time today for: {unplaced.map((task) => task.title).join(', ')}.</p>
+            <p className="plan-intro">Left for another day, to keep this one realistic: {unplaced.map((task) => task.title).join(', ')}.</p>
           )}
           {error && <p className="inline-form-error" role="alert">{error}</p>}
           <div className="capture-actions">

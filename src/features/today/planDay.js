@@ -3,8 +3,8 @@ import { getLocalDateKey, toDateTimeLocalValue } from '../../lib/dateUtils.js'
 const minute = 60_000
 const day = 24 * 60 * minute
 const priorityOrder = { high: 0, medium: 1, low: 2 }
-export const focusPrefix = 'Focus: '
-export const durationChoices = [30, 60, 90]
+// Blocks planned before blocks had a kind carry this in their title.
+const focusPrefix = 'Focus: '
 
 export function daysUntil(value, now = new Date()) {
   const start = new Date(`${getLocalDateKey(now)}T00:00:00`)
@@ -80,7 +80,7 @@ function deadlineWhen(due, now) {
 // planned focus block) or the next open deadline, whichever comes first.
 // Exams are booked weeks ahead, so deadlines look `days` ahead.
 export function nextImportant(tasks, schedules, now = new Date(), days = 60) {
-  const event = nextEvent(schedules.filter((item) => !item.title?.startsWith(focusPrefix)), now)
+  const event = nextEvent(schedules.filter((item) => !item.title?.startsWith(focusPrefix) && !['focus', 'rest'].includes(item.kind)), now)
   const deadline = upcomingDeadlines(tasks, now, days).find((task) => new Date(task.due_at) >= now)
   const candidates = []
   if (event && daysUntil(event.starts_at, now) <= days) {
@@ -101,74 +101,4 @@ export function nextImportant(tasks, schedules, now = new Date(), days = 60) {
   }
   const next = candidates.sort((left, right) => left.at - right.at)[0]
   return next ? { ...next, href: `/planner?date=${getLocalDateKey(next.at)}` } : null
-}
-
-function roundUp(time, stepMinutes) {
-  const step = stepMinutes * minute
-  return Math.ceil(time / step) * step
-}
-
-// Fills today's free time with one focus block per task, in ranked order.
-export function planDay({
-  tasks,
-  schedules,
-  now = new Date(),
-  durations = {},
-  gapMinutes = 10,
-  startHour = 7,
-  endHour = 22,
-  maxBlocks = 6,
-}) {
-  const atHour = (hour) => {
-    const date = new Date(now)
-    date.setHours(hour, 0, 0, 0)
-    return date.getTime()
-  }
-  const dayStart = Math.max(atHour(startHour), roundUp(now.getTime(), 15))
-  const dayEnd = atHour(endHour)
-  const gap = gapMinutes * minute
-  const busy = schedules
-    .map((event) => [new Date(event.starts_at).getTime(), new Date(event.ends_at).getTime()])
-    .filter(([start, end]) => end > atHour(0) && start < dayEnd)
-
-  const today = getLocalDateKey(now)
-  // Tasks that already have a focus block today are not planned twice.
-  const planned = new Set(schedules
-    .filter((event) => event.title.startsWith(focusPrefix) && getLocalDateKey(new Date(event.starts_at)) === today)
-    .map((event) => event.title))
-
-  const blocks = []
-  const unplaced = []
-  rankTasks(tasks, now).forEach(({ task, reason }) => {
-    const title = `${focusPrefix}${task.title}`.slice(0, 160)
-    if (planned.has(title) || blocks.length >= maxBlocks) return
-    const minutes = durations[task.id] ?? 60
-    const length = minutes * minute
-    let start = dayStart
-    // Jump past each commitment that is too close, until the slot is clear.
-    for (;;) {
-      const clash = busy
-        .filter(([from, to]) => start < to + gap && start + length + gap > from)
-        .sort((left, right) => right[1] - left[1])[0]
-      if (!clash) break
-      start = roundUp(clash[1] + gap, 5)
-    }
-    if (start + length > dayEnd) {
-      unplaced.push(task)
-      return
-    }
-    busy.push([start, start + length])
-    blocks.push({
-      taskId: task.id,
-      taskTitle: task.title,
-      title,
-      reason,
-      minutes,
-      starts_at: toDateTimeLocalValue(new Date(start)),
-      ends_at: toDateTimeLocalValue(new Date(start + length)),
-    })
-  })
-
-  blocks.sort((left, right) => left.starts_at.localeCompare(right.starts_at))
-  return { blocks, unplaced }
 }

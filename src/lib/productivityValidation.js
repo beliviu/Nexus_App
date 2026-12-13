@@ -59,6 +59,10 @@ export function validateSchedule(input) {
     starts_at: startsAt,
     ends_at: endsAt,
     goal_id: input.goal_id || null,
+    // Only sent when given, so editing a block keeps what the planner set.
+    ...('kind' in input ? { kind: ['focus', 'rest'].includes(input.kind) ? input.kind : 'fixed' } : {}),
+    ...('task_id' in input ? { task_id: input.task_id || null } : {}),
+    ...('done_at' in input ? { done_at: dateTimeOrNull(input.done_at, 'Done time') } : {}),
   }
 }
 

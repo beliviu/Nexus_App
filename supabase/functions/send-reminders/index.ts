@@ -277,7 +277,7 @@ Deno.serve(async (request) => {
     const results = await Promise.all([
       client.from("tasks").select("id,title,due_at,completed").eq("user_id", userId).eq("completed", false)
         .gte("due_at", at(-36 * hour)).lte("due_at", at(60 * hour)).limit(200),
-      client.from("schedules").select("id,title,starts_at,ends_at").eq("user_id", userId)
+      client.from("schedules").select("id,title,starts_at,ends_at,kind,done_at").eq("user_id", userId)
         .gte("starts_at", at(-36 * hour)).lte("starts_at", at(36 * hour)).limit(200),
       client.from("habits").select("id,title").eq("user_id", userId).eq("archived", false).limit(100),
       client.from("habit_logs").select("habit_id,log_date,completed").eq("user_id", userId).eq("log_date", today),

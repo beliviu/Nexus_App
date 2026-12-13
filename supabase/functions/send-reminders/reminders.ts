@@ -21,7 +21,7 @@ export type Settings = {
 
 export type ReminderData = {
   tasks: Array<{ id?: string; title: string; due_at: string | null; completed: boolean }>;
-  schedules: Array<{ id: string; title: string; starts_at: string; ends_at?: string }>;
+  schedules: Array<{ id: string; title: string; starts_at: string; ends_at?: string; kind?: string; done_at?: string | null }>;
   habits: Array<{ id: string; title: string }>;
   habitLogs: Array<{ habit_id: string; log_date: string; completed: boolean }>;
   // Open tasks whose due time has passed; only counted for the morning briefing.
@@ -37,6 +37,8 @@ export type Reminder = { key: string; title: string; body: string; url: string; 
 
 const minute = 60_000;
 const eventLead = 30 * minute;
+// The cron runs every five minutes; a later "it has started" is just noise.
+const startGrace = 10 * minute;
 // A timed reminder may still be sent this long after its set time.
 const windowMinutes = 60;
 const deadlineHour = 18;
@@ -102,8 +104,19 @@ export function selectReminders(settings: Settings, data: ReminderData, now: Dat
     data.schedules.forEach((event) => {
       const startsAt = new Date(event.starts_at);
       const startsIn = startsAt.getTime() - now.getTime();
-      if (startsIn <= 0 || startsIn > eventLead) return;
+      if (event.done_at || startsIn > eventLead || startsIn <= -startGrace) return;
       const local = localParts(startsAt, timeZone);
+      if (startsIn <= 0) {
+        reminders.push({
+          key: `start:${event.id}:${startsAt.getTime()}`,
+          title: `Now: ${event.title}`,
+          body: event.ends_at ? `Until ${localParts(new Date(event.ends_at), timeZone).time}.` : "Starting now.",
+          url: `/planner?date=${local.date}`,
+        });
+        return;
+      }
+      // Planned blocks follow one another all day; one ping each is enough.
+      if (event.kind === "focus" || event.kind === "rest") return;
       reminders.push({
         // The start time is part of the key, so a moved event reminds again.
         key: `event:${event.id}:${startsAt.getTime()}`,

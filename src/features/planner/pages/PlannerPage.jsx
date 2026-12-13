@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarDays, CalendarPlus, Check, Clock3, ListPlus, Pencil, Plus, Repeat, Save, Trash2 } from 'lucide-react'
+import { CalendarDays, CalendarPlus, Check, Clock3, ListPlus, Pencil, Plus, Repeat, Save, Trash2, Wand2 } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { ScreenHeader, ScreenPage, ScreenPanel, ScreenTabs, ScrollArea, useTabsId } from '../../../components/layout/OneScreen.jsx'
 import Badge from '../../../components/ui/Badge.jsx'
 import BottomSheet from '../../../components/ui/BottomSheet.jsx'
 import GoalLinkSelect from '../../../components/ui/GoalLinkSelect.jsx'
-import useMediaQuery from '../../../hooks/useMediaQuery.js'
 import CalendarView from '../components/CalendarView.jsx'
 import { formatClock, formatDate, getLocalDateKey, overlaps, toDateTimeLocalValue } from '../../../lib/dateUtils.js'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
+import NowCard from '../../today/NowCard.jsx'
+import PlanDayDialog from '../../today/PlanDayDialog.jsx'
 
 function timeOnDate(dateKey, hour, minute = 0) {
   const date = new Date(`${dateKey}T00:00:00`)
@@ -53,11 +54,10 @@ export default function PlannerPage() {
   // Adding and editing happen in a sheet so the planner stays one screen.
   const [taskFormOpen, setTaskFormOpen] = useState(false)
   const [eventFormOpen, setEventFormOpen] = useState(false)
-  // Narrow screens show the calendar as a third tab next to the two lists.
-  const narrow = useMediaQuery('(max-width: 699px)')
-  const [panel, setPanel] = useState('tasks')
+  // The calendar gets the whole width; tasks and blocks are tabs beside it.
+  const [panel, setPanel] = useState('calendar')
+  const [planning, setPlanning] = useState(false)
   const tabsId = useTabsId('planner')
-  const activePanel = !narrow && panel === 'calendar' ? 'tasks' : panel
 
   const location = useLocation()
 
@@ -302,7 +302,6 @@ export default function PlannerPage() {
 
   function openEventFromCalendar(event) {
     selectDate(getLocalDateKey(new Date(event.starts_at)))
-    setPanel('schedule')
     startScheduleEdit(event)
   }
 
@@ -380,7 +379,7 @@ export default function PlannerPage() {
   )
 
   const tabs = [
-    ...(narrow ? [{ id: 'calendar', label: 'Calendar' }] : []),
+    { id: 'calendar', label: 'Calendar' },
     { id: 'tasks', label: 'Tasks', count: openCount },
     { id: 'schedule', label: 'Schedule', count: daySchedules.length },
   ]
@@ -399,6 +398,7 @@ export default function PlannerPage() {
                 value={selectedDate}
               />
             </label>
+            <button className="secondary-button" onClick={() => setPlanning(true)} type="button"><Wand2 size={16} /> Plan</button>
             <button className="secondary-button" onClick={() => openSheet('task')} type="button"><ListPlus size={16} /> Task</button>
             <button className="primary-button" onClick={() => openSheet('event')} type="button"><CalendarPlus size={16} /> Event</button>
           </>
@@ -413,28 +413,24 @@ export default function PlannerPage() {
         <p className="form-message form-message-error" role="alert">{pageError}</p>
       )}
 
-      <div className="screen-body planner-layout">
-        {!narrow && <div className="planner-calendar">{calendar}</div>}
+      <NowCard onPlan={() => setPlanning(true)} />
 
+      <div className="screen-body planner-layout">
         <section className="screen-card planner-day" aria-label={`Plan for ${dayLabel}`}>
-          <div className="screen-card-bar planner-day-bar">
-            <h2>{narrow ? dayLabel : formatDate(`${selectedDate}T12:00:00`, { weekday: 'long', day: 'numeric', month: 'short' })}</h2>
-            <Badge>{dayTasks.filter((task) => task.completed).length} done</Badge>
-          </div>
-          <ScreenTabs idBase={tabsId} label="Day plan" onChange={setPanel} tabs={tabs} value={activePanel} />
-          {narrow && (
-            <ScreenPanel className="planner-calendar" id="calendar" idBase={tabsId} value={activePanel}>
-              {calendar}
-            </ScreenPanel>
-          )}
-          <ScreenPanel id="tasks" idBase={tabsId} value={activePanel}>
+          <ScreenTabs idBase={tabsId} label="Day plan" onChange={setPanel} tabs={tabs} value={panel} />
+          <ScreenPanel className="planner-calendar" id="calendar" idBase={tabsId} value={panel}>
+            {calendar}
+          </ScreenPanel>
+          <ScreenPanel id="tasks" idBase={tabsId} value={panel}>
             <ScrollArea className="planner-scroll is-capped" label={`Tasks for ${dayLabel}`}>{taskList}</ScrollArea>
           </ScreenPanel>
-          <ScreenPanel id="schedule" idBase={tabsId} value={activePanel}>
+          <ScreenPanel id="schedule" idBase={tabsId} value={panel}>
             <ScrollArea className="planner-scroll is-capped" label={`Schedule for ${dayLabel}`}>{scheduleList}</ScrollArea>
           </ScreenPanel>
         </section>
       </div>
+
+      {planning && <PlanDayDialog onClose={() => setPlanning(false)} />}
 
       {taskFormOpen && (
         <BottomSheet icon={<ListPlus size={18} />} onClose={closeSheets} title="Add a task">

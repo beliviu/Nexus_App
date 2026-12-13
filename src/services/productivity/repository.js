@@ -178,6 +178,10 @@ export function updateTask(id, updates, userId) {
   if (Object.keys(updates).length === 1 && typeof updates.completed === 'boolean') {
     return updateRecord('tasks', 'tasks', id, { completed: updates.completed }, userId)
   }
+  // How long a task takes, remembered from the day planner.
+  if (Object.keys(updates).length === 1 && Number.isInteger(updates.estimated_minutes)) {
+    return updateRecord('tasks', 'tasks', id, { estimated_minutes: updates.estimated_minutes }, userId)
+  }
   const task = validateTask(updates)
   if (typeof updates.completed !== 'boolean') {
     throw new Error('Task completion state must be true or false.')

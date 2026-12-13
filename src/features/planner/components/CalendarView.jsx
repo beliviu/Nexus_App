@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight, CircleCheck } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, CircleCheck, Maximize2, Minimize2 } from 'lucide-react'
 import Card from '../../../components/ui/Card.jsx'
 import { formatClock, getLocalDateKey } from '../../../lib/dateUtils.js'
 
-const hourHeight = 52
 const tones = ['lavender', 'sage', 'peach', 'sky']
 const weekday = new Intl.DateTimeFormat('en', { weekday: 'short' })
 const monthYear = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' })
@@ -68,6 +67,10 @@ export default function CalendarView({ schedules, tasks, selectedDate, onSelectD
   const [now, setNow] = useState(() => new Date())
   const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches)
   const scrollRef = useRef(null)
+  // Full screen uses a modal dialog, so it covers the menus on every screen.
+  const [full, setFull] = useState(false)
+  const dialogRef = useRef(null)
+  const hourHeight = full ? 76 : 64
   const todayKey = getLocalDateKey(now)
   const dayKeys = view === 'week' ? weekKeys(selectedDate) : [selectedDate]
 
@@ -98,13 +101,17 @@ export default function CalendarView({ schedules, tasks, selectedDate, onSelectD
   const endHour = Math.max(22, ...allEvents.map((item) => Math.ceil(item.end)))
   const hours = Array.from({ length: endHour - startHour }, (_, index) => startHour + index)
 
-  // Open on the first block in view so a 9 AM meeting is never hidden;
-  // with nothing planned, open near the current time or the morning.
+  // Today opens around the current time; other days on their first block,
+  // so a 9 AM meeting is never hidden.
   useEffect(() => {
-    const fallback = dayKeys.includes(todayKey) ? now.getHours() - 1 : 8
-    const focusHour = allEvents.length ? Math.floor(Math.min(...allEvents.map((item) => item.start))) : fallback
+    const firstBlock = allEvents.length ? Math.floor(Math.min(...allEvents.map((item) => item.start))) : 8
+    const focusHour = dayKeys.includes(todayKey) ? now.getHours() - 1 : firstBlock
     if (scrollRef.current) scrollRef.current.scrollTop = Math.max(0, (focusHour - startHour) * hourHeight)
-  }, [view, selectedDate])
+  }, [view, selectedDate, full])
+
+  useEffect(() => {
+    if (full && !dialogRef.current.open) dialogRef.current.showModal()
+  }, [full])
 
   const first = dateFromKey(dayKeys[0])
   const last = dateFromKey(dayKeys.at(-1))
@@ -113,7 +120,7 @@ export default function CalendarView({ schedules, tasks, selectedDate, onSelectD
     : `${shortMonth.format(first)} – ${monthYear.format(last)}`
   const nowOffset = (hoursOf(now, dateFromKey(todayKey)) - startHour) * hourHeight
 
-  return (
+  const card = (
     <Card className="calendar-card">
       <div className="calendar-toolbar">
         <h2><CalendarDays size={18} /> {title}</h2>
@@ -128,6 +135,9 @@ export default function CalendarView({ schedules, tasks, selectedDate, onSelectD
               </button>
             ))}
           </div>
+          <button aria-label={full ? 'Exit full screen' : 'Full screen'} aria-pressed={full} className="icon-button" onClick={() => setFull((value) => !value)} type="button">
+            {full ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+          </button>
         </div>
       </div>
 
@@ -169,17 +179,22 @@ export default function CalendarView({ schedules, tasks, selectedDate, onSelectD
               <strong>{day.date.getDate()}</strong>
             </button>
           ))}
-          <span className="calendar-gutter-label">Tasks</span>
-          {days.map((day) => (
-            <div className="calendar-task-lane" key={day.key}>
-              {day.dueTasks.slice(0, view === 'week' ? 2 : 6).map((task) => (
-                <span className={`calendar-task${task.completed ? ' is-done' : ''}`} key={task.id} title={`${task.title} · ${formatClock(task.due_at)}`}>
-                  <CircleCheck size={11} /> {task.title}
-                </span>
+          {/* No deadlines in view: the row would only take room from the day. */}
+          {days.some((day) => day.dueTasks.length > 0) && (
+            <>
+              <span className="calendar-gutter-label">Tasks</span>
+              {days.map((day) => (
+                <div className="calendar-task-lane" key={day.key}>
+                  {day.dueTasks.slice(0, view === 'week' ? 2 : 6).map((task) => (
+                    <span className={`calendar-task${task.completed ? ' is-done' : ''}`} key={task.id} title={`${task.title} · ${formatClock(task.due_at)}`}>
+                      <CircleCheck size={11} /> {task.title}
+                    </span>
+                  ))}
+                  {view === 'week' && day.dueTasks.length > 2 && <span className="calendar-more">+{day.dueTasks.length - 2} more</span>}
+                </div>
               ))}
-              {view === 'week' && day.dueTasks.length > 2 && <span className="calendar-more">+{day.dueTasks.length - 2} more</span>}
-            </div>
-          ))}
+            </>
+          )}
         </div>
 
         <div className="calendar-scroll" ref={scrollRef}>
@@ -205,7 +220,7 @@ export default function CalendarView({ schedules, tasks, selectedDate, onSelectD
                   const height = Math.max((end - start) * hourHeight - 3, 24)
                   return (
                     <button
-                      className={`calendar-event tone-${toneFor(event.id)}${height < 44 ? ' is-short' : ''}`}
+                      className={`calendar-event tone-${toneFor(event.id)}${height < 44 ? ' is-short' : ''}${event.kind === 'rest' ? ' is-rest' : ''}${event.done_at ? ' is-done' : ''}`}
                       key={event.id}
                       onClick={() => onOpenEvent(event)}
                       style={{
@@ -217,7 +232,7 @@ export default function CalendarView({ schedules, tasks, selectedDate, onSelectD
                       title={`${event.title} · ${formatClock(event.starts_at)} – ${formatClock(event.ends_at)}`}
                       type="button"
                     >
-                      <strong>{event.title}</strong>
+                      <strong>{event.done_at ? '✓ ' : ''}{event.title}</strong>
                       <small>{formatClock(event.starts_at)} – {formatClock(event.ends_at)}</small>
                     </button>
                   )
@@ -232,5 +247,12 @@ export default function CalendarView({ schedules, tasks, selectedDate, onSelectD
       </div>
       <p className="calendar-hint">{touch ? 'Tap' : 'Click'} an empty hour to plan something there · {touch ? 'tap' : 'click'} a block to edit it</p>
     </Card>
+  )
+
+  if (!full) return card
+  return (
+    <dialog aria-label="Calendar, full screen" className="calendar-full" onClose={() => setFull(false)} ref={dialogRef}>
+      {card}
+    </dialog>
   )
 }
