@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react'
+import { getSupabaseClient, supabaseConfigState } from '../../services/supabase/client.js'
 
 // Which parts of NEXUS the AI may read. The choice is kept on this device
-// and sent with each request; the server reads nothing else. Planner and
+// and sent with each request; the account keeps a copy for the Telegram bot
+// (syncSharedModules below), which has no device to ask. Planner and
 // Growth start shared, as the assistant always read them; other modules start
 // private until the user shares them.
 const storageKey = 'nexus-core-modules'
@@ -34,6 +36,21 @@ export function setModuleShared(id, shared) {
   cached = coreModules.map((module) => module.id).filter((item) => next.includes(item))
   localStorage.setItem(storageKey, JSON.stringify(cached))
   listeners.forEach((listener) => listener())
+  syncSharedModules().catch(() => {})
+}
+
+// The Telegram bot has no device to read the choice from, so the account
+// keeps a copy of it. This device's choice is the one copied.
+export async function syncSharedModules(user) {
+  if (supabaseConfigState !== 'configured') return
+  const client = await getSupabaseClient()
+  const account = user ?? (await client.auth.getSession()).data.session?.user
+  if (!account) return
+  const modules = readSharedModules()
+  const saved = account.user_metadata?.core_modules
+  if (Array.isArray(saved) && saved.join() === modules.join()) return
+  const { error } = await client.auth.updateUser({ data: { core_modules: modules } })
+  if (error) throw new Error(error.message)
 }
 
 function subscribe(listener) {

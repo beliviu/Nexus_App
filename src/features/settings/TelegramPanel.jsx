@@ -11,6 +11,8 @@ import {
 const examples = [
   ['makan siang 25rb', 'Saved as an expense'],
   ['besok jam 3 meeting dengan Dina', 'Saved to your schedule'],
+  ['agenda gua hari ini apa aja?', 'Answered from your own data'],
+  ['pindahin gym ke jam 5', 'Asks you to confirm first'],
   ['/agenda', 'Today’s schedule and tasks'],
   ['selesai 2', 'Ticks off task number 2'],
   ['/batal', 'Undoes the last thing it saved'],
@@ -79,7 +81,7 @@ export default function TelegramPanel() {
             ))}
           </ul>
           <p className="settings-note">
-            Reminders also arrive on Telegram. Phone reminders keep working either way. Your daily AI allowance is shared with the app.
+            The bot is NEXUS Core: it reads only the modules you share with Core in the Assistant, and the chat also shows there as “Telegram”. Reminders also arrive on Telegram. Your daily AI allowance is shared with the app.
           </p>
           <div className="capture-actions">
             <button
@@ -95,7 +97,7 @@ export default function TelegramPanel() {
       ) : (
         <>
           <p className="plan-intro">
-            Capture tasks, events and expenses from Telegram without opening NEXUS. Send a message or a voice note and it is saved.
+            Chat with NEXUS Core on Telegram: ask about your day, or send a message or voice note to save tasks, events and expenses.
           </p>
           {code ? (
             <>

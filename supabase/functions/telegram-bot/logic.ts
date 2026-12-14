@@ -14,8 +14,8 @@ export type Command =
 
 const maxDoneNumbers = 10;
 
-// Free-form messages are recorded by the AI; these few words are matched
-// exactly so they cost no AI request and never get misread as a note.
+// Free-form messages go to the AI (a question is answered, a note is recorded);
+// these few words are matched exactly so they cost no AI request.
 export function parseCommand(input: string): Command {
   const text = input.trim();
   const typed = text.toLowerCase().replace(/[.!?\s]+$/g, "").replace(/\s+/g, " ");
@@ -339,10 +339,16 @@ export function formatAgenda(
 export const helpText = [
   "NEXUS di Telegram 👋",
   "",
-  "Tulis atau kirim voice note, aku catat:",
+  "Tanya apa aja soal datamu:",
+  "• agenda gua hari ini apa?",
+  "• pengeluaran minggu ini berapa?",
+  "",
+  "Atau tulis / kirim voice note, aku catat:",
   "• makan siang 25rb",
   "• besok jam 3 meeting dengan Dina",
   "• tugas laporan deadline Jumat",
+  "",
+  "Kalau mau ubah atau hapus data, aku tanya dulu: tinggal tekan tombol Terapkan.",
   "",
   "Perintah cepat:",
   "• /agenda — jadwal dan tugas hari ini",

@@ -13,6 +13,7 @@ import { useAuth } from '../../features/auth/AuthContext.jsx'
 import { useProductivity } from '../../features/productivity/ProductivityContext.jsx'
 import { CaptureProvider } from '../../features/capture/CaptureContext.jsx'
 import CompanionProvider from '../../features/intelligence/companion/CompanionProvider.jsx'
+import { syncSharedModules } from '../../features/intelligence/coreModules.js'
 import { FocusProvider } from '../../features/focus/FocusContext.jsx'
 import { disableReminders } from '../../services/push/push.js'
 
@@ -43,6 +44,12 @@ export default function AppLayout() {
   homeRef.current = isHome
 
   useEffect(() => setDrawerOpen(false), [location.key])
+
+  // The Telegram bot answers from the modules shared on this device.
+  useEffect(() => {
+    if (accountUser) syncSharedModules(accountUser).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountUser?.id])
 
   // Picking a world from a world picker means "show me that scenery", so it
   // also removes the owner's picture (the pickers say so while one is set).

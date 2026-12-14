@@ -17,7 +17,7 @@ const sections = [
   { id: 'appearance', label: 'Appearance', short: 'Look', icon: Palette, note: 'World, theme and scenery' },
   { id: 'focus', label: 'Focus timer', short: 'Focus', icon: Timer, note: 'Lengths, sounds and alerts' },
   { id: 'reminders', label: 'Phone reminders', short: 'Reminders', icon: BellRing, note: 'Push alerts and Core insights' },
-  { id: 'telegram', label: 'Telegram', short: 'Telegram', icon: Send, note: 'Capture by chat or voice note' },
+  { id: 'telegram', label: 'Telegram', short: 'Telegram', icon: Send, note: 'Chat with NEXUS Core' },
   { id: 'account', label: 'Account', short: 'Account', icon: UserRound, note: 'Name, password and sign out' },
 ]
 
