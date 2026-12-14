@@ -4,6 +4,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { blockKeyboard } from "../_shared/blockButtons.ts";
 import { actionsFor, type ActionClaim, createActionToken, tokenLifetimeMs } from "../_shared/actionToken.ts";
+import { callModel, modelChain, timeLeft, withFallback } from "../_shared/gemini.ts";
+import { cleanModules } from "../telegram-bot/chat.ts";
+import { cleanStory, type WeekDetail, weeklyPrompt } from "./weeklyStory.ts";
 import {
   inQuietHours,
   isDueAt,
@@ -130,7 +133,7 @@ Deno.serve(async (request) => {
       const response = await fetch(`https://api.telegram.org/bot${telegramToken}/sendMessage`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: chatId, text: `${reminder.title}\n${reminder.body}`, reply_markup: telegramButtons(reminder) }),
+        body: JSON.stringify({ chat_id: chatId, text: `${reminder.title}\n${reminder.telegramBody ?? reminder.body}`, reply_markup: telegramButtons(reminder) }),
         signal: AbortSignal.timeout(10_000),
       });
       await response.body?.cancel();
@@ -219,34 +222,125 @@ Deno.serve(async (request) => {
     };
   }
 
-  // The last seven days against the seven before, for the weekly review.
+  // The last seven days against the seven before, for the weekly review:
+  // the counts for the notification, and the detail NEXUS Core writes from.
   async function loadWeek(userId: string, localDate: string) {
     const weekStart = shiftDate(localDate, -6);
-    const [tasks, habits, logs, spending] = await Promise.all([
-      client.from("tasks").select("completed_at").eq("user_id", userId).eq("completed", true)
-        .gte("completed_at", at(-14 * 24 * hour)).limit(2000),
-      client.from("habits").select("id").eq("user_id", userId).eq("archived", false).limit(100),
+    const [tasks, overdue, habits, logs, spending, blocks] = await Promise.all([
+      client.from("tasks").select("title,completed_at").eq("user_id", userId).eq("completed", true)
+        .gte("completed_at", at(-14 * 24 * hour)).order("completed_at", { ascending: false }).limit(2000),
+      client.from("tasks").select("title").eq("user_id", userId).eq("completed", false)
+        .lt("due_at", now.toISOString()).order("due_at", { ascending: false }).limit(8),
+      client.from("habits").select("id,title").eq("user_id", userId).eq("archived", false).limit(100),
       client.from("habit_logs").select("habit_id,log_date").eq("user_id", userId).eq("completed", true)
         .gte("log_date", weekStart).lte("log_date", localDate).limit(2000),
-      client.from("finance_transactions").select("amount,occurred_on").eq("user_id", userId).eq("kind", "expense")
+      client.from("finance_transactions").select("amount,occurred_on,category").eq("user_id", userId).eq("kind", "expense")
         .gte("occurred_on", shiftDate(localDate, -13)).lte("occurred_on", localDate).limit(2000),
+      client.from("schedules").select("done_at").eq("user_id", userId).eq("kind", "focus")
+        .gte("starts_at", at(-7 * 24 * hour)).lte("starts_at", now.toISOString()).limit(500),
     ]);
-    const failure = tasks.error ?? habits.error ?? logs.error ?? spending.error;
+    const failure = tasks.error ?? overdue.error ?? habits.error ?? logs.error ?? spending.error ?? blocks.error;
     if (failure) throw new Error(failure.message);
     const weekAgo = now.getTime() - 7 * 24 * hour;
-    const doneTimes = (tasks.data ?? []).map((item) => Date.parse(item.completed_at));
-    const habitIds = new Set((habits.data ?? []).map((item) => item.id));
-    const checkIns = new Set((logs.data ?? [])
+    const done = (tasks.data ?? []).filter((item) => Date.parse(item.completed_at) >= weekAgo);
+    const habitList = habits.data ?? [];
+    const habitIds = new Set(habitList.map((item) => item.id));
+    const checks = new Set((logs.data ?? [])
       .filter((item) => habitIds.has(item.habit_id))
-      .map((item) => `${item.habit_id}:${item.log_date}`)).size;
+      .map((item) => `${item.habit_id}:${item.log_date}`));
     const expenses = spending.data ?? [];
-    return {
-      tasksDone: doneTimes.filter((time) => time >= weekAgo).length,
-      tasksDoneBefore: doneTimes.filter((time) => time < weekAgo).length,
-      habitRate: habitIds.size ? Math.round((checkIns / (habitIds.size * 7)) * 100) : null,
-      spent: sum(expenses.filter((item) => item.occurred_on >= weekStart).map((item) => Number(item.amount))),
+    const thisWeek = expenses.filter((item) => item.occurred_on >= weekStart);
+    const byCategory = new Map<string, number>();
+    thisWeek.forEach((item) => byCategory.set(item.category, (byCategory.get(item.category) ?? 0) + Number(item.amount)));
+    const stats = {
+      tasksDone: done.length,
+      tasksDoneBefore: (tasks.data ?? []).length - done.length,
+      habitRate: habitIds.size ? Math.round((checks.size / (habitIds.size * 7)) * 100) : null,
+      spent: sum(thisWeek.map((item) => Number(item.amount))),
       spentBefore: sum(expenses.filter((item) => item.occurred_on < weekStart).map((item) => Number(item.amount))),
     };
+    const blockRows = blocks.data ?? [];
+    const detail: WeekDetail = {
+      tasksDone: done.map((item) => item.title),
+      tasksDoneCount: stats.tasksDone,
+      tasksDoneBefore: stats.tasksDoneBefore,
+      overdue: (overdue.data ?? []).map((item) => item.title),
+      blocks: blockRows.length ? { planned: blockRows.length, done: blockRows.filter((item) => item.done_at).length } : null,
+      habits: habitList.map((habit) => ({
+        title: habit.title,
+        days: [...checks].filter((key) => key.startsWith(`${habit.id}:`)).length,
+      })),
+      habitRate: stats.habitRate,
+      spent: stats.spent,
+      spentBefore: stats.spentBefore,
+      topCategories: [...byCategory.entries()].sort((left, right) => right[1] - left[1])
+        .map(([category, amount]) => ({ category, amount })),
+    };
+    return { stats, detail };
+  }
+
+  // NEXUS Core writes the weekly review for Telegram. It counts against the
+  // user's daily AI allowance, reads only the modules they share, and any
+  // failure leaves the plain numbers, so the review always goes out.
+  const geminiKey = Deno.env.get("GEMINI_API_KEY")?.trim();
+  const mainModel = Deno.env.get("GEMINI_MODEL")?.trim();
+  const weeklyModel = Deno.env.get("GEMINI_WEEKLY_MODEL")?.trim() || "gemini-3.8-flash";
+  const thinkingFor = (model: string) =>
+    model.startsWith("gemini-3") ? { thinkingLevel: "low" } : model.startsWith("gemini-2.5") ? { thinkingBudget: 256 } : undefined;
+
+  async function writeWeekly(userId: string, week: WeekDetail, localDate: string) {
+    if (!geminiKey) return null;
+    let modules: string[];
+    try {
+      const { data, error } = await client.auth.admin.getUserById(userId);
+      if (error) throw new Error(error.message);
+      modules = cleanModules(data.user?.user_metadata?.core_modules);
+    } catch (error) {
+      console.error("Could not read the shared modules:", error instanceof Error ? error.message : "unknown");
+      return null;
+    }
+    const prompt = weeklyPrompt(week, modules, localDate);
+    if (!prompt) return null;
+
+    const { data: reserved, error: reserveError } = await client.rpc("reserve_ai_request_for", { p_user_id: userId });
+    const reservation = Array.isArray(reserved) ? reserved[0] : reserved;
+    if (reserveError || !reservation?.allowed) return null;
+    const finish = (updates: Record<string, unknown>) =>
+      client.from("ai_usage_logs").update(updates).eq("id", reservation.request_id).eq("user_id", userId);
+
+    // Cron waits 30 seconds for this run; the review must fit inside it.
+    const deadline = Date.now() + 18_000;
+    try {
+      const result = await withFallback(modelChain(weeklyModel, mainModel), (model) => {
+        const thinkingConfig = thinkingFor(model);
+        return callModel({
+          apiKey: geminiKey,
+          model,
+          timeoutMs: timeLeft(deadline, 12_000),
+          request: {
+            systemInstruction: { parts: [{ text: prompt.system }] },
+            contents: [{ role: "user", parts: [{ text: prompt.data }] }],
+            generationConfig: { maxOutputTokens: 2048, temperature: 0.6, ...(thinkingConfig ? { thinkingConfig } : {}) },
+          },
+        });
+      });
+      const parts: Array<{ text?: string; thought?: boolean }> = result.body?.candidates?.[0]?.content?.parts ?? [];
+      const story = result.ok ? cleanStory(parts.filter((part) => !part.thought).map((part) => part.text ?? "").join("")) : null;
+      const usage = result.body?.usageMetadata;
+      await finish(story
+        ? {
+          status: "succeeded",
+          input_tokens: Number.isInteger(usage?.promptTokenCount) ? usage.promptTokenCount : 0,
+          output_tokens: Number.isInteger(usage?.candidatesTokenCount) ? usage.candidatesTokenCount : 0,
+          estimated_tokens: !usage,
+        }
+        : { status: "failed", error_code: result.ok ? "weekly_empty_response" : result.status === 429 ? "provider_quota_exceeded" : "provider_request_failed" });
+      return story;
+    } catch (error) {
+      console.error("The weekly review could not be written:", error instanceof Error ? error.message : "unknown");
+      await finish({ status: "failed", error_code: "provider_timeout_or_network_error" });
+      return null;
+    }
   }
 
   // Insights that may go out now: not sent before and within the user's
@@ -322,7 +416,8 @@ Deno.serve(async (request) => {
     }
 
     const due = selectReminders(settings, { tasks, schedules, habits, habitLogs, overdueCount, openCount } as never, now);
-    if (isWeeklyDue(settings, now)) due.push(weeklyReview(settings, await loadWeek(userId, local.date), now));
+    const week = isWeeklyDue(settings, now) ? await loadWeek(userId, local.date) : null;
+    if (week) due.push(weeklyReview(settings, week.stats, now));
     if (!inQuietHours(local.minutes, settings.quiet_start, settings.quiet_end)) {
       const money = isMoneyCheckDue(settings, now) ? await loadMoney(userId, local.date) : null;
       due.push(...await allowedInsights(userId, settings, selectInsights(settings, { schedules } as never, money, now)));
@@ -340,7 +435,10 @@ Deno.serve(async (request) => {
     }
 
     let sent = 0;
-    for (const reminder of mergeMorning(claimed)) {
+    for (const merged of mergeMorning(claimed)) {
+      // Written only once the review is claimed, so overlapping runs ask Gemini once.
+      const story = week && chatId && merged.key.startsWith("weekly:") ? await writeWeekly(userId, week.detail, local.date) : null;
+      const reminder = story ? { ...merged, telegramBody: story } : merged;
       const buttons = await buttonsFor(userId, reminder);
       const outcomes = await Promise.allSettled(subscriptions.map((item) => deliver(item, reminder, buttons)));
       const viaTelegram = chatId ? await sendTelegram(chatId, reminder) : false;

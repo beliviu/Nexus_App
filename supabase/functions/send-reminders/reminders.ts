@@ -45,6 +45,8 @@ export type Reminder = {
   block?: { id: string };
   // The day has no plan yet; Telegram offers a button that opens the planner.
   planNudge?: boolean;
+  // A longer text for Telegram than fits a notification (the weekly review).
+  telegramBody?: string;
 };
 
 const minute = 60_000;

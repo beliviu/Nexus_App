@@ -98,3 +98,11 @@ The assistant and the Telegram bot share `supabase/functions/_shared/gemini.ts`:
 - In a conversation the model can call `search_records` (`ai-assistant/lookup.ts`) to read past days, older
   months or one record, only for the modules shared with Core. A message may therefore cost up to three Gemini
   requests (six if the backup model takes over), while counting as one against the app's daily limit.
+
+## The weekly review on Telegram
+
+On the user's weekly review day and time, `send-reminders` asks Gemini to write the review in a few lines for
+Telegram (`send-reminders/weeklyStory.ts`). It uses `gemini-3.8-flash` first (the optional secret
+`GEMINI_WEEKLY_MODEL` changes it) and `GEMINI_MODEL` as the backup, sends only the modules shared with Core,
+and counts as one request against the daily limit. If anything fails, the plain numbers go out instead. Push
+notifications always carry the short numbers.
