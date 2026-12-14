@@ -88,3 +88,13 @@ The Supabase runtime provides `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE
 - The Edge Function does not retry automatically and does not make background or autonomous calls.
 
 Check `ai_usage_logs` and the Supabase Edge Function logs when diagnosing provider quota or configuration errors.
+
+## When the model fails, and looking records up
+
+The assistant and the Telegram bot share `supabase/functions/_shared/gemini.ts`:
+
+- A server error is tried once more. If the main model still cannot answer (quota, unavailable, timeout, empty
+  reply), the whole turn moves to `gemini-3.8-flash`. The optional secret `GEMINI_FALLBACK_MODEL` changes it.
+- In a conversation the model can call `search_records` (`ai-assistant/lookup.ts`) to read past days, older
+  months or one record, only for the modules shared with Core. A message may therefore cost up to three Gemini
+  requests (six if the backup model takes over), while counting as one against the app's daily limit.

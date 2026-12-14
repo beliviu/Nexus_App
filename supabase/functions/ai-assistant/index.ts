@@ -8,6 +8,7 @@ import {
 import { buildBlocks, describeBlocks } from "./blocks.ts";
 import {
   buildPersonalContext,
+  type ActionTarget,
   type ContextOptions,
   type CoreFocus,
   coreFocuses,
@@ -17,6 +18,8 @@ import {
 } from "./contextManager.ts";
 import { looksIndonesian, offersCreateTools, routeToolDeclarations } from "./router.ts";
 import { quotaErrorCode } from "../_shared/quota.ts";
+import { callModel, converse, modelChain, timeLeft, withFallback } from "../_shared/gemini.ts";
+import { lookupDeclaration, lookupInstruction, lookupName, runLookup } from "./lookup.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": Deno.env.get("APP_ORIGIN") ?? "*",
@@ -268,6 +271,8 @@ Deno.serve(async (request) => {
       new Intl.DateTimeFormat("en", { timeZone, weekday: "long" }).format(new Date())
     }).`;
     const personal = isCapture ? null : await buildPersonalContext(adminClient, user.id, message, timeZone, contextOptions);
+    // Capture only records; a conversation may also look records up.
+    const lookup = isCapture ? null : lookupDeclaration(contextOptions.modules);
     const systemInstruction = isCapture ? captureInstruction(localNow) : [
       "You are NEXUS Core, the user's calm and concise personal intelligence system inside the NEXUS productivity app.",
       "Use only the supplied personal context when referring to the user's tasks, schedule, habits, goals, money, notes, or saved memories.",
@@ -292,6 +297,7 @@ Deno.serve(async (request) => {
       "Never call show_finance_report or show_habit_report when that data is not in the context.",
       "If context is missing or uncertain, say so plainly. Keep the answer practical and under 180 words by default.",
       `${localNow} All times in the context are local.`,
+      ...(lookup ? [lookupInstruction] : []),
       `Relevant personal context: ${personal?.text ?? ""}`,
     ].join("\n");
     const contents = [
@@ -305,32 +311,45 @@ Deno.serve(async (request) => {
       ? createFunctionDeclarations
       : routeToolDeclarations(message, contextOptions);
     const isBatch = isCapture || offersCreateTools(routedDeclarations);
-    const thinkingConfig = thinkingConfigFor(geminiModel, isBatch);
     const indonesian = looksIndonesian(message);
+    const declarations = lookup ? [...routedDeclarations, lookup] : routedDeclarations;
+    const models = modelChain(geminiModel, Deno.env.get("GEMINI_FALLBACK_MODEL")?.trim());
+    const deadline = Date.now() + 90_000;
 
-    let providerResponse: Response;
+    let providerResult;
     try {
-      providerResponse = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": geminiApiKey,
+      providerResult = await withFallback(models, async (model) => {
+        const found: ActionTarget[] = [];
+        const thinkingConfig = thinkingConfigFor(model, isBatch);
+        const result = await converse({
+          contents,
+          declarations: declarations as Array<{ name: string }>,
+          lookupName,
+          lookup: async (args) => {
+            const looked = await runLookup(adminClient, user.id, args, contextOptions.modules, timeZone);
+            found.push(...looked.targets);
+            return looked.result;
           },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemInstruction }] },
-            contents,
-            ...(routedDeclarations.length ? { tools: [{ functionDeclarations: routedDeclarations }] } : {}),
-            generationConfig: {
-              maxOutputTokens: getOutputLimit(isBatch),
-              temperature: isCapture ? 0.2 : 0.4,
-              ...(thinkingConfig ? { thinkingConfig } : {}),
-            },
-          }),
-          signal: AbortSignal.timeout(isBatch ? 55_000 : 30_000),
-        },
-      );
+          call: (turns, tools, noCalls) =>
+            callModel({
+              apiKey: geminiApiKey,
+              model,
+              timeoutMs: timeLeft(deadline, isBatch ? 55_000 : 30_000),
+              request: {
+                systemInstruction: { parts: [{ text: systemInstruction }] },
+                contents: turns,
+                ...(tools.length ? { tools: [{ functionDeclarations: tools }] } : {}),
+                ...(noCalls ? { toolConfig: { functionCallingConfig: { mode: "NONE" } } } : {}),
+                generationConfig: {
+                  maxOutputTokens: getOutputLimit(isBatch),
+                  temperature: isCapture ? 0.2 : 0.4,
+                  ...(thinkingConfig ? { thinkingConfig } : {}),
+                },
+              },
+            }),
+        });
+        return { ...result, targets: found };
+      });
     } catch (fetchError) {
       console.error("Gemini fetch failed:", fetchError instanceof Error ? `${fetchError.name}: ${fetchError.message}` : "Unknown fetch error.");
       await updateUsage(adminClient, requestId, user.id, {
@@ -339,9 +358,9 @@ Deno.serve(async (request) => {
       });
       return failure("provider_unavailable", "Gemini did not answer in time. Try again, or split a large plan into smaller parts.", 504);
     }
-    const providerBody = await providerResponse.json().catch(() => null);
-    if (!providerResponse.ok) {
-      const providerStatus = providerResponse.status;
+    const providerBody = providerResult.body;
+    if (!providerResult.ok) {
+      const providerStatus = providerResult.status;
       console.error("Gemini request failed:", providerStatus, providerBody?.error?.message ?? "No error message.");
       const code = providerStatus === 429
         ? "provider_quota_exceeded"
@@ -369,7 +388,9 @@ Deno.serve(async (request) => {
       .map((part: { text?: string; thought?: boolean }) => part.thought ? "" : part.text ?? "")
       .join("")
       .trim();
-    const { actions, dropped, invalid } = parseActionsDetailed(allowedParts, personal?.actionTargets ?? [], allowedFunctions);
+    // Records found along the way can be edited too.
+    const targets = [...(personal?.actionTargets ?? []), ...providerResult.targets];
+    const { actions, dropped, invalid } = parseActionsDetailed(allowedParts, targets, allowedFunctions);
     const finishReason = typeof candidate?.finishReason === "string" ? candidate.finishReason : "";
     const blocks = isCapture ? [] : buildBlocks(allowedParts, actions, personal);
     const hasCards = blocks.some((block) => block.type !== "sources");
@@ -430,15 +451,11 @@ Deno.serve(async (request) => {
     }
     const savedAnswer = chatText.slice(0, 10000);
 
-    const usageMetadata = providerBody?.usageMetadata;
-    const inputTokens = Number.isInteger(usageMetadata?.promptTokenCount)
-      ? usageMetadata.promptTokenCount
-      : estimateTokens(systemInstruction + contents.map((item) => item.parts[0].text).join(""));
-    const outputTokens = Number.isInteger(usageMetadata?.candidatesTokenCount)
-      ? usageMetadata.candidatesTokenCount
-      : estimateTokens(savedAnswer);
-    const isEstimated = !Number.isInteger(usageMetadata?.promptTokenCount) ||
-      !Number.isInteger(usageMetadata?.candidatesTokenCount);
+    const usageMetadata = providerResult.usage;
+    const inputTokens = usageMetadata?.promptTokenCount ??
+      estimateTokens(systemInstruction + contents.map((item) => item.parts[0].text).join(""));
+    const outputTokens = usageMetadata?.candidatesTokenCount ?? estimateTokens(savedAnswer);
+    const isEstimated = !usageMetadata;
 
     if (isCapture) {
       await updateUsage(adminClient, requestId, user.id, {

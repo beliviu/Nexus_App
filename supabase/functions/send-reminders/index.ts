@@ -10,6 +10,7 @@ import {
   isMoneyCheckDue,
   isPushEndpoint,
   isWeeklyDue,
+  mergeMorning,
   localParts,
   type MoneyData,
   type Reminder,
@@ -327,14 +328,19 @@ Deno.serve(async (request) => {
       due.push(...await allowedInsights(userId, settings, selectInsights(settings, { schedules } as never, money, now)));
     }
 
-    let sent = 0;
+    // Claim first, so overlapping runs cannot send the same reminder.
+    const claimed: Reminder[] = [];
     for (const reminder of due) {
-      // Claim first, so overlapping runs cannot send the same reminder.
       const { error: claimError } = await client.from("reminder_log").insert({ user_id: userId, key: reminder.key });
       if (claimError) {
         if (claimError.code !== "23505") throw new Error(claimError.message);
         continue;
       }
+      claimed.push(reminder);
+    }
+
+    let sent = 0;
+    for (const reminder of mergeMorning(claimed)) {
       const buttons = await buttonsFor(userId, reminder);
       const outcomes = await Promise.allSettled(subscriptions.map((item) => deliver(item, reminder, buttons)));
       const viaTelegram = chatId ? await sendTelegram(chatId, reminder) : false;
@@ -342,7 +348,7 @@ Deno.serve(async (request) => {
         sent += 1;
       } else {
         // Nothing arrived anywhere, so allow the next run to try again.
-        await client.from("reminder_log").delete().eq("user_id", userId).eq("key", reminder.key);
+        await client.from("reminder_log").delete().eq("user_id", userId).in("key", reminder.keys);
       }
     }
     return sent;

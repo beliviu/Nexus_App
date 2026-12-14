@@ -65,8 +65,8 @@ export async function readActionToken(token: unknown, secret: string, now = Date
 // The buttons each kind of record gets, in the order shown.
 export function actionsFor(kind: ActionClaim["k"]) {
   return kind === "task"
-    ? [{ action: "done", title: "✅ Done" }, { action: "tomorrow", title: "⏰ Tomorrow" }]
-    : [{ action: "done", title: "✅ Done today" }];
+    ? [{ action: "done", title: "✅ Selesai" }, { action: "tomorrow", title: "⏰ Besok" }]
+    : [{ action: "done", title: "✅ Sudah" }];
 }
 
 export function isKnownAction(kind: ActionClaim["k"], action: unknown) {

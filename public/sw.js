@@ -73,7 +73,7 @@ self.addEventListener('push', (event) => {
 // notification, since there is no page open to show it.
 async function runButton(notification, action) {
   const { actionToken, actionUrl, url, tag } = notification.data ?? {}
-  let text = 'Could not do that. Tap to open NEXUS.'
+  let text = 'Belum bisa. Ketuk buat buka NEXUS.'
   try {
     const endpoint = new URL(actionUrl)
     if (endpoint.protocol !== 'https:') throw new Error('Not secure')
@@ -86,7 +86,7 @@ async function runButton(notification, action) {
     const result = await response.json().catch(() => ({}))
     text = response.ok && result.text ? result.text : result.error || text
   } catch {
-    text = 'No connection. Tap to open NEXUS.'
+    text = 'Nggak ada koneksi. Ketuk buat buka NEXUS.'
   }
   const resultTag = `${tag || 'nexus'}:result`
   await self.registration.showNotification('NEXUS', {

@@ -14,7 +14,11 @@
 // docs/TELEGRAM.md.
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { maxActions, parseActionsDetailed } from "../ai-assistant/actions.ts";
-import { buildPersonalContext } from "../ai-assistant/contextManager.ts";
+import {
+  type ActionTarget,
+  buildPersonalContext,
+  type CoreModule,
+} from "../ai-assistant/contextManager.ts";
 import {
   changedWhileMessage,
   entityTables,
@@ -60,6 +64,8 @@ import {
   splitMessage,
   webhookSecret,
 } from "./logic.ts";
+import { callModel, converse, modelChain, timeLeft, withFallback } from "../_shared/gemini.ts";
+import { lookupDeclaration, lookupInstruction, lookupName, runLookup } from "../ai-assistant/lookup.ts";
 import { blockAction, type Callback, type DayBlock, readCallback } from "./blocks.ts";
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
@@ -148,24 +154,50 @@ function thinkingConfigFor(model: string) {
 type GeminiPart = { text?: string } | { inlineData: { mimeType: string; data: string } };
 type GeminiTurn = { role: "user" | "model"; parts: GeminiPart[] };
 
-async function askGemini(env: Env, systemInstruction: string, contents: GeminiTurn[]) {
-  const thinking = thinkingConfigFor(env.geminiModel);
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(env.geminiModel)}:generateContent`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": env.geminiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemInstruction }] },
-        contents,
-        tools: [{ functionDeclarations: chatTools() }],
-        generationConfig: { maxOutputTokens: 4096, temperature: 0.3, ...(thinking ? { thinkingConfig: thinking } : {}) },
-      }),
-      signal: AbortSignal.timeout(55_000),
-    },
-  );
-  const body = await response.json().catch(() => null);
-  return { ok: response.ok, status: response.status, body };
+// One turn: the backup model steps in when the main one cannot answer, and
+// the model may look records up (only inside the shared modules) first.
+async function askGemini(
+  env: Env,
+  userId: string,
+  timeZone: string,
+  modules: CoreModule[],
+  systemInstruction: string,
+  contents: GeminiTurn[],
+) {
+  const lookup = lookupDeclaration(modules);
+  const declarations: Array<{ name: string }> = lookup ? [...chatTools(), lookup] : chatTools();
+  const models = modelChain(env.geminiModel, Deno.env.get("GEMINI_FALLBACK_MODEL")?.trim());
+  const deadline = Date.now() + 75_000;
+
+  return await withFallback(models, async (model) => {
+    const found: ActionTarget[] = [];
+    const thinking = thinkingConfigFor(model);
+    const result = await converse({
+      contents,
+      declarations,
+      lookupName,
+      lookup: async (args) => {
+        const looked = await runLookup(env.admin, userId, args, modules, timeZone);
+        found.push(...looked.targets);
+        return looked.result;
+      },
+      call: (turns, tools) =>
+        callModel({
+          apiKey: env.geminiKey,
+          model,
+          timeoutMs: timeLeft(deadline, 40_000),
+          request: {
+            systemInstruction: {
+              parts: [{ text: lookup ? `${systemInstruction}\n${lookupInstruction}` : systemInstruction }],
+            },
+            contents: turns,
+            tools: [{ functionDeclarations: tools }],
+            generationConfig: { maxOutputTokens: 4096, temperature: 0.3, ...(thinking ? { thinkingConfig: thinking } : {}) },
+          },
+        }),
+    });
+    return { ...result, targets: found };
+  });
 }
 
 // ---- The conversation -------------------------------------------------------
@@ -305,7 +337,7 @@ async function chat(env: Env, link: Link, message: Message): Promise<Reply> {
 
     let result: Awaited<ReturnType<typeof askGemini>>;
     try {
-      result = await askGemini(env, system, [...history, { role: "user", parts: userParts }]);
+      result = await askGemini(env, link.user_id, timeZone, modules, system, [...history, { role: "user", parts: userParts }]);
     } catch (error) {
       console.error("Gemini request failed:", error instanceof Error ? error.name : "unknown");
       await finish({ status: "failed", error_code: "provider_timeout_or_network_error" });
@@ -326,13 +358,15 @@ async function chat(env: Env, link: Link, message: Message): Promise<Reply> {
     let replyText = stripMarkdown(
       parts.map((part: { text?: string; thought?: boolean }) => (part.thought ? "" : part.text ?? "")).join(""),
     ).trim();
-    const { actions, dropped, invalid } = parseActionsDetailed(parts, personal.actionTargets, allowed);
-    const usage = result.body?.usageMetadata;
+    // Records found along the way can be edited too.
+    const targets = [...personal.actionTargets, ...result.targets];
+    const { actions, dropped, invalid } = parseActionsDetailed(parts, targets, allowed);
+    const usage = result.usage;
     await finish({
       status: "succeeded",
-      input_tokens: Number.isInteger(usage?.promptTokenCount) ? usage.promptTokenCount : 0,
-      output_tokens: Number.isInteger(usage?.candidatesTokenCount) ? usage.candidatesTokenCount : 0,
-      estimated_tokens: !Number.isInteger(usage?.promptTokenCount),
+      input_tokens: usage?.promptTokenCount ?? 0,
+      output_tokens: usage?.candidatesTokenCount ?? 0,
+      estimated_tokens: !usage,
     });
 
     const { creates, proposals } = splitActions(actions);

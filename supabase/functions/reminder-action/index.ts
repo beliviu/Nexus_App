@@ -34,7 +34,7 @@ Deno.serve(async (request) => {
     return json({ error: "Bad request." }, 400);
   }
   const claim = await readActionToken(body.token, secret);
-  if (!claim) return json({ error: "This button has expired. Open NEXUS instead." }, 401);
+  if (!claim) return json({ error: "Tombolnya sudah kedaluwarsa. Buka NEXUS aja." }, 401);
   if (!isKnownAction(claim.k, body.action)) return json({ error: "Unknown action." }, 400);
 
   const client = createClient(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } });
@@ -51,8 +51,8 @@ Deno.serve(async (request) => {
       console.error("Could not update a task:", error.message);
       return json({ error: "Database error." }, 500);
     }
-    if (!data?.length) return json({ ok: true, text: "That task is already done or gone." });
-    return json({ ok: true, text: body.action === "done" ? `Done: ${data[0].title}` : `Moved a day: ${data[0].title}` });
+    if (!data?.length) return json({ ok: true, text: "Tugas itu sudah selesai atau sudah dihapus." });
+    return json({ ok: true, text: body.action === "done" ? `Selesai: ${data[0].title}` : `Diundur sehari: ${data[0].title}` });
   }
 
   const { data: habit, error: habitError } = await client.from("habits").select("title,target_value")
@@ -61,7 +61,7 @@ Deno.serve(async (request) => {
     console.error("Could not read a habit:", habitError.message);
     return json({ error: "Database error." }, 500);
   }
-  if (!habit) return json({ ok: true, text: "That habit is gone." });
+  if (!habit) return json({ ok: true, text: "Habit itu sudah tidak ada." });
   const { error } = await client.from("habit_logs").upsert(
     { user_id: claim.u, habit_id: claim.i, log_date: claim.date, value: habit.target_value, completed: true },
     { onConflict: "habit_id,log_date" },
@@ -70,5 +70,5 @@ Deno.serve(async (request) => {
     console.error("Could not log a habit:", error.message);
     return json({ error: "Database error." }, 500);
   }
-  return json({ ok: true, text: `Checked in: ${habit.title}` });
+  return json({ ok: true, text: `Dicentang: ${habit.title}` });
 });

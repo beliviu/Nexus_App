@@ -1,7 +1,7 @@
 // Run with: node --test supabase/functions/send-reminders/reminders.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { selectReminders, type Settings } from "./reminders.ts";
+import { mergeMorning, selectInsights, selectReminders, type Settings, weeklyReview } from "./reminders.ts";
 
 const settings: Settings = {
   timezone: "Asia/Jakarta",
@@ -60,7 +60,7 @@ test("planned blocks ping when they start, fixed events also half an hour early"
   const soon = new Date("2026-12-14T06:45:00Z");
   assert.deepEqual(selectReminders(eventSettings, { ...empty, schedules: [running] }, soon), []);
   const [early] = selectReminders(eventSettings, { ...empty, schedules: [{ ...running, kind: "fixed" }] }, soon);
-  assert.match(early.body, /in 15 minutes/);
+  assert.equal(early.body, "Mulai jam 14.00, 15 menit lagi.");
 });
 
 test("only planned work gets buttons on its start message", () => {
@@ -85,6 +85,8 @@ test("a planned day or an empty list gets no nudge", () => {
   const planned = selectReminders(morningSettings, { ...empty, openCount: 3, schedules: [running] }, sevenAm);
   assert.equal(planned[0].planNudge, undefined);
   assert.equal(planned[0].url, "/assistant");
+  assert.equal(planned[0].title, "Selamat pagi · NEXUS Core");
+  assert.equal(planned[0].body, "1 acara dan 0 tugas jatuh tempo hari ini. Pertama: Matematika jam 14.00.");
   assert.deepEqual(selectReminders(morningSettings, { ...empty, openCount: 0 }, sevenAm), []);
 });
 
@@ -105,4 +107,51 @@ test("the recap waits for running work and is silent without a plan", () => {
   const late = { ...running, starts_at: "2026-12-14T14:00:00Z", ends_at: "2026-12-14T14:30:00Z", done_at: null, kind: "focus" };
   assert.ok(!selectReminders(quiet, { ...empty, schedules: [morningBlock, late] }, ninePm).some((item) => item.key.startsWith("recap:")));
   assert.deepEqual(selectReminders(quiet, empty, ninePm), []);
+});
+
+test("breaks are not announced", () => {
+  const rest = { ...running, kind: "rest" };
+  assert.deepEqual(selectReminders(eventSettings, { ...empty, schedules: [rest] }, justStarted), []);
+  assert.deepEqual(selectReminders(eventSettings, { ...empty, schedules: [rest] }, new Date("2026-12-14T06:45:00Z")), []);
+});
+
+test("what starts at the morning briefing joins it in one message", () => {
+  const block = { ...running, title: "English", starts_at: "2026-12-14T00:00:00Z", ends_at: "2026-12-14T02:30:00Z" };
+  const due = selectReminders({ ...morningSettings, event_enabled: true }, { ...empty, schedules: [block] }, new Date("2026-12-14T00:02:00Z"));
+  assert.equal(due.length, 2);
+  const [only, ...others] = mergeMorning(due);
+  assert.equal(others.length, 0);
+  assert.equal(only.title, "Selamat pagi · NEXUS Core");
+  assert.match(only.body, /\nSekarang: English\. Sampai 09\.30\.$/);
+  assert.deepEqual(only.block, { id: "s1" });
+  // Both are marked as sent, so the next run does not repeat the start.
+  assert.deepEqual(only.keys, ["morning:2026-12-14", `start:s1:${Date.parse(block.starts_at)}`]);
+});
+
+test("a start on its own is left as it is", () => {
+  const [alone] = mergeMorning(selectReminders(eventSettings, { ...empty, schedules: [running] }, justStarted));
+  assert.equal(alone.title, "Sekarang: Matematika");
+  assert.deepEqual(alone.keys, [alone.key]);
+});
+
+test("the rest of the messages are in Indonesian", () => {
+  const [deadline] = selectReminders(settings, { ...empty, tasks: [{ id: "t1", title: "Laporan", due_at: "2026-12-15T10:00:00Z", completed: false }] }, evening);
+  assert.equal(deadline.title, "Deadline besok");
+  const names = ["Baca", "Lari", "Jurnal", "Doa", "Stretch"].map((title) => ({ id: title, title }));
+  const [habit] = selectReminders({ ...settings, deadline_enabled: false }, { ...empty, habits: names }, new Date("2026-12-14T12:05:00Z"));
+  assert.equal(habit.title, "Habit hari ini belum beres");
+  assert.equal(habit.body, "Baca, Lari, Jurnal dan 2 lagi");
+
+  const review = weeklyReview(settings, { tasksDone: 1, tasksDoneBefore: 6, habitRate: 2, spent: 49150, spentBefore: 98300 }, evening);
+  assert.equal(review.title, "Rekap minggu ini");
+  assert.match(review.body, /^1 tugas beres \(minggu sebelumnya 6\) · habit 2% dari hari · keluar Rp\s?49\.150 \(-50%\)\.$/);
+
+  const clash = [
+    { id: "a", title: "Kelas", starts_at: "2026-12-14T12:00:00Z", ends_at: "2026-12-14T13:00:00Z" },
+    { id: "b", title: "Gym", starts_at: "2026-12-14T12:30:00Z", ends_at: "2026-12-14T13:30:00Z" },
+  ];
+  const [conflict, money] = selectInsights(settings, { schedules: clash }, { month: "2026-12", balance: -5000, spent: 0, spentSameDaysLastMonth: 0, topCategory: null }, evening);
+  assert.equal(conflict.title, "Jadwal bentrok");
+  assert.match(conflict.body, /barengan/);
+  assert.equal(money.title, "Saldo minus");
 });

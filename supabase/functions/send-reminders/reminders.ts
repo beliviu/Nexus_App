@@ -98,15 +98,11 @@ export function isDueAt(nowMinutes: number, time: string) {
 
 function listTitles(items: Array<{ title: string }>) {
   const names = items.slice(0, 3).map((item) => item.title).join(", ");
-  return items.length > 3 ? `${names} and ${items.length - 3} more` : names;
+  return items.length > 3 ? `${names} dan ${items.length - 3} lagi` : names;
 }
 
 function dotted(time: string) {
   return time.replace(":", ".");
-}
-
-function plural(count: number, word: string) {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
 export function selectReminders(settings: Settings, data: ReminderData, now: Date): Reminder[] {
@@ -121,7 +117,8 @@ export function selectReminders(settings: Settings, data: ReminderData, now: Dat
     data.schedules.forEach((event) => {
       const startsAt = new Date(event.starts_at);
       const startsIn = startsAt.getTime() - now.getTime();
-      if (event.done_at || startsIn > eventLead || startsIn <= -startGrace) return;
+      // A break needs no announcement.
+      if (event.kind === "rest" || event.done_at || startsIn > eventLead || startsIn <= -startGrace) return;
       const local = localParts(startsAt, timeZone);
       if (startsIn <= 0) {
         reminders.push({
@@ -134,12 +131,12 @@ export function selectReminders(settings: Settings, data: ReminderData, now: Dat
         return;
       }
       // Planned blocks follow one another all day; one ping each is enough.
-      if (event.kind === "focus" || event.kind === "rest") return;
+      if (event.kind === "focus") return;
       reminders.push({
         // The start time is part of the key, so a moved event reminds again.
         key: `event:${event.id}:${startsAt.getTime()}`,
         title: event.title,
-        body: `Starts at ${local.time}, in ${Math.ceil(startsIn / minute)} minutes.`,
+        body: `Mulai jam ${dotted(local.time)}, ${Math.ceil(startsIn / minute)} menit lagi.`,
         url: `/planner?date=${local.date}`,
       });
     });
@@ -165,20 +162,20 @@ export function selectReminders(settings: Settings, data: ReminderData, now: Dat
         planNudge: true,
       });
     } else if (tasks.length || events.length || overdue) {
-      const parts = [`${plural(events.length, "event")} and ${plural(tasks.length, "task")} due today`];
-      if (overdue) parts.push(`${overdue} past due`);
+      const parts = [`${events.length} acara dan ${tasks.length} tugas jatuh tempo hari ini`];
+      if (overdue) parts.push(`${overdue} sudah lewat tenggat`);
       const first = events[0]
-        ? ` First: ${events[0].title} at ${localParts(new Date(events[0].starts_at), timeZone).time}.`
+        ? ` Pertama: ${events[0].title} jam ${dotted(localParts(new Date(events[0].starts_at), timeZone).time)}.`
         : tasks.length
-        ? ` Due: ${listTitles(tasks)}.`
+        ? ` Jatuh tempo: ${listTitles(tasks)}.`
         : "";
       const clash = overlappingPairs(events)[0];
       const warning = clash
-        ? ` Heads-up: ${clash[0].title} and ${clash[1].title} overlap at ${localParts(new Date(clash[1].starts_at), timeZone).time}.`
+        ? ` Awas, ${clash[0].title} dan ${clash[1].title} bentrok jam ${dotted(localParts(new Date(clash[1].starts_at), timeZone).time)}.`
         : "";
       reminders.push({
         key: `morning:${today.date}`,
-        title: "Good morning · NEXUS Core",
+        title: "Selamat pagi · NEXUS Core",
         body: `${parts.join(", ")}.${first}${warning}`,
         url: "/assistant",
       });
@@ -212,7 +209,7 @@ export function selectReminders(settings: Settings, data: ReminderData, now: Dat
     if (tasks.length) {
       reminders.push({
         key: `deadline:${tomorrow}`,
-        title: "Due tomorrow",
+        title: "Deadline besok",
         body: listTitles(tasks),
         url: `/planner?date=${tomorrow}`,
         // Buttons only when there is one task, so they cannot be ambiguous.
@@ -231,7 +228,7 @@ export function selectReminders(settings: Settings, data: ReminderData, now: Dat
     if (remaining.length) {
       reminders.push({
         key: `habit:${today.date}`,
-        title: "Still time for your habits",
+        title: "Habit hari ini belum beres",
         body: listTitles(remaining),
         url: "/growth",
         ...(remaining.length === 1 ? { act: { kind: "habit" as const, id: remaining[0].id, date: today.date } } : {}),
@@ -240,6 +237,25 @@ export function selectReminders(settings: Settings, data: ReminderData, now: Dat
   }
 
   return reminders;
+}
+
+// The briefing and whatever starts at the same moment arrive as one message.
+// `keys` lists everything a message covers, so none of it is sent again.
+export function mergeMorning(reminders: Reminder[]): Array<Reminder & { keys: string[] }> {
+  const morning = reminders.find((item) => item.key.startsWith("morning:"));
+  const starts = morning ? reminders.filter((item) => item.key.startsWith("start:")) : [];
+  return reminders
+    .filter((item) => !starts.includes(item))
+    .map((item) => {
+      if (item !== morning || !starts.length) return { ...item, keys: [item.key] };
+      const block = starts.find((start) => start.block)?.block;
+      return {
+        ...item,
+        body: [item.body, ...starts.map((start) => `${start.title}. ${start.body}`)].join("\n"),
+        ...(block ? { block } : {}),
+        keys: [item.key, ...starts.map((start) => start.key)],
+      };
+    });
 }
 
 // Subscriptions come from the browser, so only known push services are called.
@@ -328,8 +344,8 @@ export function selectInsights(
       insights.push({
         // Moving either event changes the key, so a new clash alerts again.
         key: `insight:conflict:${first.id}:${second.id}:${Date.parse(first.starts_at)}:${Date.parse(second.starts_at)}`,
-        title: "Schedule conflict",
-        body: `${first.title} (${range(first)}) and ${second.title} (${range(second)}) overlap. Open Planner to move one.`,
+        title: "Jadwal bentrok",
+        body: `${first.title} (${range(first)}) dan ${second.title} (${range(second)}) barengan. Buka Planner buat geser salah satu.`,
         url: `/planner?date=${day}`,
       });
     });
@@ -339,8 +355,8 @@ export function selectInsights(
     if (money.balance < 0) {
       insights.push({
         key: `insight:money-negative:${money.month}`,
-        title: "Balance below zero",
-        body: `You are ${rupiah.format(-money.balance)} short this month, counting what carried over.`,
+        title: "Saldo minus",
+        body: `Bulan ini kurang ${rupiah.format(-money.balance)}, sudah dihitung sisa bulan lalu.`,
         url: "/finance",
       });
     } else if (money.spentSameDaysLastMonth > 0 && money.spent >= money.spentSameDaysLastMonth * 1.2) {
@@ -349,9 +365,9 @@ export function selectInsights(
       const week = Math.floor((Number(localParts(now, timeZone).date.slice(8)) - 1) / 7);
       insights.push({
         key: `insight:money-up:${money.month}:w${week}`,
-        title: `Spending up ${change}%`,
-        body: `${rupiah.format(money.spent)} so far this month, against ${rupiah.format(money.spentSameDaysLastMonth)} by this day last month${
-          money.topCategory ? `, mostly ${money.topCategory}` : ""
+        title: `Pengeluaran naik ${change}%`,
+        body: `${rupiah.format(money.spent)} bulan ini, dibanding ${rupiah.format(money.spentSameDaysLastMonth)} di tanggal yang sama bulan lalu${
+          money.topCategory ? `, paling banyak ${money.topCategory}` : ""
         }.`,
         url: "/finance",
       });
@@ -379,15 +395,15 @@ export function isWeeklyDue(settings: Settings, now: Date) {
 
 export function weeklyReview(settings: Settings, data: WeeklyData, now: Date): Reminder {
   const today = localParts(now, safeTimeZone(settings.timezone)).date;
-  const parts = [`${plural(data.tasksDone, "task")} done (${data.tasksDoneBefore} the week before)`];
-  if (data.habitRate !== null) parts.push(`habits ${data.habitRate}% of days`);
+  const parts = [`${data.tasksDone} tugas beres (minggu sebelumnya ${data.tasksDoneBefore})`];
+  if (data.habitRate !== null) parts.push(`habit ${data.habitRate}% dari hari`);
   if (data.spent || data.spentBefore) {
     const change = data.spentBefore ? Math.round(((data.spent - data.spentBefore) / data.spentBefore) * 100) : null;
-    parts.push(`spent ${rupiah.format(data.spent)}${change === null ? "" : ` (${change > 0 ? "+" : ""}${change}%)`}`);
+    parts.push(`keluar ${rupiah.format(data.spent)}${change === null ? "" : ` (${change > 0 ? "+" : ""}${change}%)`}`);
   }
   return {
     key: `weekly:${today}`,
-    title: "Your week in NEXUS",
+    title: "Rekap minggu ini",
     body: `${parts.join(" · ")}.`,
     url: "/analytics",
   };
