@@ -1,6 +1,7 @@
 // The data behind the galaxy view: every note, task, habit, goal and study
 // concept becomes a star, grouped into clusters on a ring around the core.
 // Pure and deterministic, so the same input always draws the same sky.
+import { headingsOf } from './galaxyInsights.js'
 import { noteConnections, plainText } from '../links.js'
 
 const DAY = 86400000
@@ -103,6 +104,8 @@ function makeStar(type, item, details) {
     dim: details.dim,
     mark: details.mark ?? null,
     url: details.url,
+    moons: details.moons ?? [],
+    changedAt: timeOf(item.updated_at) ?? timeOf(item.completed_at) ?? timeOf(item.created_at),
     searchText: `${title} ${body}`.toLowerCase(),
     meta: details.meta,
   }
@@ -123,6 +126,7 @@ function collectItems(input, now) {
     mark: note.mark === 'circle' ? 'urgent' : note.mark === 'cross' ? 'ruled-out' : null,
     url: `/knowledge?note=${note.id}`,
     body: plainText(note.content),
+    moons: headingsOf(note.content),
     meta: { kind: note.kind, pinned: Boolean(note.pinned), preview: firstLine(note.content), updatedAt: note.updated_at ?? null },
   })))
 

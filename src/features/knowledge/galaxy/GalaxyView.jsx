@@ -1,17 +1,18 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowUpRight, Link2, Maximize2, Plus, RotateCcw, Search, X } from 'lucide-react'
+import { ArrowUpRight, Link2, Maximize2, Orbit, Plus, RotateCcw, Search, X } from 'lucide-react'
 import useMediaQuery from '../../../hooks/useMediaQuery.js'
 import { hasWebGL } from '../../study/library/LibraryStates.jsx'
 import { useReducedMotion } from '../../study/library/libraryTheme.js'
 import { boardKinds, kindOf } from '../noteKinds.js'
+import { activityPeak, freshKeys, galaxyStats, moonOrbit, moonPoint, pushRecent, sinceOf } from './galaxyInsights.js'
 import { buildGalaxy, neighbours, searchStars } from './galaxyModel.js'
 import useStudyGalaxy from './useStudyGalaxy.js'
 
 // The second brain as a galaxy: every note, Study concept, task, habit and
 // goal is a star, gathered by kind around the NEXUS core, with lines where
 // things are linked. Drag to turn, pinch to zoom, tap a group to fly there,
-// tap a star to read it.
+// tap a star to read it, tap the core (or the brain button) for the figures.
 
 const loadCanvas = () => import('./GalaxyCanvas.jsx')
 
@@ -37,6 +38,44 @@ function ago(value) {
 function day(value) {
   const date = value ? new Date(value) : null
   return date && !Number.isNaN(date.getTime()) ? dayFormat.format(date) : null
+}
+
+const visitKey = 'nexus-galaxy-last-visit'
+const recentKey = 'nexus-galaxy-recent'
+
+// Storage can be off or full (private browsing); the galaxy works without it,
+// it just forgets between visits.
+function readStored(key) {
+  try {
+    return window.localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function writeStored(key, value) {
+  try {
+    window.localStorage.setItem(key, value)
+  } catch {
+    // Not kept; nothing else depends on it.
+  }
+}
+
+function readRecent() {
+  try {
+    const list = JSON.parse(readStored(recentKey))
+    return Array.isArray(list) ? list.filter((key) => typeof key === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+// Read once per page load, not per mount: opening a note and coming back is
+// still the same visit, so its new stars stay gold.
+let visitSince = null
+function lastVisit() {
+  visitSince ??= sinceOf(readStored(visitKey))
+  return visitSince
 }
 
 const words = (value) => String(value ?? '').replace(/_/g, ' ').replace(/^./, (letter) => letter.toUpperCase())
@@ -100,7 +139,7 @@ function Labels({ anchors, elements }) {
   )
 }
 
-function labelAnchors(galaxy, { focusId, selectedKey, hoveredKey, matchKeys, neighbourKeys }) {
+function labelAnchors(galaxy, { focusId, selectedKey, hoveredKey, matchKeys, neighbourKeys, moonNames }) {
   // The core is named only in the overview; from inside a group it would float in empty sky.
   const anchors = focusId || selectedKey ? [] : [{ id: 'core', position: [0, -11, 0], className: 'is-core', content: 'NEXUS' }]
   galaxy.clusters.forEach((cluster) => {
@@ -140,10 +179,24 @@ function labelAnchors(galaxy, { focusId, selectedKey, hoveredKey, matchKeys, nei
       content: <span>{star.title}</span>,
     })
   })
+  // The chosen star's headings, named where its moons are. The canvas moves
+  // these positions along with the moons, frame by frame.
+  const chosen = selectedKey ? galaxy.stars.find((star) => star.key === selectedKey) : null
+  chosen?.moons?.slice(0, moonNames).forEach((title, index) => {
+    const orbit = moonOrbit(chosen, index)
+    anchors.push({
+      priority: 1,
+      id: `moon:${chosen.key}:${index}`,
+      position: moonPoint(chosen.position, orbit, 0),
+      moon: { center: chosen.position, orbit },
+      className: 'is-moon',
+      content: <span>{title}</span>,
+    })
+  })
   return anchors
 }
 
-function StarCard({ star, galaxy, linked, onSelect, onClose, onOpen, cardRef }) {
+function StarCard({ star, galaxy, linked, fresh, onSelect, onClose, onOpen, cardRef }) {
   const cluster = galaxy.clusters.find((item) => item.id === star.cluster)
   const preview = star.meta?.preview
   return (
@@ -157,7 +210,16 @@ function StarCard({ star, galaxy, linked, onSelect, onClose, onOpen, cardRef }) 
       </header>
       <h3>{star.title}</h3>
       {details(star) && <p className="galaxy-card-meta">{details(star)}</p>}
+      {fresh && <p className="galaxy-new"><i aria-hidden="true" />New since your last visit</p>}
       {preview && <p className="galaxy-card-preview">{preview}</p>}
+      {star.moons?.length > 0 && (
+        <div className="galaxy-card-moons">
+          <span><Orbit size={13} /> Headings</span>
+          <ul>
+            {star.moons.map((title) => <li key={title}>{title}</li>)}
+          </ul>
+        </div>
+      )}
       {linked.length > 0 && (
         <div className="galaxy-card-links">
           <span><Link2 size={13} /> Linked</span>
@@ -173,6 +235,96 @@ function StarCard({ star, galaxy, linked, onSelect, onClose, onOpen, cardRef }) 
       <button className="galaxy-open" onClick={() => onOpen(star)} type="button">
         {openLabels[star.type] ?? 'Open'} <ArrowUpRight size={15} />
       </button>
+    </section>
+  )
+}
+
+function plural(count, one, many) {
+  return `${count} ${count === 1 ? one : many}`
+}
+
+function ActivityChart({ activity }) {
+  const { total, peak } = activityPeak(activity)
+  const most = Math.max(1, ...activity.map((day) => day.count))
+  const summary = total
+    ? `Activity in the last 30 days: ${plural(total, 'item', 'items')} last changed, the most on ${dayFormat.format(peak.date)} (${peak.count}).`
+    : 'No activity in the last 30 days.'
+  return (
+    <figure className="galaxy-activity">
+      <figcaption>Last 30 days</figcaption>
+      <div aria-label={summary} className="galaxy-bars" role="img">
+        {activity.map((day, index) => (
+          <span
+            className={`${day.count ? '' : 'is-empty'}${index === activity.length - 1 ? ' is-today' : ''}`}
+            key={day.date.getTime()}
+            style={{ '--fill': `${(day.count / most) * 100}%` }}
+            title={`${dayFormat.format(day.date)}: ${day.count}`}
+          />
+        ))}
+      </div>
+      <div aria-hidden="true" className="galaxy-bars-axis">
+        <span>{dayFormat.format(activity[0].date)}</span>
+        <span>Today</span>
+      </div>
+      <p className="galaxy-panel-note">Each item counts once, on the day it last changed.</p>
+    </figure>
+  )
+}
+
+function StarList({ title, stars, onSelect, note }) {
+  if (!stars.length) return null
+  return (
+    <section className="galaxy-panel-list">
+      <h3>{title}</h3>
+      <ul>
+        {stars.map((star) => (
+          <li key={star.key}>
+            <button onClick={() => onSelect(star.key)} type="button">
+              <i style={{ background: star.color }} />
+              <span>{star.title}</span>
+              {note && <small>{note(star)}</small>}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+// The core's dashboard: what the second brain holds and how it has grown.
+// A bottom sheet on phones, a side panel on wider screens.
+function BrainPanel({ galaxy, stats, freshCount, recent, onFly, onSelect, onClose, panelRef, headingRef }) {
+  return (
+    <section aria-labelledby="galaxy-brain-title" className="galaxy-card galaxy-brain" ref={panelRef}>
+      <header className="galaxy-card-head">
+        <h2 id="galaxy-brain-title" ref={headingRef} tabIndex={-1}>Your brain</h2>
+        <button aria-label="Close" className="galaxy-icon" onClick={onClose} type="button"><X size={16} /></button>
+      </header>
+      <dl className="galaxy-figures">
+        <div><dt>Stars</dt><dd>{stats.total}</dd></div>
+        <div><dt>Links</dt><dd>{stats.links}</dd></div>
+        <div><dt>Changed this week</dt><dd>{stats.week}</dd></div>
+      </dl>
+      {freshCount > 0 && <p className="galaxy-new"><i aria-hidden="true" />{plural(freshCount, 'star', 'stars')} new since your last visit</p>}
+      <ActivityChart activity={stats.activity} />
+      {galaxy.clusters.length > 0 && (
+        <section className="galaxy-panel-list">
+          <h3>Groups</h3>
+          <ul className="is-groups">
+            {galaxy.clusters.map((cluster) => (
+              <li key={cluster.id}>
+                <button onClick={() => onFly(cluster.id)} type="button">
+                  <i style={{ background: cluster.color }} />
+                  <span>{cluster.label}</span>
+                  <small>{cluster.count}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <StarList note={(star) => plural(star.links, 'link', 'links')} onSelect={onSelect} stars={stats.connected} title="Most connected" />
+      <StarList onSelect={onSelect} stars={recent} title="Recently opened" />
     </section>
   )
 }
@@ -225,9 +377,15 @@ export default function GalaxyView({ notes, tasks, habits, goals, onNewNote }) {
   const [query, setQuery] = useState('')
   const [token, setToken] = useState(0)
   const [hint, setHint] = useState(true)
+  const [dashboard, setDashboard] = useState(false)
+  const [recentKeys, setRecentKeys] = useState(readRecent)
+  // Stars changed since the person was last here burn gold.
+  const [since] = useState(lastVisit)
   const [cardSize, setCardSize] = useState({ width: 0, height: 0 })
   const cardRef = useRef(null)
   const searchRef = useRef(null)
+  const brainButtonRef = useRef(null)
+  const brainHeadingRef = useRef(null)
   const elements = useRef(new Map()).current
 
   const galaxy = useMemo(() => buildGalaxy({
@@ -242,6 +400,11 @@ export default function GalaxyView({ notes, tasks, habits, goals, onNewNote }) {
   const byKey = useMemo(() => new Map(galaxy.stars.map((star) => [star.key, star])), [galaxy])
 
   const selected = selectedKey ? byKey.get(selectedKey) ?? null : null
+  const panel = selected ? 'star' : dashboard ? 'brain' : null
+  const panelOpen = Boolean(panel)
+  const fresh = useMemo(() => freshKeys(galaxy.stars, since), [galaxy.stars, since])
+  const stats = useMemo(() => (dashboard ? galaxyStats(galaxy) : null), [dashboard, galaxy])
+  const recent = useMemo(() => recentKeys.map((key) => byKey.get(key)).filter(Boolean), [byKey, recentKeys])
   const focusCluster = focusId ? galaxy.clusters.find((cluster) => cluster.id === focusId) ?? null : null
 
   // Something deleted elsewhere leaves nothing behind to point at.
@@ -250,22 +413,45 @@ export default function GalaxyView({ notes, tasks, habits, goals, onNewNote }) {
     if (focusId && !focusCluster) setFocusId(null)
   }, [byKey, focusCluster, focusId, selectedKey])
 
-  // Escape closes the card, as it closes menus elsewhere in the app.
   useEffect(() => {
-    if (!selectedKey) return undefined
+    writeStored(visitKey, String(Date.now()))
+  }, [])
+
+  useEffect(() => {
+    writeStored(recentKey, JSON.stringify(recentKeys))
+  }, [recentKeys])
+
+  // Closing the dashboard hands keyboard focus back to the button that opens
+  // it, instead of dropping it on the page.
+  const closeDashboard = useCallback(() => {
+    const panel = brainHeadingRef.current?.closest('section')
+    if (panel?.contains(document.activeElement)) brainButtonRef.current?.focus()
+    setDashboard(false)
+  }, [])
+
+  // Escape closes the card or the dashboard, as it closes menus elsewhere in the app.
+  useEffect(() => {
+    if (!selectedKey && !dashboard) return undefined
     const close = (event) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) setSelectedKey(null)
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (dashboard) closeDashboard()
+      else setSelectedKey(null)
     }
     window.addEventListener('keydown', close)
     return () => window.removeEventListener('keydown', close)
-  }, [selectedKey])
+  }, [closeDashboard, dashboard, selectedKey])
+
+  // A screen reader lands on the dashboard's title as soon as it opens.
+  useEffect(() => {
+    if (dashboard) brainHeadingRef.current?.focus({ preventScroll: true })
+  }, [dashboard])
 
   useEffect(() => {
     const timer = window.setTimeout(() => setHint(false), 9000)
     return () => window.clearTimeout(timer)
   }, [])
 
-  // The card covers part of the sky; the camera centres on what is left.
+  // The card or the dashboard covers part of the sky; the camera centres on what is left.
   useEffect(() => {
     const element = cardRef.current
     if (!element) {
@@ -277,10 +463,10 @@ export default function GalaxyView({ notes, tasks, habits, goals, onNewNote }) {
     })
     observer.observe(element)
     return () => observer.disconnect()
-  }, [selected])
-  const insets = useMemo(() => (selected
+  }, [panel])
+  const insets = useMemo(() => (panelOpen
     ? phone ? { bottom: cardSize.height + 24, right: 0 } : { bottom: 0, right: cardSize.width + 28 }
-    : { bottom: 56, right: 0 }), [cardSize, phone, selected])
+    : { bottom: 56, right: 0 }), [cardSize, panelOpen, phone])
 
   const matches = useMemo(() => (query.trim() ? searchStars(galaxy.stars, query, Infinity) : null), [galaxy.stars, query])
   const matchKeys = useMemo(() => (matches ? new Set(matches.map((star) => star.key)) : null), [matches])
@@ -295,18 +481,21 @@ export default function GalaxyView({ notes, tasks, habits, goals, onNewNote }) {
   }, [focusCluster, galaxy.radius, selected])
 
   const anchors = useMemo(
-    () => labelAnchors(galaxy, { focusId, selectedKey, hoveredKey, matchKeys, neighbourKeys }),
-    [focusId, galaxy, hoveredKey, matchKeys, neighbourKeys, selectedKey],
+    // A phone names fewer moons; the card lists them all.
+    () => labelAnchors(galaxy, { focusId, selectedKey, hoveredKey, matchKeys, neighbourKeys, moonNames: phone ? 3 : 6 }),
+    [focusId, galaxy, hoveredKey, matchKeys, neighbourKeys, phone, selectedKey],
   )
 
   const select = useCallback((key) => {
     setHint(false)
+    setDashboard(false)
     if (!key) {
       setSelectedKey(null)
       return
     }
     const star = byKey.get(key)
     if (!star) return
+    setRecentKeys((keys) => pushRecent(keys, key))
     setSelectedKey(key)
     setFocusId(star.cluster)
     setToken((value) => value + 1)
@@ -314,9 +503,19 @@ export default function GalaxyView({ notes, tasks, habits, goals, onNewNote }) {
 
   const fly = useCallback((clusterId) => {
     setHint(false)
+    setDashboard(false)
     setSelectedKey(null)
     setFocusId(clusterId)
     setToken((value) => value + 1)
+  }, [])
+
+  // The core opens the dashboard and brings the whole galaxy back into view.
+  const openDashboard = useCallback(() => {
+    setHint(false)
+    setSelectedKey(null)
+    setFocusId(null)
+    setToken((value) => value + 1)
+    setDashboard(true)
   }, [])
 
   function open(star) {
@@ -359,6 +558,7 @@ export default function GalaxyView({ notes, tasks, habits, goals, onNewNote }) {
               byKey={byKey}
               elements={elements}
               focus={focus}
+              fresh={fresh}
               galaxy={galaxy}
               insets={insets}
               label={label}
@@ -366,6 +566,7 @@ export default function GalaxyView({ notes, tasks, habits, goals, onNewNote }) {
               onLost={() => setLost(true)}
               onPick={select}
               onPickCluster={fly}
+              onPickCore={openDashboard}
               reducedMotion={reducedMotion}
               target={target}
               token={token}
@@ -379,7 +580,7 @@ export default function GalaxyView({ notes, tasks, habits, goals, onNewNote }) {
   const drawn = study.ready && webgl && !lost
 
   return (
-    <div className={`galaxy${selected ? ' has-card' : ''}`}>
+    <div className={`galaxy${panelOpen ? ' has-card' : ''}`}>
       {stage}
 
       {drawn && (
@@ -412,13 +613,27 @@ export default function GalaxyView({ notes, tasks, habits, goals, onNewNote }) {
               </ul>
             )}
           </div>
-          {(focusId || selected) ? (
-            <button aria-label="Show the whole galaxy" className="galaxy-icon is-glass" onClick={() => fly(null)} title="Whole galaxy" type="button">
-              <Maximize2 size={16} />
-            </button>
-          ) : (
-            !phone && <span className="galaxy-stats">{galaxy.stars.length} stars · {galaxy.links.length} links</span>
-          )}
+          <div className="galaxy-tools">
+            {(focusId || selected) && (
+              <button aria-label="Show the whole galaxy" className="galaxy-icon is-glass" onClick={() => fly(null)} title="Whole galaxy" type="button">
+                <Maximize2 size={16} />
+              </button>
+            )}
+            {!empty && (
+              <button
+                aria-expanded={dashboard}
+                aria-label={phone ? 'Your brain' : undefined}
+                className="galaxy-brain-button"
+                onClick={() => (dashboard ? closeDashboard() : openDashboard())}
+                ref={brainButtonRef}
+                title="Your brain: figures, activity, recent stars"
+                type="button"
+              >
+                <Orbit size={16} />
+                {!phone && <span>Your brain</span>}
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -433,6 +648,7 @@ export default function GalaxyView({ notes, tasks, habits, goals, onNewNote }) {
       {drawn && selected && (
         <StarCard
           cardRef={cardRef}
+          fresh={fresh.has(selected.key)}
           galaxy={galaxy}
           linked={linked}
           onClose={() => select(null)}
@@ -442,7 +658,21 @@ export default function GalaxyView({ notes, tasks, habits, goals, onNewNote }) {
         />
       )}
 
-      {drawn && !selected && !empty && (
+      {drawn && dashboard && !selected && stats && (
+        <BrainPanel
+          freshCount={fresh.size}
+          galaxy={galaxy}
+          headingRef={brainHeadingRef}
+          onClose={closeDashboard}
+          onFly={fly}
+          onSelect={select}
+          panelRef={cardRef}
+          recent={recent}
+          stats={stats}
+        />
+      )}
+
+      {drawn && !panelOpen && !empty && (
         <div className="galaxy-bottom">
           {hint && <p className="galaxy-hint">{phone ? 'Drag to turn · pinch to zoom · tap a star' : 'Drag to turn · scroll to zoom · click a star'}</p>}
           <nav aria-label="Groups" className="galaxy-clusters">

@@ -92,6 +92,17 @@
 .galaxy-label.is-star { padding: 2px 8px; border-color: transparent; background: rgb(6 10 24 / 40%); font-weight: 600; }
 .galaxy-label.is-selected { border-color: rgb(255 255 255 / 45%); background: rgb(14 20 44 / 80%); color: #fff; }
 
+.galaxy-label.is-moon {
+  max-width: 150px;
+  margin-top: -6px;
+  padding: 1px 7px;
+  border-color: transparent;
+  background: rgb(6 10 24 / 46%);
+  color: #c9d5f5;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
 .galaxy-label.is-core {
   padding: 2px 10px;
   border-color: transparent;
@@ -119,7 +130,33 @@
 
 .galaxy-top > * { pointer-events: auto; }
 
-.galaxy-search-wrap { position: relative; width: min(340px, 100%); }
+.galaxy-search-wrap { position: relative; width: min(340px, 100%); min-width: 0; }
+
+.galaxy-tools { display: flex; flex-shrink: 0; gap: 8px; }
+
+/* The keyboard's way to the core's dashboard; the canvas itself is a picture. */
+.galaxy-brain-button {
+  display: inline-flex;
+  height: 42px;
+  min-width: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: var(--glass);
+  color: var(--sky-text-2);
+  font: 650 13px var(--font);
+  backdrop-filter: blur(14px);
+}
+
+.galaxy-brain-button:hover { color: var(--sky-text); }
+.galaxy-brain-button[aria-expanded="true"] { border-color: rgb(210 222 255 / 42%); background: rgb(30 42 86 / 78%); color: #fff; }
+
+@media (max-width: 860px) {
+  .galaxy-brain-button { padding: 0; }
+}
 
 .galaxy-search {
   display: flex;
@@ -168,14 +205,6 @@
   border: 1px solid var(--glass-line);
   background: var(--glass);
   backdrop-filter: blur(14px);
-}
-
-.galaxy-stats {
-  padding: 11px 4px;
-  color: var(--sky-text-3);
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: .02em;
 }
 
 .galaxy-results {
@@ -404,6 +433,116 @@
 
 .galaxy-open:hover { filter: brightness(1.05); }
 
+/* New since the last visit: the star burns gold, and the words say so. */
+.galaxy-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #f2d29a;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.galaxy .galaxy-new i { background: #ffc76b; box-shadow: 0 0 10px rgb(255 199 107 / 80%); }
+
+.galaxy-card-moons { display: grid; gap: 7px; }
+
+.galaxy-card-moons > span,
+.galaxy-card .galaxy-panel-list h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--sky-text-3);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .03em;
+}
+
+.galaxy-card-moons ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+
+.galaxy-card-moons li {
+  max-width: 100%;
+  padding: 4px 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(160 185 255 / 8%);
+  color: var(--sky-text-2);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- The core's dashboard ---------- */
+
+.galaxy-brain { gap: 14px; }
+
+/* Ends above the app's floating NEXUS Core button, which sits over this corner. */
+@media (min-width: 861px) {
+  .galaxy-brain { width: 340px; max-height: calc(100% - 140px); }
+}
+
+.galaxy-brain h2 { margin: 0; color: #fff; font-size: 18px; font-weight: 750; outline: 0; }
+
+.galaxy-figures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+
+.galaxy-figures > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgb(160 185 255 / 6%);
+}
+
+.galaxy-figures dd { margin: 0; color: #fff; font-size: 22px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.galaxy-figures dt { color: var(--sky-text-3); font-size: 11.5px; font-weight: 650; line-height: 1.25; }
+
+.galaxy-activity { display: grid; gap: 6px; margin: 0; }
+.galaxy-activity figcaption { color: var(--sky-text-3); font-size: 12px; font-weight: 700; letter-spacing: .03em; }
+
+.galaxy-bars { display: flex; height: 64px; align-items: flex-end; gap: 2px; }
+
+.galaxy-bars > span {
+  height: max(3px, var(--fill));
+  flex: 1;
+  border-radius: 2px 2px 0 0;
+  background: rgb(132 162 255 / 72%);
+}
+
+.galaxy-bars > span.is-empty { height: 2px; background: rgb(150 170 230 / 18%); }
+.galaxy-bars > span.is-today { background: #d6e2ff; }
+
+.galaxy-bars-axis { display: flex; justify-content: space-between; color: var(--sky-text-3); font-size: 11px; font-weight: 600; }
+.galaxy-panel-note { margin: 0; color: var(--sky-text-3); font-size: 11.5px; line-height: 1.4; }
+
+.galaxy-panel-list { display: grid; gap: 4px; }
+.galaxy-panel-list ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.galaxy-panel-list ul.is-groups { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+
+.galaxy-panel-list button {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--sky-text);
+  font-size: 13.5px;
+  text-align: left;
+}
+
+.galaxy-panel-list button:hover,
+.galaxy-panel-list button:focus-visible { background: rgb(255 255 255 / 7%); }
+
+.galaxy-panel-list button > span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.galaxy-panel-list button > small { color: var(--sky-text-3); font-size: 12px; font-weight: 650; }
+
 /* ---------- Empty sky, and the list without 3D ---------- */
 
 .galaxy-empty {
@@ -544,6 +683,9 @@
   .galaxy-card-links > div { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .galaxy-card-links > div::-webkit-scrollbar { display: none; }
   .galaxy-card-links button { flex-shrink: 0; max-width: 70%; }
+
+  .galaxy-brain { max-height: 62%; gap: 12px; padding-bottom: 16px; }
+  .galaxy-figures dd { font-size: 20px; }
 
   .galaxy-open {
     position: sticky;

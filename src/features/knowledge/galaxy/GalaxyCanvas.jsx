@@ -4,7 +4,11 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, Float32BufferAttribu
 import { LabelProjector } from '../../study/library/SceneLabels.jsx'
 import GalaxyRig from './GalaxyRig.jsx'
 import {
+  beadFragment,
+  beadVertex,
   cloudTexture,
+  cometFragment,
+  cometVertex,
   diskFragment,
   diskVertex,
   dustFragment,
@@ -13,20 +17,24 @@ import {
   glowTexture,
   haloFragment,
   haloVertex,
+  moonFragment,
+  moonVertex,
   rgbOf,
   ringTexture,
   starFragment,
   starVertex,
 } from './galaxyArt.js'
+import { cometOrbits, moonOrbit, moonPoint } from './galaxyInsights.js'
 import { dustField, viewFor } from './galaxyModel.js'
 
 // The 3D part of the second brain. Loaded on its own (React.lazy), so three.js
 // is fetched only when someone opens Knowledge.
 //
-// Kept light for phones: one draw for all stars, one for all links, one for
-// the dust, painted textures only, no post-processing. Frames are drawn on
-// demand, paced at 30 a second on touch screens, and not at all while the
-// galaxy is still and the person prefers reduced motion.
+// Kept light for phones: one draw for all stars, one for all links, one each
+// for the beads, moons, comets and dust, painted textures only, no
+// post-processing. Frames are drawn on demand, paced at 30 a second on touch
+// screens, and not at all while the galaxy is still and the person prefers
+// reduced motion: then beads and comets are gone and moons stand still.
 
 const horizon = 1.7
 const diskInner = 2.1
@@ -264,7 +272,7 @@ function emphasisOf(star, { selectedKey, neighbourKeys, matchKeys, hoveredKey })
   return star.dim ? 1 : 0
 }
 
-function Stars({ stars, focus }) {
+function Stars({ stars, focus, fresh }) {
   const material = useRef(null)
   const uniforms = useMemo(() => ({ uTime: { value: 0 }, uScale: { value: 1 }, uDpr: { value: 1 } }), [])
   const invalidate = useThree((state) => state.invalidate)
@@ -286,6 +294,7 @@ function Stars({ stars, focus }) {
     result.setAttribute('aSize', new BufferAttribute(size, 1))
     result.setAttribute('aPhase', new BufferAttribute(phase, 1))
     result.setAttribute('aEmphasis', new BufferAttribute(new Float32Array(count), 1))
+    result.setAttribute('aFresh', new BufferAttribute(new Float32Array(count), 1))
     result.computeBoundingSphere()
     return result
   }, [stars])
@@ -296,6 +305,13 @@ function Stars({ stars, focus }) {
     attribute.needsUpdate = true
     invalidate()
   }, [focus, geometry, invalidate, stars])
+
+  useEffect(() => {
+    const attribute = geometry.getAttribute('aFresh')
+    stars.forEach((star, index) => { attribute.array[index] = fresh.has(star.key) ? 1 : 0 })
+    attribute.needsUpdate = true
+    invalidate()
+  }, [fresh, geometry, invalidate, stars])
 
   useFrame((state) => {
     live(material, { uTime: state.clock.elapsedTime, uScale: projectionScale(state), uDpr: state.viewport.dpr })
@@ -380,13 +396,199 @@ function Rings({ selected, urgent, ring }) {
   )
 }
 
+// ---------- Things that move: beads, moons, comets ----------
+
+// The GPU works out where each one is from the time alone, so nothing is
+// copied per frame but a few uniforms.
+function linkLength(from, to) {
+  return Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2])
+}
+
+function Beads({ links, byKey, selectedKey, quiet, limit }) {
+  const material = useRef(null)
+  const invalidate = useThree((state) => state.invalidate)
+  const uniforms = useMemo(() => ({
+    uTime: { value: 0 }, uScale: { value: 1 }, uDpr: { value: 1 }, uFocus: { value: 0 }, uQuiet: { value: 0 },
+  }), [])
+  const drawn = useMemo(() => links.filter((link) => byKey.has(link.from) && byKey.has(link.to)).slice(0, limit), [byKey, limit, links])
+  const geometry = useDisposable(() => {
+    const count = drawn.length
+    const from = new Float32Array(count * 3)
+    const to = new Float32Array(count * 3)
+    const color = new Float32Array(count * 3)
+    const run = new Float32Array(count * 2)
+    drawn.forEach((link, index) => {
+      const a = byKey.get(link.from)
+      const b = byKey.get(link.to)
+      from.set(a.position, index * 3)
+      to.set(b.position, index * 3)
+      color.set(rgbOf(a.color).map((value, channel) => (value + rgbOf(b.color)[channel]) / 2), index * 3)
+      // A steady pace in world units, so a long link takes longer to cross.
+      run[index * 2] = fractionOf(`${link.from}>${link.to}`)
+      run[index * 2 + 1] = 1.6 / Math.max(linkLength(a.position, b.position), 2)
+    })
+    const result = new BufferGeometry()
+    result.setAttribute('position', new BufferAttribute(from, 3))
+    result.setAttribute('aTo', new BufferAttribute(to, 3))
+    result.setAttribute('aColor', new BufferAttribute(color, 3))
+    result.setAttribute('aRun', new BufferAttribute(run, 2))
+    result.setAttribute('aLit', new BufferAttribute(new Float32Array(count), 1))
+    return result
+  }, [byKey, drawn])
+
+  useEffect(() => {
+    const attribute = geometry.getAttribute('aLit')
+    drawn.forEach((link, index) => { attribute.array[index] = link.from === selectedKey || link.to === selectedKey ? 1 : 0 })
+    attribute.needsUpdate = true
+    invalidate()
+  }, [drawn, geometry, invalidate, selectedKey])
+
+  useFrame((state) => {
+    live(material, {
+      uTime: state.clock.elapsedTime,
+      uScale: projectionScale(state),
+      uDpr: state.viewport.dpr,
+      uFocus: selectedKey ? 1 : 0,
+      uQuiet: quiet ? 1 : 0,
+    })
+  })
+
+  if (!drawn.length) return null
+  return (
+    <points frustumCulled={false} geometry={geometry} renderOrder={4}>
+      <shaderMaterial
+        blending={AdditiveBlending}
+        depthWrite={false}
+        fragmentShader={beadFragment}
+        ref={material}
+        transparent
+        uniforms={uniforms}
+        vertexShader={beadVertex}
+      />
+    </points>
+  )
+}
+
+function Moons({ stars, selectedKey, still }) {
+  const material = useRef(null)
+  const invalidate = useThree((state) => state.invalidate)
+  const uniforms = useMemo(() => ({ uTime: { value: 0 }, uScale: { value: 1 }, uDpr: { value: 1 }, uFocus: { value: 0 } }), [])
+  const moons = useMemo(() => stars.flatMap((star) => (star.moons ?? []).map((_, index) => ({ star, orbit: moonOrbit(star, index) }))), [stars])
+  const geometry = useDisposable(() => {
+    const count = moons.length
+    const center = new Float32Array(count * 3)
+    const orbit = new Float32Array(count * 4)
+    const color = new Float32Array(count * 3)
+    moons.forEach((moon, index) => {
+      center.set(moon.star.position, index * 3)
+      orbit.set([moon.orbit.radius, moon.orbit.speed, moon.orbit.phase, moon.orbit.tilt], index * 4)
+      color.set(rgbOf(moon.star.color), index * 3)
+    })
+    const result = new BufferGeometry()
+    result.setAttribute('position', new BufferAttribute(center, 3))
+    result.setAttribute('aOrbit', new BufferAttribute(orbit, 4))
+    result.setAttribute('aColor', new BufferAttribute(color, 3))
+    result.setAttribute('aLit', new BufferAttribute(new Float32Array(count), 1))
+    return result
+  }, [moons])
+
+  useEffect(() => {
+    const attribute = geometry.getAttribute('aLit')
+    moons.forEach((moon, index) => { attribute.array[index] = moon.star.key === selectedKey ? 1 : 0 })
+    attribute.needsUpdate = true
+    invalidate()
+  }, [geometry, invalidate, moons, selectedKey])
+
+  useFrame((state) => {
+    live(material, {
+      uTime: still ? 0 : state.clock.elapsedTime,
+      uScale: projectionScale(state),
+      uDpr: state.viewport.dpr,
+      uFocus: selectedKey ? 1 : 0,
+    })
+  })
+
+  if (!moons.length) return null
+  return (
+    <points frustumCulled={false} geometry={geometry} renderOrder={5}>
+      <shaderMaterial
+        blending={AdditiveBlending}
+        depthWrite={false}
+        fragmentShader={moonFragment}
+        ref={material}
+        transparent
+        uniforms={uniforms}
+        vertexShader={moonVertex}
+      />
+    </points>
+  )
+}
+
+// The names of the chosen star's moons ride along with them: each frame the
+// label anchors get the spot the moon shader draws at the same moment.
+function MoonFollow({ anchors, still }) {
+  useFrame((state) => {
+    const time = still ? 0 : state.clock.elapsedTime
+    anchors.forEach((anchor) => {
+      if (anchor.moon) moonPoint(anchor.moon.center, anchor.moon.orbit, time, anchor.position)
+    })
+  })
+  return null
+}
+
+const tailPoints = 34
+
+function Comets({ radius, count }) {
+  const material = useRef(null)
+  const uniforms = useMemo(() => ({ uTime: { value: 0 }, uScale: { value: 1 }, uDpr: { value: 1 } }), [])
+  const geometry = useDisposable(() => {
+    const orbits = cometOrbits(count, radius)
+    const total = orbits.length * tailPoints
+    const shape = new Float32Array(total * 4)
+    const turn = new Float32Array(total * 3)
+    const lag = new Float32Array(total)
+    orbits.forEach((orbit, comet) => {
+      for (let step = 0; step < tailPoints; step++) {
+        const index = comet * tailPoints + step
+        shape.set([orbit.major, orbit.minor, 0.2, orbit.tilt], index * 4)
+        turn.set([orbit.spin, orbit.speed, orbit.phase], index * 3)
+        lag[index] = step / (tailPoints - 1)
+      }
+    })
+    const result = new BufferGeometry()
+    result.setAttribute('position', new BufferAttribute(new Float32Array(total * 3), 3))
+    result.setAttribute('aShape', new BufferAttribute(shape, 4))
+    result.setAttribute('aTurn', new BufferAttribute(turn, 3))
+    result.setAttribute('aLag', new BufferAttribute(lag, 1))
+    return result
+  }, [count, radius])
+
+  useFrame((state) => {
+    live(material, { uTime: state.clock.elapsedTime, uScale: projectionScale(state), uDpr: state.viewport.dpr })
+  })
+
+  return (
+    <points frustumCulled={false} geometry={geometry} renderOrder={3}>
+      <shaderMaterial
+        blending={AdditiveBlending}
+        depthWrite={false}
+        fragmentShader={cometFragment}
+        ref={material}
+        transparent
+        uniforms={uniforms}
+        vertexShader={cometVertex}
+      />
+    </points>
+  )
+}
+
 // ---------- Touch: a tap picks the nearest star on screen ----------
 
-function Picker({ stars, clusters, onPick, onPickCluster, onHover }) {
+function Picker({ stars, clusters, onPick, onPickCluster, onPickCore, onHover }) {
   const camera = useThree((state) => state.camera)
   const canvas = useThree((state) => state.gl.domElement)
   const latest = useRef({})
-  latest.current = { stars, clusters, onPick, onPickCluster, onHover }
+  latest.current = { stars, clusters, onPick, onPickCluster, onPickCore, onHover }
 
   useEffect(() => {
     const pointers = new Map()
@@ -436,7 +638,7 @@ function Picker({ stars, clusters, onPick, onPickCluster, onHover }) {
       }
       const core = toScreen([0, 0, 0], rect)
       if (core.ahead && Math.hypot(core.x - x, core.y - y) < Math.max(36, pixelsPerUnit([0, 0, 0], rect) * horizon * 2.2)) {
-        latest.current.onPickCluster(null)
+        latest.current.onPickCore()
         return
       }
       const cluster = latest.current.clusters.find((item) => {
@@ -485,14 +687,20 @@ function Picker({ stars, clusters, onPick, onPickCluster, onHover }) {
 
 // ---------- The scene ----------
 
-function Scene({ galaxy, byKey, focus, target, token, reducedMotion, insets, onPick, onPickCluster, onHover, onLost }) {
+function Scene({ galaxy, byKey, focus, fresh, target, token, reducedMotion, insets, onPick, onPickCluster, onPickCore, onHover, onLost }) {
   const size = useThree((state) => state.size)
   const glow = useDisposable(glowTexture, [])
   const cloud = useDisposable(cloudTexture, [])
   const ring = useDisposable(ringTexture, [])
   const touch = useMemo(() => window.matchMedia?.('(pointer: coarse)').matches ?? false, [])
 
-  const aspect = size.width / Math.max(1, size.height)
+  // A side panel narrows the sky, so the view is framed for what is left, with
+  // some margin: the tilted ring is wider than it is tall, and the outermost
+  // group names should clear the panel's edge. A bottom sheet on a phone
+  // leaves the width, the tighter side, as it was.
+  const aspect = insets.right
+    ? (Math.max(1, size.width - insets.right) / Math.max(1, size.height)) * 0.82
+    : size.width / Math.max(1, size.height)
   const view = viewFor(target, aspect)
   const viewKey = `${view.position.join(',')}|${view.target.join(',')}`
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -519,10 +727,22 @@ function Scene({ galaxy, byKey, focus, target, token, reducedMotion, insets, onP
       <Orbits ring={ringRadius} />
       <ClusterGlows cloud={cloud} clusters={galaxy.clusters} />
       <Core glow={glow} />
+      {!reducedMotion && <Comets count={touch ? 3 : 4} radius={radius} />}
       <Links byKey={byKey} links={galaxy.links} quiet={Boolean(focus.matchKeys)} selectedKey={focus.selectedKey} />
-      <Stars focus={focus} stars={galaxy.stars} />
+      {!reducedMotion && (
+        <Beads byKey={byKey} limit={touch ? 400 : 900} links={galaxy.links} quiet={Boolean(focus.matchKeys)} selectedKey={focus.selectedKey} />
+      )}
+      <Stars focus={focus} fresh={fresh} stars={galaxy.stars} />
+      <Moons selectedKey={focus.selectedKey} stars={galaxy.stars} still={reducedMotion} />
       <Rings ring={ring} selected={selected} urgent={urgent} />
-      <Picker clusters={galaxy.clusters} onHover={onHover} onPick={onPick} onPickCluster={onPickCluster} stars={galaxy.stars} />
+      <Picker
+        clusters={galaxy.clusters}
+        onHover={onHover}
+        onPick={onPick}
+        onPickCluster={onPickCluster}
+        onPickCore={onPickCore}
+        stars={galaxy.stars}
+      />
     </>
   )
 }
@@ -540,6 +760,7 @@ export default function GalaxyCanvas({ anchors, elements, label, onMiss, ...scen
       role="img"
     >
       <Scene {...sceneProps} />
+      <MoonFollow anchors={anchors} still={sceneProps.reducedMotion} />
       <LabelProjector anchors={anchors} elements={elements} />
     </Canvas>
   )
