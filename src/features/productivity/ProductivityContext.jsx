@@ -122,7 +122,6 @@ export function ProductivityProvider({ children }) {
     removeGoal: (id) => runMutation((userId) => repository.removeGoal(id, userId)),
     createNote: (input) => runMutation((userId) => repository.createNote(input, userId)),
     updateNote: (id, input) => runMutation((userId) => repository.updateNote(id, input, userId)),
-    moveNotes: (moves) => runMutation((userId) => repository.moveNotes(moves, userId)),
     removeNote: (id) => runMutation((userId) => repository.removeNote(id, userId)),
     createTransaction: (input) => runMutation((userId) => repository.createTransaction(input, userId)),
     updateTransaction: (id, input) => runMutation((userId) => repository.updateTransaction(id, input, userId)),

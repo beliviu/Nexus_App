@@ -98,7 +98,7 @@ export function validateNote(input) {
   }
   // Board components (migration 10). Each is sent only when present.
   if (input.kind !== undefined) {
-    if (!noteKinds.includes(input.kind)) throw new Error('Choose a valid board item type.')
+    if (!noteKinds.includes(input.kind)) throw new Error('Choose a valid note type.')
     note.kind = input.kind
   }
   if (input.mark !== undefined) {
@@ -133,17 +133,6 @@ function validateNoteDetails(value) {
     if (text) details[key] = text
   })
   return details
-}
-
-// A sticky's place on the Knowledge board; null clears it back to the grid.
-export function validateNotePosition(input) {
-  const read = (value) => {
-    if (value === null) return null
-    const number = Math.round(Number(value))
-    if (!Number.isFinite(number) || number < 0 || number > 20000) throw new Error('That board position is out of range.')
-    return number
-  }
-  return { board_x: read(input.board_x), board_y: read(input.board_y) }
 }
 
 export function validateTransaction(input) {

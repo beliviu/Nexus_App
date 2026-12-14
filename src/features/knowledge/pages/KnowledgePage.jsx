@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, BookOpen, Camera, Hash, Link2, MoreHorizontal, Pin, PinOff, Plus, Search, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowLeft, BookOpen, Camera, ChevronDown, Hash, Link2, MoreHorizontal, Pin, PinOff, Plus, Search, Sparkles, Trash2, X } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import useMediaQuery from '../../../hooks/useMediaQuery.js'
 import { ScreenHeader, ScreenPage } from '../../../components/layout/OneScreen.jsx'
@@ -8,9 +8,9 @@ import { noteColors } from '../../../lib/productivityValidation.js'
 import { removeNoteImage, uploadNoteImage } from '../../../services/productivity/noteImages.js'
 import { useAuth } from '../../auth/AuthContext.jsx'
 import { useProductivity } from '../../productivity/ProductivityContext.jsx'
-import StickyBoard, { stickyColor } from '../components/StickyBoard.jsx'
+import GalaxyView from '../galaxy/GalaxyView.jsx'
 import { connectedNotes, plainText } from '../links.js'
-import { boardKinds, boardMarks, initials, kindOf } from '../noteKinds.js'
+import { boardKinds, boardMarks, initials, kindOf, stickyColor } from '../noteKinds.js'
 import useNoteImage from '../useNoteImage.js'
 import { setOpenNote } from '../../intelligence/companion/pageFocus.js'
 
@@ -63,10 +63,10 @@ function KindMark({ note }) {
 }
 
 export default function KnowledgePage() {
-  const { notes, goals, loading, saving, createNote, updateNote, removeNote, moveNotes } = useProductivity()
+  const { notes, goals, tasks, habits, loading, saving, createNote, updateNote, removeNote } = useProductivity()
   const { user } = useAuth()
   const photoInputRef = useRef(null)
-  // 'new' adds a polaroid from the board; 'replace' changes the open note's photo.
+  // 'new' starts a photo note; 'replace' changes the open note's photo.
   const photoIntent = useRef('replace')
   const [uploading, setUploading] = useState(false)
   const location = useLocation()
@@ -76,7 +76,9 @@ export default function KnowledgePage() {
   const [draft, setDraft] = useState(emptyDraft)
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState('')
-  const [view, setView] = useState('board')
+  const [view, setView] = useState('galaxy')
+  const [kindsOpen, setKindsOpen] = useState(false)
+  const kindsRef = useRef(null)
   const titleRef = useRef(null)
   const bodyRef = useRef(null)
   // Where the cursor was in the note body, so a link lands there.
@@ -102,12 +104,15 @@ export default function KnowledgePage() {
   }, [selectedId, view])
 
   useEffect(() => {
-    if (!menuOpen) return undefined
+    if (!menuOpen && !kindsOpen) return undefined
     function handlePointerDown(event) {
       if (!menuRef.current?.contains(event.target)) setMenuOpen(false)
+      if (!kindsRef.current?.contains(event.target)) setKindsOpen(false)
     }
     function handleKeyDown(event) {
-      if (event.key === 'Escape') setMenuOpen(false)
+      if (event.key !== 'Escape') return
+      setMenuOpen(false)
+      setKindsOpen(false)
     }
     document.addEventListener('pointerdown', handlePointerDown)
     document.addEventListener('keydown', handleKeyDown)
@@ -115,7 +120,7 @@ export default function KnowledgePage() {
       document.removeEventListener('pointerdown', handlePointerDown)
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [menuOpen])
+  }, [kindsOpen, menuOpen])
 
   const sortedNotes = useMemo(() => [...notes].sort((left, right) =>
     Number(right.pinned) - Number(left.pinned)
@@ -252,7 +257,8 @@ export default function KnowledgePage() {
     }
   }
 
-  function addToBoard(kind) {
+  function addNew(kind) {
+    setKindsOpen(false)
     if (kind === 'photo') {
       photoIntent.current = 'new'
       photoInputRef.current?.click()
@@ -308,11 +314,6 @@ export default function KnowledgePage() {
 
   async function pickColor(color) {
     await applyNow({ color })
-  }
-
-  function openFromBoard(note) {
-    openNote(note)
-    setView('notes')
   }
 
   async function handleDelete() {
@@ -375,10 +376,31 @@ export default function KnowledgePage() {
         actions={(
           <>
             <div className="segmented" role="radiogroup" aria-label="Knowledge view">
-              <button aria-checked={view === 'board'} onClick={() => { if (dirty) void save(); setView('board') }} role="radio" type="button">Board</button>
+              <button aria-checked={view === 'galaxy'} onClick={() => { if (dirty) void save(); setView('galaxy') }} role="radio" type="button">Galaxy</button>
               <button aria-checked={view === 'notes'} onClick={() => setView('notes')} role="radio" type="button">Notes</button>
             </div>
-            <button className="primary-button" onClick={() => startNewNote()} type="button"><Plus size={16} /> New note</button>
+            <div className="new-note-split" ref={kindsRef}>
+              <button className="primary-button" onClick={() => startNewNote()} type="button"><Plus size={16} /> New note</button>
+              <button
+                aria-expanded={kindsOpen}
+                aria-haspopup="menu"
+                aria-label="Other kinds of note"
+                className="primary-button new-note-more"
+                onClick={() => setKindsOpen((open) => !open)}
+                type="button"
+              >
+                <ChevronDown size={16} />
+              </button>
+              {kindsOpen && (
+                <div className="new-note-kinds" role="menu">
+                  {Object.entries(boardKinds).map(([kind, { label, icon: Icon }]) => (
+                    <button className="new-note-kind" key={kind} onClick={() => addNew(kind)} role="menuitem" type="button">
+                      <Icon size={16} /> {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </>
         )}
         className="knowledge-heading"
@@ -388,22 +410,11 @@ export default function KnowledgePage() {
         title="Your second brain"
       />
 
-      {view === 'board' ? (
-        <div className="screen-body board-frame">
+      {view === 'galaxy' ? (
+        <div className="screen-body galaxy-frame">
           {error && <p className="form-message form-message-error" role="alert">{error}</p>}
           {uploading && <p className="form-message" role="status">Uploading photo…</p>}
-          <StickyBoard
-            notes={sortedNotes}
-            onAdd={addToBoard}
-            onMove={(moves) => {
-              setError('')
-              return moveNotes(moves).catch((moveError) => {
-                setError(`Could not move the sticky: ${moveError.message}`)
-                throw moveError
-              })
-            }}
-            onOpen={openFromBoard}
-          />
+          <GalaxyView goals={goals} habits={habits} notes={notes} onNewNote={() => startNewNote()} tasks={tasks} />
         </div>
       ) : (
       <div className="screen-body knowledge-layout">
@@ -557,7 +568,7 @@ export default function KnowledgePage() {
                   <label className="is-wide"><span>Source</span><input maxLength={120} onBlur={() => save()} onChange={(event) => editDetail('source', event.target.value)} placeholder="Book, article or site" value={draft.details.source ?? ''} /></label>
                 </div>
               )}
-              <div className="note-marks" role="radiogroup" aria-label="Red marker">
+              <div className="note-marks" role="radiogroup" aria-label="Marker">
                 {boardMarks.map((mark) => (
                   <button
                     aria-checked={(draft.mark ?? null) === mark.id}

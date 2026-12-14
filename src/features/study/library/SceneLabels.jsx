@@ -12,7 +12,7 @@ const sizes = new WeakMap()
 const edge = 8
 const placed = []
 
-// anchors: [{ id, position: [x,y,z], className, content }]
+// anchors: [{ id, position: [x,y,z], className, content, priority? }]
 export function LabelProjector({ anchors, elements }) {
   const camera = useThree((state) => state.camera)
   const size = useThree((state) => state.size)
@@ -38,10 +38,11 @@ export function LabelProjector({ anchors, elements }) {
       // Keep the whole label on screen.
       const x = Math.min(Math.max(((point.x + 1) / 2) * size.width, width / 2 + edge), size.width - width / 2 - edge)
       const y = ((1 - point.y) / 2) * size.height
-      spots.push({ element, x, y, width, height, depth: point.z })
+      spots.push({ element, x, y, width, height, depth: point.z, priority: anchor.priority ?? 0 })
     })
-    // Nearest first; a label that would overlap a nearer one stays hidden.
-    spots.sort((a, b) => a.depth - b.depth)
+    // Higher priority, then nearest first; a label that would overlap one
+    // placed before it stays hidden.
+    spots.sort((a, b) => b.priority - a.priority || a.depth - b.depth)
     placed.length = 0
     spots.forEach((spot) => {
       const clash = placed.some((other) => Math.abs(other.x - spot.x) * 2 < other.width + spot.width + 4

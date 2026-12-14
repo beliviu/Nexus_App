@@ -1,6 +1,6 @@
 // Connections between notes, read from their text so nothing extra is
-// stored: [[Note title]] is a direct link (a red string on the board), and
-// notes sharing a #tag are tied together by a thinner thread.
+// stored: [[Note title]] is a direct link (a bright line in the galaxy),
+// and notes sharing a #tag are tied together by a fainter one.
 
 const linkPattern = /\[\[([^\]\n]{1,160})\]\]/g
 const tagPattern = /(^|[\s(])#([\p{L}\p{N}_-]{2,40})/gu
@@ -48,7 +48,7 @@ export function noteConnections(notes) {
     })
   })
 
-  // Tag threads run note to note in board order rather than all-to-all,
+  // Tag threads run note to note in list order rather than all-to-all,
   // so a popular tag reads as one line instead of a tangle.
   const byTag = new Map()
   notes.forEach((note) => {

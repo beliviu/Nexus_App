@@ -1,0 +1,553 @@
+/* ============================================================
+   Knowledge galaxy (features/knowledge/galaxy)
+   The sky is always night, whatever the theme: a window into space.
+   Panels over it are dark glass with fixed colours for that reason.
+   ============================================================ */
+
+.galaxy-frame { display: flex; min-height: 0; flex-direction: column; gap: 10px; }
+
+.galaxy {
+  --glass: rgb(9 13 28 / 64%);
+  --glass-strong: rgb(11 16 34 / 86%);
+  --glass-line: rgb(190 205 255 / 14%);
+  --sky-text: #e6ebfb;
+  --sky-text-2: #a9b3d1;
+  --sky-text-3: #7c87a8;
+
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 420px;
+  height: 72vh;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgb(120 140 220 / 14%);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 46%, rgb(40 60 140 / 34%), transparent 70%),
+    radial-gradient(ellipse 90% 70% at 30% 20%, rgb(70 40 140 / 18%), transparent 70%),
+    linear-gradient(180deg, #060915 0%, #04060e 100%);
+  color: var(--sky-text);
+  color-scheme: dark;
+}
+
+@media (min-height: 34em) {
+  .galaxy { height: auto; min-height: 300px; flex: 1; }
+}
+
+.galaxy-stage { position: absolute; inset: 0; touch-action: none; }
+.galaxy-stage > div:first-child { position: absolute !important; inset: 0; }
+
+.galaxy-loading {
+  display: grid;
+  flex: 1;
+  margin: 0;
+  place-items: center;
+  color: var(--sky-text-2);
+  font-size: 14px;
+  animation: galaxy-breathe 1.8s ease-in-out infinite;
+}
+
+@keyframes galaxy-breathe { 50% { opacity: .45; } }
+
+/* ---------- Names over the sky ---------- */
+
+.galaxy-labels {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.galaxy-labels > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  will-change: transform;
+}
+
+.galaxy-label {
+  display: inline-flex;
+  max-width: 180px;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid rgb(190 205 255 / 12%);
+  border-radius: 999px;
+  background: rgb(6 10 24 / 52%);
+  color: #dfe6ff;
+  font: 650 11.5px/1.3 var(--font);
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+}
+
+.galaxy-label > span { overflow: hidden; text-overflow: ellipsis; }
+.galaxy-label small { color: var(--sky-text-3); font-size: 11px; font-weight: 700; }
+.galaxy-label i { width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%; box-shadow: 0 0 8px currentColor; }
+
+.galaxy-label.is-cluster { padding: 5px 12px; font-size: 13px; letter-spacing: .01em; }
+.galaxy-label.is-cluster.is-active { border-color: rgb(220 230 255 / 38%); background: rgb(14 20 44 / 72%); }
+.galaxy-label.is-star { padding: 2px 8px; border-color: transparent; background: rgb(6 10 24 / 40%); font-weight: 600; }
+.galaxy-label.is-selected { border-color: rgb(255 255 255 / 45%); background: rgb(14 20 44 / 80%); color: #fff; }
+
+.galaxy-label.is-core {
+  padding: 2px 10px;
+  border-color: transparent;
+  background: transparent;
+  color: rgb(214 226 255 / 75%);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .34em;
+}
+
+/* ---------- Search and tools ---------- */
+
+.galaxy-top {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  left: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.galaxy-top > * { pointer-events: auto; }
+
+.galaxy-search-wrap { position: relative; width: min(340px, 100%); }
+
+.galaxy-search {
+  display: flex;
+  height: 42px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px 0 14px;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: var(--glass);
+  color: var(--sky-text-2);
+  backdrop-filter: blur(14px);
+}
+
+.galaxy-search:focus-within { border-color: rgb(170 195 255 / 45%); }
+
+.galaxy-search input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--sky-text);
+  font: 500 14.5px var(--font);
+}
+
+.galaxy-search input::placeholder { color: var(--sky-text-3); }
+
+.galaxy-icon {
+  display: inline-grid;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sky-text-2);
+}
+
+.galaxy-icon:hover { background: rgb(255 255 255 / 8%); color: var(--sky-text); }
+
+.galaxy-icon.is-glass {
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--glass-line);
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+}
+
+.galaxy-stats {
+  padding: 11px 4px;
+  color: var(--sky-text-3);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+
+.galaxy-results {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  display: grid;
+  max-height: min(52vh, 360px);
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid var(--glass-line);
+  border-radius: 16px;
+  background: var(--glass-strong);
+  list-style: none;
+  backdrop-filter: blur(16px);
+  overscroll-behavior: contain;
+}
+
+.galaxy-results button {
+  display: flex;
+  width: 100%;
+  min-height: 42px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--sky-text);
+  font-size: 14px;
+  text-align: left;
+}
+
+.galaxy-results button:hover,
+.galaxy-results button:focus-visible { background: rgb(255 255 255 / 7%); }
+
+.galaxy-results span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.galaxy-results small { color: var(--sky-text-3); font-size: 12px; }
+.galaxy-results-none { padding: 10px; color: var(--sky-text-3); font-size: 13.5px; }
+
+.galaxy i,
+.galaxy-fallback i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+/* ---------- Groups along the bottom ---------- */
+
+.galaxy-bottom {
+  position: absolute;
+  right: 0;
+  bottom: 12px;
+  left: 0;
+  z-index: 3;
+  display: grid;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.galaxy-hint {
+  margin: 0;
+  color: var(--sky-text-3);
+  font-size: 12.5px;
+  text-align: center;
+  animation: galaxy-fade 9s ease both;
+}
+
+@keyframes galaxy-fade {
+  0%, 70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.galaxy-clusters {
+  display: flex;
+  gap: 8px;
+  padding: 0 12px;
+  overflow-x: auto;
+  pointer-events: auto;
+  scrollbar-width: none;
+}
+
+.galaxy-clusters::-webkit-scrollbar { display: none; }
+.galaxy-clusters > :first-child { margin-left: auto; }
+.galaxy-clusters > :last-child { margin-right: auto; }
+
+.galaxy-chip {
+  display: inline-flex;
+  height: 38px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: var(--glass);
+  color: var(--sky-text-2);
+  font: 650 13px var(--font);
+  backdrop-filter: blur(14px);
+  transition: background .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease);
+}
+
+.galaxy-chip small { color: var(--sky-text-3); font-size: 12px; font-weight: 700; }
+.galaxy-chip:hover { color: var(--sky-text); }
+
+.galaxy-chip[aria-pressed="true"] {
+  border-color: rgb(210 222 255 / 42%);
+  background: rgb(30 42 86 / 78%);
+  color: #fff;
+}
+
+/* ---------- The chosen star ---------- */
+
+.galaxy-card {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  left: 10px;
+  z-index: 4;
+  display: grid;
+  max-height: 48%;
+  gap: 8px;
+  padding: 14px 16px 16px;
+  overflow-y: auto;
+  border: 1px solid var(--glass-line);
+  border-radius: 20px;
+  background: var(--glass-strong);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 45%);
+  backdrop-filter: blur(18px);
+  animation: rise .22s var(--ease) both;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 861px) {
+  .galaxy-card { top: 66px; right: 14px; bottom: auto; left: auto; width: 330px; max-height: calc(100% - 80px); }
+}
+
+.galaxy-card-head { display: flex; align-items: center; justify-content: space-between; margin: -4px -6px -2px 0; }
+
+.galaxy-card-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sky-text-2);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+.galaxy-card-type i { box-shadow: 0 0 10px currentColor; }
+
+.galaxy-card h3 {
+  margin: 0;
+  color: #fff;
+  font-size: 19px;
+  font-weight: 750;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.galaxy-card-meta { margin: 0; color: var(--sky-text-2); font-size: 13px; }
+
+.galaxy-card-preview {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--sky-text);
+  font-size: 14px;
+  line-height: 1.5;
+  opacity: .88;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.galaxy-card-links { display: grid; gap: 7px; margin-top: 2px; }
+
+.galaxy-card-links > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sky-text-3);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .03em;
+}
+
+.galaxy-card-links > div { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.galaxy-card-links button {
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 32px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
+  overflow: hidden;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 4%);
+  color: var(--sky-text);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.galaxy-card-links button:hover { background: rgb(255 255 255 / 9%); }
+
+.galaxy-open {
+  display: inline-flex;
+  height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #e9efff, #c9d6ff);
+  color: #121a36;
+  font: 750 14px var(--font);
+}
+
+.galaxy-open:hover { filter: brightness(1.05); }
+
+/* ---------- Empty sky, and the list without 3D ---------- */
+
+.galaxy-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  display: grid;
+  width: min(320px, calc(100% - 32px));
+  gap: 8px;
+  padding: 18px;
+  border: 1px solid var(--glass-line);
+  border-radius: 20px;
+  background: var(--glass-strong);
+  text-align: center;
+  transform: translate(-50%, -12%);
+  backdrop-filter: blur(16px);
+}
+
+.galaxy-empty strong { color: #fff; font-size: 16px; }
+.galaxy-empty p { margin: 0 0 4px; color: var(--sky-text-2); font-size: 13.5px; line-height: 1.5; }
+
+.galaxy-fallback {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 18px;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.galaxy-fallback-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--sky-text-2);
+  font-size: 13.5px;
+}
+
+.galaxy-fallback h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  color: #fff;
+  font-size: 14px;
+}
+
+.galaxy-fallback h3 small { color: var(--sky-text-3); }
+.galaxy-fallback ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+
+.galaxy-fallback li button {
+  display: grid;
+  width: 100%;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--sky-text);
+  font-size: 14px;
+  text-align: left;
+}
+
+.galaxy-fallback li button:hover { background: rgb(255 255 255 / 6%); }
+.galaxy-fallback li button.is-dim { opacity: .55; }
+.galaxy-fallback li small { color: var(--sky-text-3); font-size: 12px; }
+
+/* ---------- New note, with the other kinds a tap away ---------- */
+
+.new-note-split { position: relative; display: inline-flex; }
+.new-note-split > .primary-button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+
+.new-note-split .new-note-more {
+  width: 40px;
+  min-width: 40px;
+  padding: 0;
+  border-left: 1px solid rgb(255 255 255 / 22%);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.new-note-kinds {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  width: 200px;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lifted);
+  animation: rise .15s var(--ease) both;
+}
+
+.new-note-kind {
+  display: flex;
+  height: 42px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14.5px;
+  text-align: left;
+}
+
+.new-note-kind:hover,
+.new-note-kind:focus-visible { background: var(--surface-2); }
+.new-note-kind svg { color: var(--text-2); }
+
+@media (max-width: 860px) {
+  .new-note-split .primary-button:first-child { flex: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .galaxy-loading,
+  .galaxy-card,
+  .new-note-kinds { animation: none; }
+  .galaxy-hint { animation: none; }
+}
+
+/* A star's name sits just above its glow at any distance. */
+.galaxy-label.is-star { margin-top: -10px; }
+
+/* Phones: a shorter card whose button never scrolls out of reach. */
+@media (max-width: 860px) {
+  .galaxy-card { max-height: 54%; gap: 6px; padding-bottom: 12px; }
+  .galaxy-card h3 { font-size: 17.5px; }
+  .galaxy-card-preview { -webkit-line-clamp: 2; }
+  .galaxy-card-links > div { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .galaxy-card-links > div::-webkit-scrollbar { display: none; }
+  .galaxy-card-links button { flex-shrink: 0; max-width: 70%; }
+
+  .galaxy-open {
+    position: sticky;
+    bottom: 0;
+    box-shadow: 0 -10px 18px 4px rgb(11 16 34 / 92%);
+  }
+}
