@@ -20,6 +20,7 @@ import './styles/ai-usage.css'
 import './styles/worlds.css'
 import './styles/screen.css'
 import './styles/home.css'
+import './styles/home-clocks.css'
 import { registerServiceWorker } from './services/push/push.js'
 
 registerServiceWorker()

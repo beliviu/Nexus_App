@@ -1,0 +1,535 @@
+/* ============================================================
+   Home: the clock designs, and arranging Home (drag, size).
+   Loaded after home.css.
+   ============================================================ */
+
+@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/oswald";
+@import "@fontsource-variable/outfit";
+
+.home-screen {
+  --hud: #7fe3d4;
+  --mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --condensed: "Oswald Variable", "Arial Narrow", sans-serif;
+  --geo: "Outfit Variable", var(--font);
+}
+
+.home-screen.tone-light { --hud: #0f766e; }
+
+/* ---------- The stage the pieces sit on ---------- */
+
+/* By default the pieces stack in a centred column, like before. Once a piece
+   is moved, both sit at saved spots ("is-free"). */
+.home-stage {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: 0;
+  align-content: center;
+  justify-items: center;
+  padding-bottom: 6vh;
+}
+
+.home-stage.is-free { display: block; padding: 0; }
+
+.home-item { position: relative; }
+.home-stage.is-free > .home-item { position: absolute; transition: transform .2s var(--ease); }
+.home-stage.is-free > .home-item.is-dragging { transition: none; }
+
+.home-item-clock { width: max-content; max-width: calc(100vw - 24px); }
+
+.home-item-cards {
+  display: grid;
+  width: min(calc(100vw - 32px), 440px);
+  justify-items: center;
+}
+
+.home-stage.is-free .home-item-cards .home-focus:first-child { margin-top: 0; }
+
+/* ---------- Shared bits of the clock faces ---------- */
+
+.home-clock-face { display: grid; justify-items: center; }
+.home-clock-face p { margin: 0; }
+.clock-thin .home-clock { margin: 2px 0 min(10px, 1.4vh); }
+
+.clock-greeting {
+  margin-top: 2px;
+  font-family: var(--font);
+  font-size: clamp(18px, min(5vw, 3.8vh), 26px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.clock-battery {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 650;
+  opacity: .85;
+}
+
+/* ---------- 01 Chrono-HUD ---------- */
+
+.clock-hud { font-family: var(--mono); }
+
+.clock-hud-meta,
+.clock-hud-label {
+  font-size: clamp(11px, 3vw, 13px);
+  font-weight: 500;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  opacity: .88;
+}
+
+.clock-hud-time {
+  display: flex;
+  align-items: flex-start;
+  margin: 2px 0 12px !important;
+  font-size: clamp(60px, min(21vw, 19vh), 150px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.clock-hud-colon { margin: 0 -.04em; opacity: .9; }
+
+.clock-hud-side {
+  display: grid;
+  justify-items: start;
+  gap: .25em;
+  margin-left: .14em;
+  padding-top: .12em;
+  font-size: .3em;
+  letter-spacing: 0;
+}
+
+.clock-hud-sec { color: var(--hud); font-weight: 500; }
+
+.clock-hud-period {
+  padding: .12em .4em;
+  border: 1px solid color-mix(in srgb, var(--hud) 55%, transparent);
+  border-radius: .3em;
+  background: color-mix(in srgb, var(--hud) 16%, transparent);
+  color: var(--hud);
+  font-size: .62em;
+  font-weight: 600;
+  text-shadow: none;
+}
+
+.clock-hud-label { margin-bottom: 8px !important; }
+
+.clock-hud-bar {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 9px;
+  justify-self: stretch;
+  margin-bottom: 12px;
+  border: 1px solid rgb(255 255 255 / 26%);
+  border-radius: 999px;
+  background: rgb(4 8 16 / 38%);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 40%);
+}
+
+.clock-hud-fill {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  left: 1px;
+  max-width: calc(100% - 2px);
+  border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--hud) 45%, transparent), var(--hud));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--hud) 70%, transparent);
+}
+
+.clock-hud-mark {
+  position: absolute;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 70%);
+  transform: translate(-50%, -50%);
+}
+
+.clock-hud-mark.is-past { background: rgb(4 24 28 / 80%); }
+
+.tone-light .clock-hud-bar { border-color: rgb(34 32 46 / 25%); background: rgb(255 255 255 / 50%); }
+.tone-light .clock-hud-mark { background: rgb(34 32 46 / 45%); }
+.tone-light .clock-hud-mark.is-past { background: #fff; }
+
+/* ---------- 02 Dual-Weight ---------- */
+
+.clock-dual { font-family: var(--geo); }
+
+.clock-dual-date {
+  font-size: clamp(13px, 3.4vw, 16px);
+  font-weight: 500;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  opacity: .9;
+}
+
+.clock-dual-time {
+  margin: 0 0 4px !important;
+  font-size: clamp(76px, min(27vw, 22vh), 180px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 160;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+}
+
+.clock-dual-time b { font-weight: 800; }
+.clock-dual-colon { position: relative; top: -.06em; margin: 0 .03em; font-weight: 300; opacity: .85; }
+.clock-dual-time small { margin-left: .3em; font-size: .15em; font-weight: 600; letter-spacing: .04em; }
+
+/* ---------- 03 Stacked ---------- */
+
+.clock-stacked {
+  grid-auto-flow: column;
+  align-items: end;
+  gap: clamp(8px, 2.4vw, 16px);
+}
+
+.clock-stacked-time {
+  display: grid;
+  font-family: var(--condensed);
+  font-size: clamp(110px, min(42vw, 23vh), 230px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: .86;
+  text-align: center;
+}
+
+.clock-stacked-low {
+  background: linear-gradient(180deg, #fff 8%, rgb(255 255 255 / 48%) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 16px rgb(0 0 0 / 38%));
+  text-shadow: none;
+}
+
+.tone-light .clock-stacked-low {
+  background-image: linear-gradient(180deg, #22202e 8%, rgb(34 32 46 / 50%) 100%);
+  filter: none;
+}
+
+.clock-stacked-side {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: end;
+  justify-items: center;
+  column-gap: 4px;
+  row-gap: 12px;
+  padding-bottom: .5em;
+}
+
+.clock-stacked-side .clock-battery { grid-column: 1 / -1; }
+
+.clock-stacked-date,
+.clock-stacked-greeting {
+  transform: rotate(180deg);
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+.clock-stacked-date {
+  font-family: var(--condensed);
+  font-size: clamp(12px, 3.4vw, 15px);
+  font-weight: 500;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  opacity: .9;
+}
+
+.clock-stacked-greeting { font-size: clamp(13px, 3.6vw, 16px); font-weight: 600; opacity: .8; }
+
+/* ---------- 04 Glass ---------- */
+
+.clock-glass {
+  gap: 2px;
+  padding: clamp(16px, 4vw, 26px) clamp(24px, 7vw, 46px) clamp(16px, 3.6vw, 24px);
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 30px;
+  background: linear-gradient(160deg, rgb(255 255 255 / 17%), rgb(255 255 255 / 5%));
+  backdrop-filter: blur(22px) saturate(1.25);
+  box-shadow: 0 26px 60px -22px rgb(0 0 0 / 65%), inset 0 1px 0 rgb(255 255 255 / 24%);
+  font-family: var(--geo);
+  text-shadow: 0 1px 10px rgb(0 0 0 / 28%);
+}
+
+.clock-glass-date { font-size: clamp(14px, 3.8vw, 16px); font-style: italic; font-weight: 400; opacity: .9; }
+
+.clock-glass-time {
+  margin: 0 0 2px !important;
+  font-size: clamp(64px, min(23vw, 18vh), 140px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.04;
+}
+
+.clock-glass-time small { margin-left: .2em; font-size: .18em; font-weight: 600; }
+
+.clock-glass-line {
+  max-width: 20em;
+  overflow: hidden;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 600;
+  opacity: .78;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tone-light .clock-glass {
+  border-color: rgb(255 255 255 / 75%);
+  background: linear-gradient(160deg, rgb(255 255 255 / 62%), rgb(255 255 255 / 38%));
+  box-shadow: 0 22px 50px -24px rgb(34 32 46 / 45%), inset 0 1px 0 #fff;
+  text-shadow: none;
+}
+
+/* ---------- Arranging Home ---------- */
+
+.home-screen { -webkit-touch-callout: none; user-select: none; }
+
+/* A dim layer so the pieces read as movable. */
+.home-screen.is-editing::before {
+  position: fixed;
+  inset: 0;
+  background: rgb(4 6 14 / 26%);
+  content: "";
+  pointer-events: none;
+}
+
+.home-screen.is-editing :is(.home-quote, .home-chevron) { visibility: hidden; }
+body:has(.home-screen.is-editing) :is(.topbar.is-home, .home-core) { display: none; }
+
+.home-item.is-editing {
+  border-radius: 20px;
+  cursor: grab;
+  outline: 1.5px dashed rgb(255 255 255 / 50%);
+  outline-offset: 10px;
+  touch-action: none;
+}
+
+.home-item.is-editing.is-selected { outline: 2px solid var(--hud); }
+.home-item.is-editing:focus-visible { outline: 2px solid #fff; }
+.home-item.is-editing.is-selected { z-index: 1; }
+.home-item.is-dragging { z-index: 2; cursor: grabbing; }
+
+.home-item-shield { position: absolute; z-index: 2; inset: -10px; border-radius: 20px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-item.is-editing:not(.is-dragging) { animation: home-arrange 2.4s ease-in-out infinite; }
+}
+
+@keyframes home-arrange {
+  0%, 100% { rotate: 0deg; }
+  25% { rotate: -.35deg; }
+  75% { rotate: .35deg; }
+}
+
+/* The magnet lines a dragged piece snaps to. */
+.home-guide {
+  position: absolute;
+  z-index: 3;
+  background: var(--hud);
+  box-shadow: 0 0 8px var(--hud);
+  opacity: .85;
+  pointer-events: none;
+}
+
+.home-guide.is-x { top: 0; bottom: 0; width: 1px; }
+.home-guide.is-y { right: 0; left: 0; height: 1px; }
+
+/* The bars: dark glass whatever the scene, so they always read. */
+.home-edit-top,
+.home-edit-sheet {
+  position: fixed;
+  z-index: 30;
+  color: #fff;
+  text-shadow: none;
+}
+
+.home-edit-top {
+  top: calc(10px + env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  left: max(12px, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.home-edit-title {
+  display: grid;
+  min-width: 0;
+  padding: 6px 14px;
+  border-radius: 14px;
+  background: rgb(10 12 22 / 55%);
+  backdrop-filter: blur(14px);
+  line-height: 1.25;
+  text-align: center;
+}
+
+.home-edit-title strong { font-size: 14px; font-weight: 700; }
+.home-edit-title small { overflow: hidden; font-size: 11.5px; opacity: .75; text-overflow: ellipsis; white-space: nowrap; }
+
+.home-edit-pill {
+  display: inline-flex;
+  min-height: 44px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 999px;
+  background: rgb(10 12 22 / 60%);
+  backdrop-filter: blur(14px);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.home-edit-pill.is-done { border-color: transparent; background: var(--hud); color: #052522; }
+.home-edit-pill:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.home-edit-sheet {
+  right: max(10px, env(safe-area-inset-right));
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  left: max(10px, env(safe-area-inset-left));
+  display: grid;
+  width: min(calc(100vw - 20px), 560px);
+  grid-template-columns: minmax(0, 1fr); /* the design row scrolls instead of widening the sheet */
+  gap: 10px;
+  margin: 0 auto;
+  padding: 12px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 24px;
+  background: rgb(10 12 22 / 74%);
+  backdrop-filter: blur(20px) saturate(1.2);
+  box-shadow: 0 20px 50px -18px rgb(0 0 0 / 70%);
+  text-align: left;
+}
+
+.home-edit-note { margin: 0 4px; font-size: 12.5px; opacity: .75; }
+
+.home-edit-size { display: flex; align-items: center; gap: 6px; }
+
+.home-edit-which {
+  display: flex;
+  flex-shrink: 0;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
+}
+
+.home-edit-which button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgb(255 255 255 / 75%);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.home-edit-which button[aria-checked="true"] { background: rgb(255 255 255 / 16%); color: #fff; }
+
+.home-edit-step {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 10%);
+  color: #fff;
+}
+
+.home-edit-step:disabled { opacity: .35; }
+
+.home-edit-size input[type="range"] {
+  min-width: 0;
+  flex: 1;
+  height: 36px;
+  accent-color: var(--hud);
+}
+
+.home-edit-percent { width: 42px; flex-shrink: 0; font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; }
+
+.home-edit-designs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.home-edit-design {
+  display: grid;
+  min-width: 92px;
+  flex: 1 0 92px;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 8px 8px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 6%);
+  color: #fff;
+}
+
+.home-edit-design[aria-checked="true"] { border-color: var(--hud); background: color-mix(in srgb, var(--hud) 16%, transparent); }
+.home-edit-design small { font-size: 11.5px; font-weight: 650; opacity: .85; white-space: nowrap; }
+
+.home-edit-sample { display: flex; height: 32px; align-items: center; justify-content: center; font-size: 22px; line-height: 1; white-space: nowrap; }
+.design-thin .home-edit-sample { font-weight: 200; letter-spacing: -0.04em; }
+.design-hud .home-edit-sample { color: var(--hud); font-family: var(--mono); font-size: 19px; font-weight: 500; }
+.design-dual .home-edit-sample { font-family: var(--geo); font-weight: 160; }
+.design-dual .home-edit-sample b { font-weight: 800; }
+.design-stacked .home-edit-sample { font-family: var(--condensed); font-size: 15px; font-weight: 700; line-height: .9; }
+
+.design-glass .home-edit-sample {
+  padding: 0 8px;
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 9px;
+  background: rgb(255 255 255 / 12%);
+  font-family: var(--geo);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* Short landscape screens: a slimmer sheet. */
+@media (max-height: 520px) {
+  .home-edit-sheet { gap: 6px; padding: 8px; }
+  .home-edit-note { display: none; }
+  .home-edit-design { padding: 6px; }
+  .home-edit-sample { height: 24px; }
+}
+
+/* The way into arranging, at the top of the world menu. */
+.world-menu-arrange {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.world-menu-arrange:hover { background: var(--surface-2); }
+.world-menu-arrange > svg { flex-shrink: 0; margin: 0 7px; color: var(--accent-strong); }
+.world-menu-arrange span { display: grid; line-height: 1.3; }
+.world-menu-arrange strong { font-size: 14px; font-weight: 600; }
+.world-menu-arrange small { color: var(--text-3); font-size: 12px; }

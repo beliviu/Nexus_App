@@ -131,14 +131,6 @@ body:has(.home-screen) .companion-orb { display: none; }
 
 .home-screen.tone-light { text-shadow: 0 1px 12px rgb(255 255 255 / 60%); }
 
-.home-center {
-  display: grid;
-  min-height: 0;
-  align-self: center;
-  justify-items: center;
-  margin-top: -3vh;
-}
-
 .home-date {
   margin: 0;
   font-size: clamp(14px, 2.2vh, 16px);
@@ -282,19 +274,20 @@ body:has(.home-screen) .companion-orb { display: none; }
 /* Motion: Home settles in from above, leaves upward into the dashboard,
    and the chevron breathes once in a while. */
 @media (prefers-reduced-motion: no-preference) {
-  .home-center { animation: home-in .7s var(--ease) both; }
+  /* `translate`, not `transform`: a moved piece keeps its own transform. */
+  .home-item { animation: home-in .7s var(--ease) both; }
   .home-quote { animation: home-in .7s .12s var(--ease) both; }
   .home-clock { animation: home-clock 1.2s var(--ease) both; }
   .home-chevron svg { animation: home-nudge 4s 1.5s ease-in-out infinite; }
 
-  .home-screen.is-leaving :is(.home-center, .home-quote, .home-chevron) {
+  .home-screen.is-leaving :is(.home-stage, .home-quote, .home-chevron) {
     opacity: 0;
-    transform: translateY(-36px);
-    transition: opacity .2s ease-in, transform .2s ease-in;
+    translate: 0 -36px;
+    transition: opacity .2s ease-in, translate .2s ease-in;
   }
 }
 
-@keyframes home-in { from { opacity: 0; transform: translateY(-14px); } }
+@keyframes home-in { from { opacity: 0; translate: 0 -14px; } }
 @keyframes home-clock { from { opacity: 0; letter-spacing: 0; filter: blur(6px); } }
 
 @keyframes home-nudge {

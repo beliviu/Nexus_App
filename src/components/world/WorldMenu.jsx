@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, MountainSnow } from 'lucide-react'
+import { Check, LayoutDashboard, MountainSnow } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import WallpaperControls from './WallpaperControls.jsx'
 import { pickNote, worlds } from './worlds.js'
 
@@ -42,6 +43,10 @@ export default function WorldMenu({ world, onWorld, wallpaper }) {
       </button>
       {open && (
         <div className="world-menu-panel">
+          <Link className="world-menu-arrange" onClick={() => setOpen(false)} to="/?edit=1">
+            <LayoutDashboard size={16} aria-hidden="true" />
+            <span><strong>Arrange Home</strong><small>Clock design, place and size</small></span>
+          </Link>
           {wallpaper?.hasWallpaper && <p className="world-menu-note">{pickNote(wallpaper)}</p>}
           <div className="world-menu-list" role="radiogroup" aria-label="World">
             {worlds.map((item) => (
