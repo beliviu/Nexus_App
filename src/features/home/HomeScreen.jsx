@@ -11,6 +11,7 @@ import NowCard from '../today/NowCard.jsx'
 import { nextImportant, rankTasks } from '../today/planDay.js'
 import HomeClock from './HomeClock.jsx'
 import HomeEditBar from './HomeEditBar.jsx'
+import HomeWidget from './HomeWidget.jsx'
 import { fromFraction, homeItems, layoutFor, layoutKey, snapBox, toFraction } from './homeLayout.js'
 import useHomeLook from './useHomeLook.js'
 
@@ -34,7 +35,7 @@ const deviceNames = {
 }
 
 // Where a piece sits when its layout has the other piece but not this one.
-const fallback = { clock: { x: 0.5, y: 0.34, scale: 1 }, cards: { x: 0.5, y: 0.74, scale: 1 } }
+const fallback = { clock: { x: 0.5, y: 0.34, scale: 1 }, cards: { x: 0.5, y: 0.7, scale: 1 }, widget: { x: 0.5, y: 0.9, scale: 1 } }
 const holdMs = 550
 
 function getGreeting(hour) {
@@ -65,7 +66,7 @@ export default function HomeScreen() {
   const { world, wallpaper } = useOutletContext() ?? {}
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const { look, setClock, placeItem, resetLayout, syncError } = useHomeLook()
+  const { look, setClock, setReminder, setWidget, placeItem, resetLayout, syncError } = useHomeLook()
   const [now, setNow] = useState(() => new Date())
   const [leaving, setLeaving] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -77,7 +78,9 @@ export default function HomeScreen() {
   const stageRef = useRef(null)
   const clockRef = useRef(null)
   const cardsRef = useRef(null)
-  const itemRefs = { clock: clockRef, cards: cardsRef }
+  const widgetRef = useRef(null)
+  const itemRefs = { clock: clockRef, cards: cardsRef, widget: widgetRef }
+  const hasWidget = look.widget !== 'none'
   const start = useRef(null)
   const hold = useRef(null)
   const dragging = useRef(null)
@@ -119,10 +122,11 @@ export default function HomeScreen() {
         return JSON.stringify(next) === JSON.stringify(old) ? old : next
       })
     })
-    for (const element of [stageRef.current, clockRef.current, cardsRef.current]) if (element) observer.observe(element)
+    for (const element of [stageRef.current, clockRef.current, cardsRef.current, widgetRef.current]) if (element) observer.observe(element)
     return () => observer.disconnect()
+    // The widget comes and goes, so it is watched again when it does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [hasWidget])
 
   // ?edit=1 (from the world menu) opens Home ready to arrange.
   useEffect(() => {
@@ -362,7 +366,7 @@ export default function HomeScreen() {
               <span>{focusTask ? focusTask.title : 'Choose what matters today'}</span>
             </Link>
           )}
-          {guiding && <NowCard className="home-now" onPlan={() => navigate('/planner?plan=1')} />}
+          {guiding && <NowCard className="home-now" onPlan={() => navigate('/planner?plan=1')} variant={look.reminder} />}
           {next && !guiding && (
             <Link className="home-next" tabIndex={editing ? -1 : undefined} to={next.href} aria-label={`Next: ${next.title}, ${next.when}`}>
               <CalendarClock aria-hidden="true" size={14} strokeWidth={2} />
@@ -372,6 +376,20 @@ export default function HomeScreen() {
           )}
           {editing && <span aria-hidden="true" className="home-item-shield" />}
         </div>
+
+        {hasWidget && (
+          <div
+            aria-label={editing ? 'Widget: drag to move' : undefined}
+            className={itemClass('widget')}
+            ref={widgetRef}
+            style={itemStyle('widget')}
+            tabIndex={editing ? 0 : undefined}
+            {...itemEvents('widget')}
+          >
+            <HomeWidget blocks={marked} day={day} kind={look.widget} now={now} tasks={tasks} />
+            {editing && <span aria-hidden="true" className="home-item-shield" />}
+          </div>
+        )}
 
         {guides.includes('center-x') && <span aria-hidden="true" className="home-guide is-x" style={{ left: '50%' }} />}
         {guides.includes('left') && <span aria-hidden="true" className="home-guide is-x" style={{ left: 16 }} />}
@@ -388,10 +406,12 @@ export default function HomeScreen() {
 
       {editing && (
         <HomeEditBar
-          design={design}
           deviceLabel={deviceNames[key]}
+          look={look}
           note={syncError || 'Drag to move. Each device keeps its own layout.'}
-          onDesign={setClock}
+          onClock={setClock}
+          onReminder={setReminder}
+          onWidget={setWidget}
           onDone={() => setEditing(false)}
           onReset={() => resetLayout(key)}
           onScale={changeScale}

@@ -16,15 +16,22 @@ import {
   resetLayout,
   snapBox,
   toFraction,
+  reminderIds,
+  wakingWindowAt,
+  widgetIds,
   withClock,
   withItem,
+  withReminder,
+  withWidget,
 } from './homeLayout.js'
 
 const at = (hour, minute = 0, day = 14) => new Date(2026, 11, day, hour, minute)
 
 test('constants list the clocks, items, layouts and scale limits', () => {
   assert.deepEqual(clockIds, ['thin', 'hud', 'dual', 'stacked', 'glass'])
-  assert.deepEqual(homeItems, ['clock', 'cards'])
+  assert.deepEqual(homeItems, ['clock', 'cards', 'widget'])
+  assert.deepEqual(reminderIds, ['card', 'pill', 'countdown'])
+  assert.deepEqual(widgetIds, ['none', 'plant', 'battery', 'countdown'])
   assert.deepEqual(layoutKeys, ['phone', 'phone-wide', 'tablet', 'tablet-tall', 'desktop'])
   assert.equal(minScale, 0.6)
   assert.equal(maxScale, 1.8)
@@ -45,11 +52,24 @@ test('layoutKey tells the device shape from the window size', () => {
 })
 
 test('cleanLook gives a valid look from anything', () => {
-  const empty = { clock: 'thin', layouts: {} }
+  const empty = { clock: 'thin', reminder: 'card', widget: 'none', layouts: {} }
   for (const junk of [null, undefined, 5, 'x', [], true, () => {}]) assert.deepEqual(cleanLook(junk), empty)
   assert.deepEqual(cleanLook({ clock: 3, layouts: 'nope' }), empty)
   assert.deepEqual(cleanLook({ clock: 'neon', layouts: null }), empty)
   assert.equal(cleanLook({ clock: 'glass' }).clock, 'glass')
+})
+
+test('cleanLook validates reminder and widget and defaults old looks', () => {
+  assert.deepEqual(cleanLook({ clock: 'hud', layouts: {} }), { clock: 'hud', reminder: 'card', widget: 'none', layouts: {} })
+  assert.equal(cleanLook({ reminder: 'pill', widget: 'plant' }).reminder, 'pill')
+  assert.equal(cleanLook({ reminder: 'pill', widget: 'plant' }).widget, 'plant')
+  assert.equal(cleanLook({ reminder: 'banner', widget: 'orb' }).reminder, 'card')
+  assert.equal(cleanLook({ reminder: 7, widget: null }).widget, 'none')
+})
+
+test('cleanLook keeps a widget position', () => {
+  const look = cleanLook({ layouts: { phone: { widget: { x: 2, y: 0.25, scale: 1.2 } } } })
+  assert.deepEqual(look.layouts.phone.widget, { x: 1, y: 0.25, scale: 1.2 })
 })
 
 test('cleanLook drops unknown layouts and items and fixes numbers', () => {
@@ -69,6 +89,8 @@ test('cleanLook drops unknown layouts and items and fixes numbers', () => {
   })
   assert.deepEqual(look, {
     clock: 'hud',
+    reminder: 'card',
+    widget: 'none',
     layouts: {
       phone: {
         clock: { x: 1, y: 0, scale: maxScale },
@@ -109,11 +131,33 @@ test('withClock picks a design and ignores an unknown one', () => {
   assert.equal(withClock(look, 'nope').clock, 'thin')
 })
 
+test('withReminder and withWidget pick an option and ignore an unknown one', () => {
+  const look = cleanLook({ clock: 'hud', layouts: { phone: { clock: { x: 0.5, y: 0.2, scale: 1 } } } })
+  const pill = withReminder(look, 'pill')
+  assert.equal(pill.reminder, 'pill')
+  assert.equal(pill.clock, 'hud')
+  assert.deepEqual(pill.layouts, look.layouts)
+  assert.equal(look.reminder, 'card')
+  assert.deepEqual(withReminder(look, 'nope'), look)
+  const plant = withWidget(look, 'plant')
+  assert.equal(plant.widget, 'plant')
+  assert.equal(plant.reminder, 'card')
+  assert.deepEqual(withWidget(look, 'orb'), look)
+  assert.deepEqual(withWidget({ clock: 'x' }, 'battery').clock, 'thin')
+})
+
+test('wakingWindowAt gives the window that is running or next', () => {
+  const day = { wake: '06:00', sleep: '01:00' }
+  assert.deepEqual(wakingWindowAt(at(12), day), { start: at(6), end: at(1, 0, 15) })
+  assert.deepEqual(wakingWindowAt(at(0, 30), day), { start: at(6, 0, 13), end: at(1, 0, 14) })
+  assert.deepEqual(wakingWindowAt(at(3), day), { start: at(6), end: at(1, 0, 15) })
+})
+
 test('withItem moves or resizes one item on one layout', () => {
   const look = cleanLook(null)
   const placed = withItem(look, 'phone', 'clock', { x: 0.3, y: 0.2 })
   assert.deepEqual(placed.layouts.phone.clock, { x: 0.3, y: 0.2, scale: 1 })
-  assert.deepEqual(look, { clock: 'thin', layouts: {} })
+  assert.deepEqual(look, { clock: 'thin', reminder: 'card', widget: 'none', layouts: {} })
 
   const resized = withItem(placed, 'phone', 'clock', { scale: 1.5 })
   assert.deepEqual(resized.layouts.phone.clock, { x: 0.3, y: 0.2, scale: 1.5 })
@@ -128,6 +172,7 @@ test('withItem cleans the result and ignores unknown keys or items', () => {
   assert.deepEqual(withItem(look, 'phone', 'clock', { scale: 99 }).layouts.phone.clock.scale, maxScale)
   assert.deepEqual(withItem(look, 'watch', 'clock', { x: 0.1 }), look)
   assert.deepEqual(withItem(look, 'phone', 'weather', { x: 0.1 }), look)
+  assert.deepEqual(withItem(look, 'phone', 'widget', { x: 0.2 }).layouts.phone.widget, { x: 0.2, y: 0.5, scale: 1 })
 })
 
 test('resetLayout forgets one layout only', () => {

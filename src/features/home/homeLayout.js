@@ -1,7 +1,9 @@
 // Pure rules for the customisable Home screen: clock designs, where each item
 // sits per device shape, magnetic snapping and the day-progress line.
 export const clockIds = ['thin', 'hud', 'dual', 'stacked', 'glass']
-export const homeItems = ['clock', 'cards']
+export const reminderIds = ['card', 'pill', 'countdown']
+export const widgetIds = ['none', 'plant', 'battery', 'countdown']
+export const homeItems = ['clock', 'cards', 'widget']
 export const layoutKeys = ['phone', 'phone-wide', 'tablet', 'tablet-tall', 'desktop']
 export const minScale = 0.6
 export const maxScale = 1.8
@@ -48,12 +50,27 @@ export function cleanLook(saved) {
       if (Object.keys(items).length) layouts[key] = items
     }
   }
-  return { clock: clockIds.includes(source.clock) ? source.clock : 'thin', layouts }
+  return {
+    clock: clockIds.includes(source.clock) ? source.clock : 'thin',
+    reminder: reminderIds.includes(source.reminder) ? source.reminder : 'card',
+    widget: widgetIds.includes(source.widget) ? source.widget : 'none',
+    layouts,
+  }
 }
 
 export function withClock(look, id) {
   const clean = cleanLook(look)
   return clockIds.includes(id) ? { ...clean, clock: id } : clean
+}
+
+export function withReminder(look, id) {
+  const clean = cleanLook(look)
+  return reminderIds.includes(id) ? { ...clean, reminder: id } : clean
+}
+
+export function withWidget(look, id) {
+  const clean = cleanLook(look)
+  return widgetIds.includes(id) ? { ...clean, widget: id } : clean
 }
 
 export function withItem(look, key, item, patch) {
@@ -141,13 +158,19 @@ function wakingWindow(base, day, offset) {
   return { start, end }
 }
 
-export function dayProgress(now, day, blocks = []) {
-  let { start, end } = wakingWindow(now, day, 0)
+// The waking window that is running at `now`, or today's if none is.
+export function wakingWindowAt(now, day) {
+  const today = wakingWindow(now, day, 0)
   // Just after midnight the previous day's window may still be running.
-  if (now < start) {
+  if (now < today.start) {
     const yesterday = wakingWindow(now, day, -1)
-    if (now <= yesterday.end) ({ start, end } = yesterday)
+    if (now <= yesterday.end) return yesterday
   }
+  return today
+}
+
+export function dayProgress(now, day, blocks = []) {
+  const { start, end } = wakingWindowAt(now, day)
   const length = end - start
   const percent = clamp(Math.round(((now - start) / length) * 100), 0, 100)
   const marks = blocks

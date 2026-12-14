@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../auth/AuthContext.jsx'
-import { cleanLook, resetLayout as withoutLayout, withClock, withItem } from './homeLayout.js'
+import { cleanLook, resetLayout as withoutLayout, withClock, withItem, withReminder, withWidget } from './homeLayout.js'
 import { fetchLook, loadLook, pushLook, saveLook } from './homeLookStore.js'
 
 const pushDelay = 800 // a drag changes the look many times; only the last is sent
@@ -68,8 +68,10 @@ export default function useHomeLook() {
   }
 
   const setClock = (id) => change(withClock(latest.current, id))
+  const setReminder = (id) => change(withReminder(latest.current, id))
+  const setWidget = (id) => change(withWidget(latest.current, id))
   const placeItem = (key, item, patch) => change(withItem(latest.current, key, item, patch))
   const resetLayout = (key) => change(withoutLayout(latest.current, key))
 
-  return { look, setClock, placeItem, resetLayout, syncError }
+  return { look, setClock, setReminder, setWidget, placeItem, resetLayout, syncError }
 }
