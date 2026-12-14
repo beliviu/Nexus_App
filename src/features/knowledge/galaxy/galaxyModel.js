@@ -213,29 +213,66 @@ function placeClusters(clusters) {
   })
 }
 
-function blobPoint(random, radius) {
-  const up = random() * 2 - 1
-  const turn = random() * 2 * Math.PI
-  const flat = Math.sqrt(1 - up * up)
-  const reach = radius * (0.15 + 0.85 * Math.pow(random(), 0.6))
-  return [flat * Math.cos(turn) * reach, up * reach * 0.35, flat * Math.sin(turn) * reach]
+// Each group is a small solar system: a planet in the middle and its stars
+// on a few rings around it, all in one gently tilted plane. The rings are kept
+// well apart, so stars on different rings never touch.
+function shapeSystem(cluster) {
+  const seed = hashString(`${cluster.id}#tilt`) / 4294967296
+  const planet = round3(clamp(cluster.radius * 0.3, 1.1, 2.6))
+  const inner = planet * 1.5 + 0.7
+  const outer = cluster.radius - 0.2
+  let rings = clamp(Math.round(Math.sqrt(cluster.count) * 0.7), 1, 6)
+  while (rings > 1 && (outer - inner) / (rings - 1) < 1.1) rings -= 1
+  cluster.planet = planet
+  cluster.orbits = rings === 1
+    ? [round3((inner + outer) / 2)]
+    : Array.from({ length: rings }, (_, index) => round3(inner + ((outer - inner) * index) / (rings - 1)))
+  cluster.tilt = [round3((seed - 0.5) * 0.44), round3((((seed * 7.31) % 1) - 0.5) * 0.44)]
 }
 
-// Soft blob per cluster; a crowded spot is retried so stars don't stack.
+// A point on one of a system's rings, relative to its planet.
+export function orbitPoint(tilt, radius, angle) {
+  const x = Math.cos(angle) * radius
+  const z = Math.sin(angle) * radius
+  // Turned about x, then about z, by the system's tilt.
+  const y1 = -z * Math.sin(tilt[0])
+  const z1 = z * Math.cos(tilt[0])
+  return [x * Math.cos(tilt[1]) - y1 * Math.sin(tilt[1]), x * Math.sin(tilt[1]) + y1 * Math.cos(tilt[1]), z1]
+}
+
+// A star keeps its ring and angle from its id, so adding one moves no other
+// unless they would touch; a crowded spot is retried, and if every try is
+// crowded the roomiest one is kept.
 function placeStars(stars, cluster) {
   const placed = []
+  const total = cluster.orbits.reduce((sum, radius) => sum + radius, 0)
   stars.sort((a, b) => (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0))
   stars.forEach((star) => {
     const random = seededRandom(hashString(String(star.id)))
-    let point = blobPoint(random, cluster.radius)
-    for (let tries = 1; tries < 12; tries += 1) {
-      const crowded = placed.some((other) => Math.hypot(
-        other[0] - point[0], other[1] - point[1], other[2] - point[2]) < 0.9)
-      if (!crowded) break
-      point = blobPoint(random, cluster.radius)
+    // Longer rings hold more stars.
+    const pick = () => {
+      let weight = random() * total
+      let ring = 0
+      while (ring < cluster.orbits.length - 1 && weight > cluster.orbits[ring]) {
+        weight -= cluster.orbits[ring]
+        ring += 1
+      }
+      return orbitPoint(cluster.tilt, cluster.orbits[ring], random() * 2 * Math.PI)
     }
-    placed.push(point)
-    star.position = roundAll(point.map((value, axis) => value + cluster.center[axis]))
+    const room = (point) => placed.reduce((least, other) => Math.min(least, Math.hypot(
+      other[0] - point[0], other[1] - point[1], other[2] - point[2])), Infinity)
+    let best = pick()
+    let bestRoom = room(best)
+    for (let tries = 1; tries < 24 && bestRoom < 0.9; tries += 1) {
+      const point = pick()
+      const space = room(point)
+      if (space > bestRoom) {
+        best = point
+        bestRoom = space
+      }
+    }
+    placed.push(best)
+    star.position = roundAll(best.map((value, axis) => value + cluster.center[axis]))
     star.color = cluster.color
   })
 }
@@ -287,6 +324,7 @@ export function buildGalaxy(input = {}) {
 
   const stars = clusters.flatMap((cluster) => {
     const members = groups.get(cluster.id)
+    shapeSystem(cluster)
     placeStars(members, cluster)
     return members
   })
@@ -346,7 +384,10 @@ export function viewFor(target, aspect = 1) {
     return lookFrom(target.position, outward(target.position, 35), 7 * room)
   }
   const distance = Math.max(target.radius ?? 0, 20) * 1.9 * room
-  const angle = (50 * Math.PI) / 180
+  // A tall screen looks down more steeply: the ring then shows rounder and
+  // fills the height instead of leaving a band of empty sky above and below.
+  const steep = aspect < 1 ? clamp((1 - aspect) / 0.5, 0, 1) * 20 : 0
+  const angle = ((50 + steep) * Math.PI) / 180
   return lookFrom([0, 0, 0], [0, Math.sin(angle), Math.cos(angle)], distance)
 }
 

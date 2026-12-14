@@ -1,6 +1,6 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowUpRight, Link2, Maximize2, Orbit, Plus, RotateCcw, Search, X } from 'lucide-react'
+import { ArrowUpRight, Expand, Link2, Orbit, Plus, RotateCcw, Search, Shrink, X, ZoomOut } from 'lucide-react'
 import useMediaQuery from '../../../hooks/useMediaQuery.js'
 import { hasWebGL } from '../../study/library/LibraryStates.jsx'
 import { useReducedMotion } from '../../study/library/libraryTheme.js'
@@ -378,6 +378,9 @@ export default function GalaxyView({ notes, tasks, habits, goals, onNewNote }) {
   const [token, setToken] = useState(0)
   const [hint, setHint] = useState(true)
   const [dashboard, setDashboard] = useState(false)
+  const [full, setFull] = useState(false)
+  const [floor, setFloor] = useState(0)
+  const floorRef = useRef(null)
   const [recentKeys, setRecentKeys] = useState(readRecent)
   // Stars changed since the person was last here burn gold.
   const [since] = useState(lastVisit)
@@ -431,15 +434,27 @@ export default function GalaxyView({ notes, tasks, habits, goals, onNewNote }) {
 
   // Escape closes the card or the dashboard, as it closes menus elsewhere in the app.
   useEffect(() => {
-    if (!selectedKey && !dashboard) return undefined
+    if (!selectedKey && !dashboard && !full) return undefined
     const close = (event) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
       if (dashboard) closeDashboard()
-      else setSelectedKey(null)
+      else if (selectedKey) setSelectedKey(null)
+      else setFull(false)
     }
     window.addEventListener('keydown', close)
     return () => window.removeEventListener('keydown', close)
-  }, [closeDashboard, dashboard, selectedKey])
+  }, [closeDashboard, dashboard, full, selectedKey])
+
+  // The strip at the bottom kept clear for the phone's dock (none on wider
+  // screens or in full screen): the camera centres above it too.
+  useEffect(() => {
+    const element = floorRef.current
+    if (!element) return undefined
+    const observer = new ResizeObserver(() => setFloor(element.offsetHeight))
+    observer.observe(element)
+    setFloor(element.offsetHeight)
+    return () => observer.disconnect()
+  }, [full, phone])
 
   // A screen reader lands on the dashboard's title as soon as it opens.
   useEffect(() => {
@@ -465,8 +480,8 @@ export default function GalaxyView({ notes, tasks, habits, goals, onNewNote }) {
     return () => observer.disconnect()
   }, [panel])
   const insets = useMemo(() => (panelOpen
-    ? phone ? { bottom: cardSize.height + 24, right: 0 } : { bottom: 0, right: cardSize.width + 28 }
-    : { bottom: 56, right: 0 }), [cardSize, panelOpen, phone])
+    ? phone ? { bottom: cardSize.height + 24 + floor, right: 0 } : { bottom: floor, right: cardSize.width + 28 }
+    : { bottom: 56 + floor, right: 0 }), [cardSize, floor, panelOpen, phone])
 
   const matches = useMemo(() => (query.trim() ? searchStars(galaxy.stars, query, Infinity) : null), [galaxy.stars, query])
   const matchKeys = useMemo(() => (matches ? new Set(matches.map((star) => star.key)) : null), [matches])
@@ -477,8 +492,10 @@ export default function GalaxyView({ notes, tasks, habits, goals, onNewNote }) {
   const target = useMemo(() => {
     if (selected) return { type: 'star', position: selected.position }
     if (focusCluster) return { type: 'cluster', center: focusCluster.center, radius: focusCluster.radius }
-    return { type: 'overview', radius: galaxy.radius * 1.18 }
-  }, [focusCluster, galaxy.radius, selected])
+    // A phone's narrow sky gets a tighter margin; names at the edge are kept
+    // on screen by the label layer anyway.
+    return { type: 'overview', radius: galaxy.radius * (phone ? 1.06 : 1.18) }
+  }, [focusCluster, galaxy.radius, phone, selected])
 
   const anchors = useMemo(
     // A phone names fewer moons; the card lists them all.
@@ -580,7 +597,8 @@ export default function GalaxyView({ notes, tasks, habits, goals, onNewNote }) {
   const drawn = study.ready && webgl && !lost
 
   return (
-    <div className={`galaxy${panelOpen ? ' has-card' : ''}`}>
+    <div className={`galaxy${panelOpen ? ' has-card' : ''}${full ? ' is-full' : ''}`}>
+      <div aria-hidden="true" className="galaxy-floor" ref={floorRef} />
       {stage}
 
       {drawn && (
@@ -616,9 +634,19 @@ export default function GalaxyView({ notes, tasks, habits, goals, onNewNote }) {
           <div className="galaxy-tools">
             {(focusId || selected) && (
               <button aria-label="Show the whole galaxy" className="galaxy-icon is-glass" onClick={() => fly(null)} title="Whole galaxy" type="button">
-                <Maximize2 size={16} />
+                <ZoomOut size={16} />
               </button>
             )}
+            <button
+              aria-label={full ? 'Leave galaxy full screen' : 'Galaxy full screen'}
+              aria-pressed={full}
+              className="galaxy-icon is-glass"
+              onClick={() => setFull((value) => !value)}
+              title={full ? 'Leave galaxy full screen' : 'Galaxy full screen'}
+              type="button"
+            >
+              {full ? <Shrink size={16} /> : <Expand size={16} />}
+            </button>
             {!empty && (
               <button
                 aria-expanded={dashboard}

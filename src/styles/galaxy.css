@@ -1,18 +1,21 @@
 /* ============================================================
    Knowledge galaxy (features/knowledge/galaxy)
-   The sky is always night, whatever the theme: a window into space.
-   Panels over it are dark glass with fixed colours for that reason.
+   The sky is always night, whatever the theme: a window into real space,
+   black, not violet. Panels over it are neutral dark glass with fixed
+   colours for that reason.
    ============================================================ */
 
 .galaxy-frame { display: flex; min-height: 0; flex-direction: column; gap: 10px; }
 
 .galaxy {
-  --glass: rgb(9 13 28 / 64%);
-  --glass-strong: rgb(11 16 34 / 86%);
-  --glass-line: rgb(190 205 255 / 14%);
-  --sky-text: #e6ebfb;
-  --sky-text-2: #a9b3d1;
-  --sky-text-3: #7c87a8;
+  --glass: rgb(9 11 15 / 72%);
+  --glass-strong: rgb(11 13 18 / 90%);
+  --glass-line: rgb(220 228 245 / 13%);
+  --sky-text: #e9edf4;
+  --sky-text-2: #afb7c5;
+  --sky-text-3: #828b9b;
+  /* Room kept clear at the bottom: the phone's floating dock sits over the sky. */
+  --floor: 0px;
 
   position: relative;
   isolation: isolate;
@@ -21,12 +24,9 @@
   height: 72vh;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgb(120 140 220 / 14%);
+  border: 1px solid rgb(200 210 230 / 9%);
   border-radius: var(--radius);
-  background:
-    radial-gradient(ellipse 60% 45% at 50% 46%, rgb(40 60 140 / 34%), transparent 70%),
-    radial-gradient(ellipse 90% 70% at 30% 20%, rgb(70 40 140 / 18%), transparent 70%),
-    linear-gradient(180deg, #060915 0%, #04060e 100%);
+  background: radial-gradient(ellipse 50% 38% at 50% 46%, rgb(18 24 34 / 55%), transparent 72%), #010204;
   color: var(--sky-text);
   color-scheme: dark;
 }
@@ -76,8 +76,8 @@
   padding: 3px 9px;
   border: 1px solid rgb(190 205 255 / 12%);
   border-radius: 999px;
-  background: rgb(6 10 24 / 52%);
-  color: #dfe6ff;
+  background: rgb(3 4 7 / 58%);
+  color: #e2e7f0;
   font: 650 11.5px/1.3 var(--font);
   white-space: nowrap;
   backdrop-filter: blur(6px);
@@ -88,17 +88,17 @@
 .galaxy-label i { width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%; box-shadow: 0 0 8px currentColor; }
 
 .galaxy-label.is-cluster { padding: 5px 12px; font-size: 13px; letter-spacing: .01em; }
-.galaxy-label.is-cluster.is-active { border-color: rgb(220 230 255 / 38%); background: rgb(14 20 44 / 72%); }
-.galaxy-label.is-star { padding: 2px 8px; border-color: transparent; background: rgb(6 10 24 / 40%); font-weight: 600; }
-.galaxy-label.is-selected { border-color: rgb(255 255 255 / 45%); background: rgb(14 20 44 / 80%); color: #fff; }
+.galaxy-label.is-cluster.is-active { border-color: rgb(225 232 245 / 36%); background: rgb(14 17 23 / 78%); }
+.galaxy-label.is-star { padding: 2px 8px; border-color: transparent; background: rgb(3 4 7 / 44%); font-weight: 600; }
+.galaxy-label.is-selected { border-color: rgb(255 255 255 / 45%); background: rgb(14 17 23 / 84%); color: #fff; }
 
 .galaxy-label.is-moon {
   max-width: 150px;
   margin-top: -6px;
   padding: 1px 7px;
   border-color: transparent;
-  background: rgb(6 10 24 / 46%);
-  color: #c9d5f5;
+  background: rgb(3 4 7 / 50%);
+  color: #ccd4e2;
   font-size: 10.5px;
   font-weight: 600;
 }
@@ -107,7 +107,7 @@
   padding: 2px 10px;
   border-color: transparent;
   background: transparent;
-  color: rgb(214 226 255 / 75%);
+  color: rgb(222 228 240 / 72%);
   font-size: 10.5px;
   font-weight: 800;
   letter-spacing: .34em;
@@ -134,6 +134,9 @@
 
 .galaxy-tools { display: flex; flex-shrink: 0; gap: 8px; }
 
+/* Measured by the view, so the camera keeps the floor clear too. */
+.galaxy-floor { position: absolute; right: 0; bottom: 0; left: 0; height: var(--floor); pointer-events: none; visibility: hidden; }
+
 /* The keyboard's way to the core's dashboard; the canvas itself is a picture. */
 .galaxy-brain-button {
   display: inline-flex;
@@ -152,7 +155,7 @@
 }
 
 .galaxy-brain-button:hover { color: var(--sky-text); }
-.galaxy-brain-button[aria-expanded="true"] { border-color: rgb(210 222 255 / 42%); background: rgb(30 42 86 / 78%); color: #fff; }
+.galaxy-brain-button[aria-expanded="true"] { border-color: rgb(220 228 242 / 40%); background: rgb(40 46 58 / 86%); color: #fff; }
 
 @media (max-width: 860px) {
   .galaxy-brain-button { padding: 0; }
@@ -171,7 +174,7 @@
   backdrop-filter: blur(14px);
 }
 
-.galaxy-search:focus-within { border-color: rgb(170 195 255 / 45%); }
+.galaxy-search:focus-within { border-color: rgb(200 212 235 / 45%); }
 
 .galaxy-search input {
   min-width: 0;
@@ -261,7 +264,7 @@
 .galaxy-bottom {
   position: absolute;
   right: 0;
-  bottom: 12px;
+  bottom: calc(var(--floor) + 12px);
   left: 0;
   z-index: 3;
   display: grid;
@@ -315,8 +318,8 @@
 .galaxy-chip:hover { color: var(--sky-text); }
 
 .galaxy-chip[aria-pressed="true"] {
-  border-color: rgb(210 222 255 / 42%);
-  background: rgb(30 42 86 / 78%);
+  border-color: rgb(220 228 242 / 40%);
+  background: rgb(40 46 58 / 86%);
   color: #fff;
 }
 
@@ -325,7 +328,7 @@
 .galaxy-card {
   position: absolute;
   right: 10px;
-  bottom: 10px;
+  bottom: calc(var(--floor) + 10px);
   left: 10px;
   z-index: 4;
   display: grid;
@@ -426,8 +429,8 @@
   padding: 0 18px;
   border: 0;
   border-radius: 12px;
-  background: linear-gradient(180deg, #e9efff, #c9d6ff);
-  color: #121a36;
+  background: linear-gradient(180deg, #f3f5f9, #d5dbe5);
+  color: #0d1118;
   font: 750 14px var(--font);
 }
 
@@ -467,7 +470,7 @@
   padding: 4px 10px;
   overflow: hidden;
   border-radius: 999px;
-  background: rgb(160 185 255 / 8%);
+  background: rgb(210 220 240 / 7%);
   color: var(--sky-text-2);
   font-size: 12.5px;
   text-overflow: ellipsis;
@@ -494,7 +497,7 @@
   gap: 2px;
   padding: 10px 12px;
   border-radius: 14px;
-  background: rgb(160 185 255 / 6%);
+  background: rgb(210 220 240 / 5%);
 }
 
 .galaxy-figures dd { margin: 0; color: #fff; font-size: 22px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.1; }
@@ -509,11 +512,11 @@
   height: max(3px, var(--fill));
   flex: 1;
   border-radius: 2px 2px 0 0;
-  background: rgb(132 162 255 / 72%);
+  background: rgb(160 182 214 / 75%);
 }
 
-.galaxy-bars > span.is-empty { height: 2px; background: rgb(150 170 230 / 18%); }
-.galaxy-bars > span.is-today { background: #d6e2ff; }
+.galaxy-bars > span.is-empty { height: 2px; background: rgb(190 200 220 / 16%); }
+.galaxy-bars > span.is-today { background: #eef2f8; }
 
 .galaxy-bars-axis { display: flex; justify-content: space-between; color: var(--sky-text-3); font-size: 11px; font-weight: 600; }
 .galaxy-panel-note { margin: 0; color: var(--sky-text-3); font-size: 11.5px; line-height: 1.4; }
@@ -570,7 +573,7 @@
   flex: 1;
   align-content: start;
   gap: 18px;
-  padding: 16px;
+  padding: 16px 16px calc(var(--floor) + 16px);
   overflow-y: auto;
 }
 
@@ -690,6 +693,55 @@
   .galaxy-open {
     position: sticky;
     bottom: 0;
-    box-shadow: 0 -10px 18px 4px rgb(11 16 34 / 92%);
+    box-shadow: 0 -10px 18px 4px rgb(11 13 18 / 92%);
   }
+}
+
+/* ---------- More room for the sky ---------- */
+
+/* Wide screens: the galaxy may use the full width of the page. */
+.screen-page:has(> .galaxy-frame) { max-width: none; }
+
+/* Phones: edge to edge, and down behind the floating dock, which keeps
+   floating over the sky; everything the galaxy shows stays above it. */
+@media (max-width: 860px) {
+  .galaxy-frame {
+    margin-right: calc(-1 * max(16px, env(safe-area-inset-right)));
+    margin-left: calc(-1 * max(16px, env(safe-area-inset-left)));
+  }
+
+  .galaxy-frame > .galaxy { border-width: 1px 0 0; border-radius: 0; }
+}
+
+@media (min-height: 34em) and (max-width: 860px) {
+  .galaxy-frame { margin-bottom: calc(-1 * (102px + env(safe-area-inset-bottom))); }
+  .galaxy-frame > .galaxy { --floor: calc(104px + env(safe-area-inset-bottom)); }
+}
+
+/* Full screen: the galaxy over the whole app until it is closed again. The
+   page's entry animation keeps a transform alive (fill: both), which would
+   pin a fixed child inside the page, so it is dropped while full screen. */
+.page-content > :has(.galaxy.is-full) { animation: none; }
+
+/* Full screen: the galaxy over the whole app until it is closed again. */
+.galaxy-frame > .galaxy.is-full {
+  --floor: env(safe-area-inset-bottom);
+
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  height: auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+/* The app's floating buttons live in another stacking context, so they are
+   hidden rather than out-stacked while the galaxy has the screen. */
+body:has(.galaxy.is-full) :is(.capture-fab, .bottom-navigation) { display: none; }
+
+.galaxy.is-full .galaxy-top {
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  left: max(12px, env(safe-area-inset-left));
 }

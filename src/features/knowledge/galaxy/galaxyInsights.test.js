@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildGalaxy } from './galaxyModel.js'
-import { activityPeak, cometOrbits, freshKeys, galaxyStats, headingsOf, moonOrbit, moonPoint, pushRecent, sinceOf } from './galaxyInsights.js'
+import { activityPeak, cometOrbits, planetLook, rippleDelays, skyField, freshKeys, galaxyStats, headingsOf, moonOrbit, moonPoint, pushRecent, sinceOf } from './galaxyInsights.js'
 
 const now = new Date(2026, 11, 14, 12)
 const daysAgo = (days) => new Date(2026, 11, 14 - days, 12).toISOString()
@@ -90,4 +90,31 @@ test('comets fly outside the groups', () => {
     assert.ok(comet.minor > 40 * 1.1 && comet.major > comet.minor)
     assert.ok(comet.speed > 0)
   })
+})
+
+test('the sky is three shells of stars, deterministic and mostly faint', () => {
+  const sky = skyField(3000, 40)
+  assert.equal(sky.positions.length, 9000)
+  assert.deepEqual(skyField(50, 40).positions, skyField(50, 40).positions)
+  let faint = 0
+  for (let i = 0; i < 3000; i++) {
+    const reach = Math.hypot(sky.positions[i * 3], sky.positions[i * 3 + 1], sky.positions[i * 3 + 2])
+    assert.ok(reach >= 40 * 2.4 - 1e-3 && reach <= 40 * 8.5 + 1e-3)
+    assert.ok([0, 0.5, 1].includes(sky.depths[i]))
+    if (sky.sizes[i] < 1.6) faint += 1
+  }
+  assert.ok(faint > 3000 * 0.6)
+})
+
+test('each planet keeps its look', () => {
+  const look = planetLook({ id: 'notes' })
+  assert.deepEqual(planetLook({ id: 'notes' }), look)
+  assert.ok(['gas', 'rock', 'ice', 'storm'].includes(look.kind))
+  assert.ok(look.spin > 0 && look.spin < 0.03)
+})
+
+test('ripples for new stars all start within a few seconds', () => {
+  assert.deepEqual(rippleDelays(1), [0])
+  assert.ok(rippleDelays(500).at(-1) <= 2.4 + 1e-9)
+  assert.equal(rippleDelays(3)[1], 0.14)
 })

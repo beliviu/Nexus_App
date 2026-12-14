@@ -122,3 +122,71 @@ export function cometOrbits(count, radius) {
     }
   })
 }
+
+// ---------- The look of space ----------
+
+function seeded(seed) {
+  let state = Math.floor(seed * 2147483646) + 1
+  return () => {
+    state = (state * 16807) % 2147483647
+    return (state - 1) / 2147483646
+  }
+}
+
+// The background stars, in three shells at different distances so they slide
+// past each other as the camera turns. Mostly white and faint, as in a photo
+// of the sky; a few warm, a few cool, a few bright. depth: 0 near, 1 far.
+const SHELLS = [
+  { share: 0.14, from: 2.4, to: 3.2, depth: 0, boost: 0.35 },
+  { share: 0.36, from: 3.8, to: 5.2, depth: 0.5, boost: 0.12 },
+  { share: 0.5, from: 6, to: 8.5, depth: 1, boost: 0 },
+]
+const WARM = [1, 0.86, 0.68]
+const COOL = [0.74, 0.84, 1]
+const WHITE = [0.96, 0.97, 1]
+
+export function skyField(count, radius, seed = 1) {
+  const random = seeded(fraction(`sky${seed}`))
+  const positions = new Float32Array(count * 3)
+  const colors = new Float32Array(count * 3)
+  const sizes = new Float32Array(count)
+  const depths = new Float32Array(count)
+  for (let index = 0; index < count; index++) {
+    let pick = random()
+    const shell = SHELLS.find((item) => (pick -= item.share) < 0) ?? SHELLS[2]
+    const up = random() * 2 - 1
+    const turn = random() * Math.PI * 2
+    const flat = Math.sqrt(1 - up * up)
+    const reach = radius * (shell.from + (shell.to - shell.from) * random())
+    positions.set([flat * Math.cos(turn) * reach, up * reach, flat * Math.sin(turn) * reach], index * 3)
+    const glow = Math.min(1, Math.pow(random(), 2.6) + shell.boost * random())
+    const tint = random()
+    const color = tint < 0.1 ? WARM : tint < 0.22 ? COOL : WHITE
+    colors.set(color.map((value) => value * (0.35 + 0.65 * glow)), index * 3)
+    sizes[index] = 0.8 + glow * 2.4
+    depths[index] = shell.depth
+  }
+  return { positions, colors, sizes, depths }
+}
+
+// Every group's planet has its own character, the same every visit.
+const PLANET_KINDS = ['gas', 'rock', 'ice', 'storm']
+
+export function planetLook(cluster) {
+  const seed = fraction(`${cluster.id}#planet`)
+  const kind = PLANET_KINDS[Math.floor(seed * PLANET_KINDS.length)]
+  const ringSeed = fraction(`${cluster.id}#ring`)
+  return {
+    kind,
+    ringed: kind === 'gas' ? ringSeed < 0.7 : ringSeed < 0.3,
+    spin: 0.008 + fraction(`${cluster.id}#spin`) * 0.014,
+    seed,
+  }
+}
+
+// The gold ripples that greet new stars, one after another but quickly, so a
+// long list of new stars still finishes in a few seconds.
+export function rippleDelays(count, total = 2.4) {
+  const step = count > 1 ? Math.min(0.14, total / (count - 1)) : 0
+  return Array.from({ length: count }, (_, index) => index * step)
+}

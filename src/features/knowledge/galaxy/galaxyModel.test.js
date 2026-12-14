@@ -1,7 +1,7 @@
 // Run with: node --test src/features/knowledge/galaxy/galaxyModel.test.js
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildGalaxy, dustField, neighbours, searchStars, viewFor } from './galaxyModel.js'
+import { buildGalaxy, dustField, neighbours, orbitPoint, searchStars, viewFor } from './galaxyModel.js'
 
 const now = new Date('2026-12-14T12:00:00Z')
 const daysAgo = (days) => new Date(now.getTime() - days * 86400000).toISOString()
@@ -542,4 +542,40 @@ test('dustField is denser and redder towards the centre', () => {
   // The inner disc is far smaller than the rest, yet holds a big share.
   assert.ok(inner / (Math.PI * 14 * 14) > outer / (Math.PI * (46 * 46 - 14 * 14)))
   assert.ok(innerTint / inner > outerTint / outer)
+})
+
+test('each group is a solar system: stars sit on its rings, clear of its planet', () => {
+  const galaxy = build({ notes: many(60, (id) => note(id)), tasks: many(150, (id) => task(id)), goals: [goal('g1')] })
+  const byId = new Map(galaxy.clusters.map((cluster) => [cluster.id, cluster]))
+  galaxy.clusters.forEach((cluster) => {
+    assert.ok(cluster.planet >= 1.1 && cluster.planet <= 2.6)
+    assert.ok(cluster.orbits.length >= 1 && cluster.orbits.length <= 6)
+    assert.ok(cluster.orbits[0] > cluster.planet + 1)
+    cluster.orbits.slice(1).forEach((radius, index) => assert.ok(radius - cluster.orbits[index] >= 1.1 - 1e-9))
+  })
+  galaxy.stars.forEach((star) => {
+    const cluster = byId.get(star.cluster)
+    const reach = dist(star.position, cluster.center)
+    assert.ok(cluster.orbits.some((radius) => Math.abs(radius - reach) < 0.01), `${star.key} is on a ring`)
+  })
+  // Even a full group keeps its stars from stacking.
+  const tasks = galaxy.stars.filter((star) => star.cluster === 'tasks')
+  const stacked = tasks.filter((a, index) => tasks.slice(index + 1).some((b) => dist(a.position, b.position) < 0.5))
+  assert.ok(stacked.length <= 3)
+})
+
+test('a ring point keeps its radius whatever the tilt', () => {
+  ;[[0, 0], [0.2, -0.2], [-0.22, 0.1]].forEach((tilt) => {
+    ;[0, 1, 4].forEach((angle) => assert.ok(Math.abs(Math.hypot(...orbitPoint(tilt, 3, angle)) - 3) < 1e-9))
+  })
+})
+
+test('viewFor looks down more steeply on a tall screen', () => {
+  const angle = (aspect) => {
+    const [, y, z] = viewFor({ type: 'overview', radius: 50 }, aspect).position
+    return Math.atan2(y, z) * 180 / Math.PI
+  }
+  assert.ok(Math.abs(angle(1.6) - 50) < 0.5)
+  assert.ok(Math.abs(angle(0.5) - 70) < 0.5)
+  assert.ok(Math.abs(angle(0.2) - 70) < 0.5)
 })
