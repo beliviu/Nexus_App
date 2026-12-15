@@ -6,6 +6,7 @@ import TaskList from '@tiptap/extension-task-list'
 import { Placeholder } from '@tiptap/extensions'
 import { Callout } from './callout.js'
 import { BlockMath, InlineMath } from './math.js'
+import { Numbers } from './numbers.js'
 
 const Shortcuts = Extension.create({
   name: 'studyShortcuts',
@@ -37,6 +38,7 @@ export function buildExtensions({ onEditMath, onLink }) {
     TaskItem.configure({ nested: true }),
     TableKit.configure({ table: { resizable: false } }),
     Callout,
+    Numbers,
     InlineMath.configure({ onEdit: onEditMath }),
     BlockMath.configure({ onEdit: onEditMath }),
     Placeholder.configure({

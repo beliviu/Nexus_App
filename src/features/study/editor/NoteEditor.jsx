@@ -3,6 +3,7 @@ import { EditorContent, useEditor } from '@tiptap/react'
 import { useNavigate } from 'react-router-dom'
 import 'katex/dist/katex.min.css'
 import { notePath, noteTitle } from '../components/studyFormat.js'
+import CalculatorSheet, { emptyCalculation } from './CalculatorSheet.jsx'
 import EditorToolbar from './EditorToolbar.jsx'
 import { buildExtensions } from './extensions/index.js'
 import LinkDialog from './LinkDialog.jsx'
@@ -18,6 +19,8 @@ const hasContent = (doc) => Array.isArray(doc?.content) && doc.content.length > 
 export default function NoteEditor({ initialBody, noteId, courseId, onChange, onReady }) {
   const navigate = useNavigate()
   const [dialog, setDialog] = useState(null)
+  // Kept here so a half-typed sum survives closing and reopening the calculator.
+  const [calculation, setCalculation] = useState(emptyCalculation)
   const live = useRef({})
   live.current = { onChange, navigate, setDialog }
 
@@ -89,6 +92,15 @@ export default function NoteEditor({ initialBody, noteId, courseId, onChange, on
     setDialog(null)
   }
 
+  function insertCalculation(text) {
+    // Never glue the number onto a word or another number already there.
+    const { $from } = editor.state.selection
+    const before = $from.parent.textBetween(0, $from.parentOffset, undefined, ' ').slice(-1)
+    const gap = before && !/[\s(]/.test(before) ? ' ' : ''
+    editor.chain().focus().insertContent({ type: 'text', text: gap + text }).run()
+    setDialog(null)
+  }
+
   function saveMath(latex) {
     const { block, pos } = dialog
     const type = block ? 'blockMath' : 'inlineMath'
@@ -127,6 +139,7 @@ export default function NoteEditor({ initialBody, noteId, courseId, onChange, on
     <div className="study-editor">
       <EditorToolbar
         editor={editor}
+        onCalculator={() => setDialog({ kind: 'calculator' })}
         onLink={() => setDialog({ kind: 'link' })}
         onMath={(block) => setDialog({ kind: 'math', block, latex: '', pos: null })}
         onNoteLink={() => setDialog({ kind: 'noteLink' })}
@@ -147,6 +160,9 @@ export default function NoteEditor({ initialBody, noteId, courseId, onChange, on
       )}
       {dialog?.kind === 'noteLink' && (
         <NoteLinkDialog courseId={courseId} currentNoteId={noteId} onClose={close} onPick={linkNote} />
+      )}
+      {dialog?.kind === 'calculator' && (
+        <CalculatorSheet calc={calculation} onChange={setCalculation} onClose={close} onInsert={insertCalculation} />
       )}
       {dialog?.kind === 'math' && (
         <MathDialog

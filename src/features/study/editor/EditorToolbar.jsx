@@ -1,9 +1,10 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useEditorState } from '@tiptap/react'
 import {
   BetweenHorizontalEnd,
   BetweenVerticalEnd,
   Bold,
+  Calculator,
   CodeXml,
   Columns3,
   FileSymlink,
@@ -22,11 +23,13 @@ import {
   Redo2,
   Rows3,
   Sigma,
+  SquareSigma,
   Table,
   Trash2,
   Underline,
   Undo2,
 } from 'lucide-react'
+import { columnTotalTransaction } from './extensions/numbers.js'
 
 const mod = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'
 
@@ -44,6 +47,23 @@ function ToolButton({ label, shortcut, icon: Icon, active, disabled, onClick, ta
       type="button"
     >
       <Icon size={18} strokeWidth={1.9} />
+    </button>
+  )
+}
+
+// A tool that says its name, for actions an icon alone would not explain.
+function LabelledToolButton({ label, icon: Icon, onClick, title }) {
+  return (
+    <button
+      className="study-tool is-labelled"
+      onClick={onClick}
+      onMouseDown={(event) => event.preventDefault()}
+      tabIndex={0}
+      title={title}
+      type="button"
+    >
+      <Icon size={17} strokeWidth={1.9} />
+      <span>{label}</span>
     </button>
   )
 }
@@ -75,9 +95,12 @@ function useRovingFocus() {
   return { ref, onKeyDown, onFocus }
 }
 
-export default function EditorToolbar({ editor, onLink, onNoteLink, onMath }) {
+export default function EditorToolbar({ editor, onCalculator, onLink, onNoteLink, onMath }) {
   const roving = useRovingFocus()
   const tableRoving = useRovingFocus()
+  const [hint, setHint] = useState('')
+  const hintTimer = useRef(null)
+  useEffect(() => () => clearTimeout(hintTimer.current), [])
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -102,6 +125,19 @@ export default function EditorToolbar({ editor, onLink, onNoteLink, onMath }) {
 
   const run = (fn) => () => fn(editor.chain().focus()).run()
 
+  function addColumnTotal() {
+    const tr = columnTotalTransaction(editor.state)
+    clearTimeout(hintTimer.current)
+    if (tr) {
+      editor.view.dispatch(tr)
+      editor.commands.focus()
+      setHint('')
+      return
+    }
+    setHint('Put the cursor in a column that has numbers')
+    hintTimer.current = setTimeout(() => setHint(''), 3200)
+  }
+
   return (
     <div className="study-toolbar-wrap">
       <div
@@ -114,6 +150,7 @@ export default function EditorToolbar({ editor, onLink, onNoteLink, onMath }) {
       >
         <ToolButton disabled={!state.canUndo} icon={Undo2} label="Undo" onClick={run((c) => c.undo())} shortcut={`${mod}Z`} />
         <ToolButton disabled={!state.canRedo} icon={Redo2} label="Redo" onClick={run((c) => c.redo())} shortcut={`${mod}Shift+Z`} />
+        <ToolButton icon={Calculator} label="Calculator" onClick={onCalculator} />
         <Divider />
         <ToolButton active={state.h1} icon={Heading1} label="Heading 1" onClick={run((c) => c.toggleHeading({ level: 1 }))} />
         <ToolButton active={state.h2} icon={Heading2} label="Heading 2" onClick={run((c) => c.toggleHeading({ level: 2 }))} />
@@ -153,13 +190,15 @@ export default function EditorToolbar({ editor, onLink, onNoteLink, onMath }) {
           role="toolbar"
         >
           <span className="study-toolbar-label">Table</span>
-          <ToolButton icon={BetweenHorizontalEnd} label="Add row below" onClick={run((c) => c.addRowAfter())} tabStop />
+          <LabelledToolButton icon={SquareSigma} label="Total" onClick={addColumnTotal} title="Add up this column" />
+          <ToolButton icon={BetweenHorizontalEnd} label="Add row below" onClick={run((c) => c.addRowAfter())} />
           <ToolButton icon={BetweenVerticalEnd} label="Add column right" onClick={run((c) => c.addColumnAfter())} />
           <ToolButton icon={Rows3} label="Delete row" onClick={run((c) => c.deleteRow())} />
           <ToolButton icon={Columns3} label="Delete column" onClick={run((c) => c.deleteColumn())} />
           <ToolButton icon={Trash2} label="Delete table" onClick={run((c) => c.deleteTable())} />
         </div>
       )}
+      {state.table && hint && <p className="study-toolbar-hint" role="status">{hint}</p>}
     </div>
   )
 }
