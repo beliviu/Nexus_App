@@ -1171,18 +1171,64 @@
   from { opacity: 0; transform: translateY(-3px); }
 }
 
-/* Calculator sheet */
+/* Calculator: a card docked bottom-right, beside the note (not modal) */
 
-.study-calc { display: grid; gap: 10px; }
+.study-calc-panel {
+  position: fixed;
+  z-index: 35;
+  right: 26px;
+  /* Above the corner orb (56px at 26px from the bottom). */
+  bottom: 96px;
+  display: grid;
+  width: 284px;
+  max-height: calc(100vh - 120px);
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface-solid, var(--surface));
+  box-shadow: var(--shadow-lifted);
+  color: var(--text);
+  overscroll-behavior: contain;
+  animation: study-calc-in .18s var(--ease);
+}
 
-.study-calc-display {
+@keyframes study-calc-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+.study-calc-head {
   display: flex;
-  min-height: 78px;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.study-calc-head span { display: inline-flex; align-items: center; gap: 7px; }
+.study-calc-head svg { color: var(--accent); }
+
+.study-calc-close {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  margin: -4px -6px -4px 0;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-2);
+}
+
+.study-calc-close:hover { background: var(--surface-2); color: var(--text); }
+
+.study-calc-screen {
+  display: grid;
   gap: 2px;
-  padding: 10px 14px;
+  padding: 6px 8px 6px 10px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--surface-2);
@@ -1190,45 +1236,74 @@
   text-align: right;
 }
 
-.study-calc-display:focus { outline: none; }
+.study-calc-screen:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 
-.study-calc-main {
-  max-width: 100%;
+.study-calc-field { display: flex; align-items: center; gap: 4px; }
+
+/* `html body` outranks the 16px rule for fields on phones (mobile.css);
+   22px is already past the size where iOS zooms. */
+html body .study-calc-input {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
   color: var(--text);
-  font-size: 28px;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
   font-weight: 650;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
+  text-align: right;
 }
 
-.study-calc-preview,
-.study-calc-working {
-  max-width: 100%;
+.study-calc-input::placeholder { color: var(--text-3); }
+
+.study-calc-back {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-2);
+  touch-action: manipulation;
+}
+
+.study-calc-back:hover { background: var(--surface-3); color: var(--text); }
+
+.study-calc-working,
+.study-calc-preview {
+  min-height: 18px;
+  padding-right: 42px;
   color: var(--text-3);
-  font-size: 15px;
-  line-height: 1.3;
+  font-size: 13px;
+  line-height: 18px;
   overflow-wrap: anywhere;
 }
 
-.study-calc-preview { order: 1; color: var(--accent-strong); font-weight: 600; }
-.study-calc-preview.is-hidden { visibility: hidden; }
-.study-calc-display.is-done .study-calc-main { color: var(--accent-strong); }
+.study-calc-preview { color: var(--accent-strong); font-weight: 650; }
+:is(.study-calc-working, .study-calc-preview).is-hidden { visibility: hidden; }
+.study-calc-working.is-hidden { display: none; }
 
 .study-calc-keys {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 7px;
+  gap: 5px;
 }
 
 .study-calc-key {
   display: grid;
-  height: 50px;
+  height: 40px;
   place-items: center;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 11px;
   background: var(--surface);
   color: var(--text);
-  font-size: 21px;
+  font-size: 18px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   touch-action: manipulation;
@@ -1239,20 +1314,52 @@
 
 .study-calc-key:hover { background: var(--surface-2); }
 .study-calc-key:active { background: var(--surface-3); transform: scale(.97); }
-.study-calc-key.is-operator { background: var(--accent-soft); color: var(--accent-strong); font-size: 23px; }
-.study-calc-key.is-clear,
-.study-calc-key.is-soft { background: var(--surface-2); color: var(--text-2); }
-.study-calc-key:is(.is-soft, .is-equals) { grid-column: span 2; }
-.study-calc-key.is-equals { border-color: transparent; background: var(--accent-strong); color: var(--on-accent); font-size: 24px; }
+.study-calc-key.is-operator { background: var(--accent-soft); color: var(--accent-strong); font-size: 20px; }
+.study-calc-key.is-clear { background: var(--surface-2); color: var(--text-2); }
+.study-calc-key.is-equals { border-color: transparent; background: var(--accent-strong); color: var(--on-accent); font-size: 21px; }
 .study-calc-key.is-equals:active { background: var(--accent); }
 
 .study-calc-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr);
+  gap: 5px;
 }
 
-.study-calc-actions > button { height: 46px; padding: 0 10px; }
+.study-calc-actions > button {
+  height: 40px;
+  padding: 0 6px;
+  font-size: 12.5px;
+  line-height: 1.15;
+  white-space: normal;
+}
+
+@media (max-width: 860px) {
+  /* Above the dock (64px at 10px from the bottom). */
+  .study-calc-panel {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: calc(84px + env(safe-area-inset-bottom));
+    width: min(272px, calc(100vw - 20px));
+    padding: 8px 10px 10px;
+  }
+
+  /* While writing (in the note or the field) the dock steps aside, so the panel drops down. */
+  body:has(.study-editor .ProseMirror-focused) .study-calc-panel,
+  .study-calc-panel:focus-within {
+    bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+
+  /* The on-screen keyboard is up: sit just above it. */
+  html body .study-calc-panel.is-keyboard {
+    bottom: calc(var(--calc-keyboard) + 8px);
+    max-height: calc(100dvh - var(--calc-keyboard) - 70px);
+  }
+
+  /* Room to scroll the last lines of the note up above the panel. */
+  body:has(.study-calc-panel) .study-editor-content { padding-bottom: 440px; }
+
+  /* Typing on the phone's own keys: the keypad would only take room. */
+  .study-calc-panel.is-typing .study-calc-keys { display: none; }
+}
 
 .study-tool-divider {
   width: 1px;

@@ -3,7 +3,7 @@ import { EditorContent, useEditor } from '@tiptap/react'
 import { useNavigate } from 'react-router-dom'
 import 'katex/dist/katex.min.css'
 import { notePath, noteTitle } from '../components/studyFormat.js'
-import CalculatorSheet, { emptyCalculation } from './CalculatorSheet.jsx'
+import CalculatorPanel, { emptyCalculation } from './CalculatorPanel.jsx'
 import EditorToolbar from './EditorToolbar.jsx'
 import { buildExtensions } from './extensions/index.js'
 import LinkDialog from './LinkDialog.jsx'
@@ -21,6 +21,7 @@ export default function NoteEditor({ initialBody, noteId, courseId, onChange, on
   const [dialog, setDialog] = useState(null)
   // Kept here so a half-typed sum survives closing and reopening the calculator.
   const [calculation, setCalculation] = useState(emptyCalculation)
+  const [calculatorOpen, setCalculatorOpen] = useState(false)
   const live = useRef({})
   live.current = { onChange, navigate, setDialog }
 
@@ -97,8 +98,14 @@ export default function NoteEditor({ initialBody, noteId, courseId, onChange, on
     const { $from } = editor.state.selection
     const before = $from.parent.textBetween(0, $from.parentOffset, undefined, ' ').slice(-1)
     const gap = before && !/[\s(]/.test(before) ? ' ' : ''
+    // The panel stays open for the next sum.
     editor.chain().focus().insertContent({ type: 'text', text: gap + text }).run()
-    setDialog(null)
+  }
+
+  function closeCalculator(fromKeyboard) {
+    setCalculatorOpen(false)
+    // Esc hands the keyboard back to the note; a tap on the close button leaves the phone keyboard down.
+    if (fromKeyboard) editor?.commands.focus()
   }
 
   function saveMath(latex) {
@@ -139,7 +146,8 @@ export default function NoteEditor({ initialBody, noteId, courseId, onChange, on
     <div className="study-editor">
       <EditorToolbar
         editor={editor}
-        onCalculator={() => setDialog({ kind: 'calculator' })}
+        calculatorOpen={calculatorOpen}
+        onCalculator={() => setCalculatorOpen((open) => !open)}
         onLink={() => setDialog({ kind: 'link' })}
         onMath={(block) => setDialog({ kind: 'math', block, latex: '', pos: null })}
         onNoteLink={() => setDialog({ kind: 'noteLink' })}
@@ -161,8 +169,8 @@ export default function NoteEditor({ initialBody, noteId, courseId, onChange, on
       {dialog?.kind === 'noteLink' && (
         <NoteLinkDialog courseId={courseId} currentNoteId={noteId} onClose={close} onPick={linkNote} />
       )}
-      {dialog?.kind === 'calculator' && (
-        <CalculatorSheet calc={calculation} onChange={setCalculation} onClose={close} onInsert={insertCalculation} />
+      {calculatorOpen && (
+        <CalculatorPanel calc={calculation} onChange={setCalculation} onClose={closeCalculator} onInsert={insertCalculation} />
       )}
       {dialog?.kind === 'math' && (
         <MathDialog

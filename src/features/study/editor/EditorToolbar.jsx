@@ -95,7 +95,7 @@ function useRovingFocus() {
   return { ref, onKeyDown, onFocus }
 }
 
-export default function EditorToolbar({ editor, onCalculator, onLink, onNoteLink, onMath }) {
+export default function EditorToolbar({ editor, calculatorOpen, onCalculator, onLink, onNoteLink, onMath }) {
   const roving = useRovingFocus()
   const tableRoving = useRovingFocus()
   const [hint, setHint] = useState('')
@@ -150,7 +150,7 @@ export default function EditorToolbar({ editor, onCalculator, onLink, onNoteLink
       >
         <ToolButton disabled={!state.canUndo} icon={Undo2} label="Undo" onClick={run((c) => c.undo())} shortcut={`${mod}Z`} />
         <ToolButton disabled={!state.canRedo} icon={Redo2} label="Redo" onClick={run((c) => c.redo())} shortcut={`${mod}Shift+Z`} />
-        <ToolButton icon={Calculator} label="Calculator" onClick={onCalculator} />
+        <ToolButton active={calculatorOpen} icon={Calculator} label="Calculator" onClick={onCalculator} />
         <Divider />
         <ToolButton active={state.h1} icon={Heading1} label="Heading 1" onClick={run((c) => c.toggleHeading({ level: 1 }))} />
         <ToolButton active={state.h2} icon={Heading2} label="Heading 2" onClick={run((c) => c.toggleHeading({ level: 2 }))} />
