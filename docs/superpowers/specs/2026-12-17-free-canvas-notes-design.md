@@ -55,8 +55,12 @@ migrate or risk any existing note.
   (Mind Palace), `NoteEditor` (the Page editor). Each needs a Free page branch.
 - `@xyflow/react` (React Flow) is already installed and used by the Knowledge
   Tree, so pan, zoom, pinch, drag, resize and connections are available.
-- `TableKit`, `TaskList`, `Callout`, math and link extensions already exist in
-  `src/features/study/editor/extensions`.
+- `TableKit`, `TaskList`, `Callout`, math, link and (since the calculator work)
+  `Numbers` extensions already exist in `src/features/study/editor/extensions`,
+  and `buildExtensions` assembles them. Blocks use that same function so number
+  formatting and sums behave as in a Page. The calculator panel
+  (`CalculatorPanel`) works on one editor, so on a Free page it attaches to the
+  block being edited and is hidden when no block is in edit mode.
 
 ## Approaches considered
 
