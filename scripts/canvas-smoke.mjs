@@ -16,10 +16,12 @@ const check = async (name, run) => {
 }
 
 const browser = await chromium.launch()
+const actionTimeout = 5000
 
 async function open(query = '', size = sizes.tablet, theme = 'light') {
   const context = await browser.newContext({ viewport: size, hasTouch: true, deviceScaleFactor: 1 })
   const page = await context.newPage()
+  page.setDefaultTimeout(actionTimeout)
   const errors = []
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
   page.on('pageerror', (error) => errors.push(String(error)))
@@ -72,6 +74,134 @@ await check('panning alone does not report a change', async () => {
   await page.mouse.up()
   await page.waitForTimeout(300)
   assert.equal(await page.evaluate(() => window.__canvas.changes()), before)
+  await context.close()
+})
+
+// ---- Task 7: adding, editing, moving, resizing ---------------------------
+const bodyOf = (page) => page.evaluate(() => window.__canvas.getBody())
+const textOf = (block) => JSON.stringify(block.doc)
+async function sheetBox(page) { return page.locator('.canvas-sheet').boundingBox() }
+
+await check('double tap on empty paper makes a text block there; typing is stored; others stay read-only', async () => {
+  const { page, errors, context } = await open('?seed=basic')
+  const box = await sheetBox(page)
+  await page.mouse.dblclick(box.x + 700, box.y + 500)
+  await page.waitForSelector('.canvas-block.is-editing')
+  await page.keyboard.type('hello')
+  await page.mouse.click(box.x + 800, box.y + 650)
+  await page.waitForTimeout(500)
+  const body = await bodyOf(page)
+  assert.equal(body.blocks.length, 3)
+  const made = body.blocks.find((block) => textOf(block).includes('hello'))
+  assert.ok(made, 'typed text is in the body')
+  assert.ok(Math.abs(made.x - 700) < 80 && Math.abs(made.y - 500) < 120, `placed at ${made.x},${made.y}`)
+  assert.equal(await page.locator('.ProseMirror[contenteditable="true"]').count(), 0)
+  assert.deepEqual(errors, [], errors.join(' | ').slice(0, 600))
+  await context.close()
+})
+
+await check('a double-tapped block that is left empty is removed again', async () => {
+  const { page, context } = await open('?seed=basic')
+  const box = await sheetBox(page)
+  await page.mouse.dblclick(box.x + 700, box.y + 500)
+  await page.waitForSelector('.canvas-block.is-editing')
+  await page.mouse.click(box.x + 800, box.y + 650)
+  await page.waitForTimeout(300)
+  assert.equal((await bodyOf(page)).blocks.length, 2)
+  await context.close()
+})
+
+await check('each toolbar button adds its kind of block', async () => {
+  const { page, context } = await open('?seed=basic')
+  const box = await sheetBox(page)
+  const kinds = [['Add text block', 'text'], ['Add table', 'table'], ['Add callout', 'callout'], ['Add checklist', 'checklist'], ['Add sticky note', 'sticky']]
+  let spot = 0
+  for (const [label, kind] of kinds) {
+    const before = (await bodyOf(page)).blocks.length
+    await page.getByRole('button', { name: label }).click()
+    const blocks = (await bodyOf(page)).blocks
+    assert.equal(blocks.length, before + 1, label)
+    assert.equal(blocks.at(-1).kind, kind, label)
+    await page.mouse.click(box.x + 600 + (spot += 90), box.y + 700)
+    await page.waitForTimeout(500)
+  }
+  await context.close()
+})
+
+await check('dragging the move handle moves the block by the drag distance at zoom 1 and 0.5', async () => {
+  const { page, context } = await open('?seed=basic')
+  const drag = async (dx, dy) => {
+    const handle = await page.locator('.canvas-block').first().locator('.canvas-handle').boundingBox()
+    const x = handle.x + handle.width / 2
+    const y = handle.y + handle.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    // The first small move only starts the drag, as it does under a finger.
+    await page.mouse.move(x + 1, y + 1)
+    await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 })
+    await page.mouse.move(x + dx, y + dy, { steps: 4 })
+    await page.mouse.up()
+    await page.waitForTimeout(150)
+  }
+  await drag(100, 60)
+  let first = (await bodyOf(page)).blocks.find((block) => block.id === 'a')
+  assert.ok(Math.abs(first.x - 140) <= 3 && Math.abs(first.y - 140) <= 3, `zoom 1: ${first.x},${first.y}`)
+  await page.evaluate(() => window.__canvas.setView({ x: 0, y: 0, zoom: 0.5 }))
+  await page.waitForTimeout(200)
+  await drag(100, 60)
+  first = (await bodyOf(page)).blocks.find((block) => block.id === 'a')
+  assert.ok(Math.abs(first.x - 340) <= 4 && Math.abs(first.y - 260) <= 4, `zoom 0.5: ${first.x},${first.y}`)
+  await context.close()
+})
+
+await check('the corner resizes the width and keeps it between 160 and 900', async () => {
+  const { page, context } = await open('?seed=basic')
+  await page.locator('.canvas-block').first().click({ position: { x: 120, y: 60 } })
+  const pull = async (dx) => {
+    const grip = await page.locator('.canvas-resize').boundingBox()
+    const x = grip.x + grip.width / 2
+    const y = grip.y + grip.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + dx, y, { steps: 6 })
+    await page.mouse.up()
+    await page.waitForTimeout(150)
+    return (await bodyOf(page)).blocks.find((block) => block.id === 'a').w
+  }
+  const first = await pull(60)
+  assert.ok(Math.abs(first - 340) <= 3, `width ${first}`)
+  assert.equal(await pull(-900), 160)
+  assert.equal(await pull(900), 900)
+  await context.close()
+})
+
+await check('selecting text inside an editing block does not move the block or pan the sheet', async () => {
+  const { page, context } = await open('?seed=basic')
+  const block = page.locator('.canvas-block').first()
+  await block.click({ position: { x: 120, y: 60 } })
+  await page.waitForTimeout(450)
+  await block.click({ position: { x: 120, y: 60 } })
+  await page.waitForSelector('.canvas-block.is-editing')
+  await page.keyboard.type(' and some more words')
+  const view = () => page.locator('.react-flow__viewport').getAttribute('style')
+  const before = { view: await view(), body: await bodyOf(page) }
+  const box = await page.locator('.canvas-block.is-editing .ProseMirror').boundingBox()
+  await page.mouse.move(box.x + 4, box.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width - 10, box.y + 12, { steps: 8 })
+  await page.mouse.up()
+  const moved = (await bodyOf(page)).blocks.find((item) => item.id === 'a')
+  const origin = before.body.blocks.find((item) => item.id === 'a')
+  assert.deepEqual([moved.x, moved.y], [origin.x, origin.y])
+  assert.equal(await view(), before.view)
+  await context.close()
+})
+
+await check('adding past 300 blocks says the page is full and adds nothing', async () => {
+  const { page, context } = await open('?seed=full')
+  await page.getByRole('button', { name: 'Add text block' }).click()
+  await page.getByText(/page is full/i).waitFor()
+  assert.equal((await bodyOf(page)).blocks.length, 300)
   await context.close()
 })
 

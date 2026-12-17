@@ -90,6 +90,63 @@
 .canvas-prose > :last-child { margin-bottom: 0; }
 .canvas-prose table { width: 100%; table-layout: fixed; }
 
+/* The strip on top moves a block; the corner resizes it. Both are big enough for a finger. */
+.canvas-block { position: relative; }
+.canvas-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  margin: -10px -14px 4px;
+  border-radius: 10px 10px 0 0;
+  color: var(--text-3);
+  opacity: .5;
+  cursor: grab;
+  touch-action: none;
+}
+.canvas-handle:active { cursor: grabbing; }
+.canvas-block:hover .canvas-handle,
+.canvas-block.is-selected .canvas-handle { opacity: 1; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.canvas-block.is-selected { outline: 2px solid var(--accent); outline-offset: 2px; }
+.canvas-block.is-editing { outline: 2px solid var(--accent); outline-offset: 2px; cursor: text; }
+.canvas-block.is-editing .canvas-block-content { padding-top: 2px; }
+.canvas-resize {
+  position: absolute;
+  right: -12px;
+  bottom: -12px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--surface);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.canvas-resize::after {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-right: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
+}
+
+/* The formatting bar of the block being typed in, and the full/near-full message. */
+.canvas-format { max-width: calc(100% - 24px); margin: 66px 12px 0 10px; }
+.canvas-format .study-toolbar-wrap { position: static; padding: 0; margin: 0; }
+.canvas-format .study-toolbar { max-width: 100%; overflow-x: auto; box-shadow: 0 2px 8px rgb(0 0 0 / 12%); }
+.canvas-message { margin-bottom: 14px; }
+.canvas-message p {
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 13.5px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
+}
+.canvas-tool-divider { align-self: stretch; width: 1px; margin: 6px 2px; background: var(--border); }
+
 /* ---- toolbar ---- */
 .canvas-toolbar { margin: 10px; }
 .canvas-toolbar-row {

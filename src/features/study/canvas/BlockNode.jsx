@@ -1,18 +1,74 @@
-import { memo } from 'react'
+import { memo, useRef, useState } from 'react'
+import { useReactFlow } from '@xyflow/react'
+import { GripHorizontal } from 'lucide-react'
 import BlockEditor from './BlockEditor.jsx'
+import { blockTitle } from './canvasText.js'
+import { canvasLimits } from './canvasModel.js'
+import { useCanvas } from './canvasContext.js'
+
+const clampWidth = (value) => Math.round(Math.min(canvasLimits.maxWidth, Math.max(canvasLimits.minWidth, value)))
 
 // A block on the sheet. Its width is stored; its height follows the text.
-function BlockNode({ data }) {
-  const { block } = data
+// The strip on top moves it, the corner resizes it, a second tap edits it.
+function BlockNode({ data, selected }) {
+  const { block, editing } = data
+  const canvas = useCanvas()
+  const flow = useReactFlow()
+  const [liveWidth, setLiveWidth] = useState(null)
+  const drag = useRef(null)
+
+  function startResize(event) {
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    drag.current = { x: event.clientX, width: block.w, zoom: flow.getZoom() || 1 }
+  }
+  function moveResize(event) {
+    if (!drag.current) return
+    setLiveWidth(clampWidth(drag.current.width + (event.clientX - drag.current.x) / drag.current.zoom))
+  }
+  function endResize(event) {
+    if (!drag.current) return
+    const width = clampWidth(drag.current.width + (event.clientX - drag.current.x) / drag.current.zoom)
+    drag.current = null
+    setLiveWidth(null)
+    if (width !== block.w) canvas.resize(block.id, width)
+  }
+
   return (
     <div
-      className="canvas-block"
+      aria-label={blockTitle(block) || 'Empty block'}
+      className={`canvas-block${selected ? ' is-selected' : ''}${editing ? ' is-editing' : ''}`}
       data-color={block.color}
       data-kind={block.kind}
       data-role={block.role}
-      style={{ width: block.w }}
+      style={{ width: liveWidth ?? block.w }}
     >
-      <BlockEditor doc={block.doc} />
+      {!editing && (
+        <div aria-hidden="true" className="canvas-handle" title="Drag to move">
+          <GripHorizontal size={16} />
+        </div>
+      )}
+      <BlockEditor
+        block={block}
+        editable={editing}
+        onDoc={canvas.setDoc}
+        onEditMath={canvas.editMath}
+        onEditor={canvas.registerEditor}
+        onEscape={canvas.stopEditing}
+        onLink={canvas.openLink}
+        onRegisterFlush={canvas.registerFlush}
+      />
+      {selected && !editing && (
+        <div
+          aria-label="Resize block"
+          className="canvas-resize nodrag nopan"
+          onPointerCancel={endResize}
+          onPointerDown={startResize}
+          onPointerMove={moveResize}
+          onPointerUp={endResize}
+          role="separator"
+        />
+      )}
     </div>
   )
 }

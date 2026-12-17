@@ -4,6 +4,7 @@ import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import '../../../styles/index.css'
+import '../../../styles/features.css'
 import '../../../styles/study.css'
 import '../../../styles/study-canvas.css'
 import CanvasEditor from './CanvasEditor.jsx'
@@ -31,6 +32,7 @@ window.__canvas = {
   getBody: () => api?.getBody() ?? latest,
   getViewport: () => (api?.getBody() ?? latest).viewport,
   changes: () => changes,
+  setView: (view) => api?.setView(view),
   applySummary: (...args) => api?.applySummary?.(...args),
 }
 
