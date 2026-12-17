@@ -9,14 +9,17 @@ import useNoteSummary from '../hooks/useNoteSummary.js'
 import AfterWritingBar from '../components/AfterWritingBar.jsx'
 import NoteSummarySheet from '../components/NoteSummarySheet.jsx'
 import QuizMakerSheet from '../components/QuizMakerSheet.jsx'
-import { hasSummary, withSummary } from '../utils/noteSummary.js'
+import { bodyHasSummary, withSummary } from '../utils/noteSummary.js'
+import { canvasToPlainText } from '../canvas/canvasText.js'
+import { isCanvasBody } from '../canvas/canvasModel.js'
 import SaveStatus from '../components/SaveStatus.jsx'
-import { documentToPlainText } from '../utils/noteText.js'
+import { bodyToPlainText, documentToPlainText } from '../utils/noteText.js'
 import { limits } from '../utils/studyConstants.js'
 
 const NoteEditor = lazy(() => import('../editor/NoteEditor.jsx'))
+const CanvasEditor = lazy(() => import('../canvas/CanvasEditor.jsx'))
 
-function StudioFrame({ back, status, lastSavedAt, actions = null, children }) {
+function StudioFrame({ back, status, lastSavedAt, actions = null, wide = false, children }) {
   return (
     <article className="study-studio">
       <div className="study-studio-top">
@@ -26,10 +29,15 @@ function StudioFrame({ back, status, lastSavedAt, actions = null, children }) {
           {status && <SaveStatus lastSavedAt={lastSavedAt} status={status} />}
         </span>
       </div>
-      {/* Only the paper scrolls; the bar above and the sticky toolbar stay put. */}
-      <ScrollArea className="study-paper">
-        <div className="study-paper-inner">{children}</div>
-      </ScrollArea>
+      {wide ? (
+        // A Free page is a sheet that pans and zooms by itself, so it takes the whole width.
+        <div className="study-canvas-wrap">{children}</div>
+      ) : (
+        /* Only the paper scrolls; the bar above and the sticky toolbar stay put. */
+        <ScrollArea className="study-paper">
+          <div className="study-paper-inner">{children}</div>
+        </ScrollArea>
+      )}
     </article>
   )
 }
@@ -81,8 +89,13 @@ function StudioBody({ note, status, error, lastSavedAt, change, flush, overwrite
   changeRef.current = change
   const editorRef = useRef(null)
 
+  // A Free page keeps its blocks in `body`; its search text is the blocks in reading order.
+  const [isCanvas] = useState(() => isCanvasBody(note.body))
   const handleBody = useCallback((json) => {
     changeRef.current({ title: titleRef.current, body: json, plain_text: documentToPlainText(json) })
+  }, [])
+  const handleCanvas = useCallback((body) => {
+    changeRef.current({ title: titleRef.current, body, plain_text: canvasToPlainText(body) })
   }, [])
   const handleReady = useCallback((editor) => { editorRef.current = editor }, [])
 
@@ -92,7 +105,7 @@ function StudioBody({ note, status, error, lastSavedAt, change, flush, overwrite
   // "Make questions": the same pattern, so kept drafts survive closing the sheet.
   const quiz = useNoteQuiz(note.id)
   const [quizOpen, setQuizOpen] = useState(false)
-  const plainLength = useMemo(() => documentToPlainText(note.body).trim().length, [note.body])
+  const plainLength = useMemo(() => bodyToPlainText(note.body).trim().length, [note.body])
 
   // The summary goes into the live editor, so the normal autosave stores it
   // (never written behind the open editor's back); then saved right away.
@@ -130,6 +143,7 @@ function StudioBody({ note, status, error, lastSavedAt, change, flush, overwrite
       back={back}
       lastSavedAt={lastSavedAt}
       status={status}
+      wide={isCanvas}
     >
       {status === 'conflict' && (
         <div className="study-notice is-warn" role="alert">
@@ -151,17 +165,27 @@ function StudioBody({ note, status, error, lastSavedAt, change, flush, overwrite
 
       <TitleField onChange={handleTitle} onEnter={() => editorRef.current?.commands.focus('start')} value={title} />
 
-      <Suspense fallback={<EditorPlaceholder />}>
-        <NoteEditor
-          courseId={note.course_id}
-          initialBody={note.body}
-          noteId={note.id}
-          onChange={handleBody}
-          onReady={handleReady}
-        />
-      </Suspense>
+      {isCanvas ? (
+        <div className="study-canvas-frame">
+          <Suspense fallback={<EditorPlaceholder />}>
+            <CanvasEditor initialBody={note.body} onChange={handleCanvas} />
+          </Suspense>
+        </div>
+      ) : (
+        <>
+          <Suspense fallback={<EditorPlaceholder />}>
+            <NoteEditor
+              courseId={note.course_id}
+              initialBody={note.body}
+              noteId={note.id}
+              onChange={handleBody}
+              onReady={handleReady}
+            />
+          </Suspense>
 
-      <AfterWritingBar note={note} onQuiz={() => setQuizOpen(true)} title={title} />
+          <AfterWritingBar note={note} onQuiz={() => setQuizOpen(true)} title={title} />
+        </>
+      )}
 
       {summaryOpen && (
         <NoteSummarySheet
@@ -170,7 +194,7 @@ function StudioBody({ note, status, error, lastSavedAt, change, flush, overwrite
           onClose={() => setSummaryOpen(false)}
           onGenerate={() => summary.generate(flush)}
           onSave={() => summary.save(applySummary)}
-          replacing={hasSummary(note.body)}
+          replacing={bodyHasSummary(note.body)}
           session={summary}
           title={title.trim() || 'Untitled note'}
         />
