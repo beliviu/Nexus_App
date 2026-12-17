@@ -22,6 +22,8 @@ kind of note, picked when the note is created.
 - Join any two blocks with a line (optional label) for mind maps. Adding a
   connected child block takes one tap.
 - Blocks use the same editor as normal notes (bold, lists, links, math, tables).
+- The sheet can look like four kinds of paper, switchable at any time: follows
+  the app theme, transparent, plain white (HVS) or lined (see *Paper*).
 - Everything the owner already uses on a note keeps working on a Free page:
   autosave, the "saved on another device" protection, offline reading,
   Summarise, Questions, search, links between notes, the Mind Palace reader.
@@ -91,6 +93,7 @@ A Free page is recognised by `body.type === 'canvas'` (a Page has `type: 'doc'`)
     doc,                   // a small Tiptap document (see below)
   }],
   links: [{ id, from, to, label }],   // block ids; label optional
+  paper,                              // 'theme' (default) | 'transparent' | 'hvs' | 'lined'
   viewport: { x, y, zoom },           // where the owner was looking
   ink: [],                            // reserved for phase B; always empty in A
 }
@@ -141,6 +144,22 @@ Delete removes it, Enter edits it.
 deleting, moving, resizing, recolouring and connecting. Typing inside a block
 uses that block's own undo while it is being edited.
 
+**Paper.** A button in the toolbar picks how the sheet looks. It is saved with
+the note and can be changed whenever; it is a normal change, so it can be undone.
+New pages start as *Theme*, or as the style last picked on this device.
+
+| Style | Sheet | Blocks |
+|---|---|---|
+| **Theme** (default) | Follows light or dark theme, with faint dots to show where you are | Card background, as theme |
+| **Transparent** | No paper: the world or wallpaper behind the app shows through | Frosted, semi-opaque cards so text stays readable on busy wallpapers |
+| **HVS** | A plain white sheet with dark ink, in light and dark theme alike, like a sheet of printer paper | No card: text sits on the paper; tables keep their borders; sticky and callout keep their colours |
+| **Lined** | Pale ruled paper: horizontal blue lines and a red margin line, in either theme | Like HVS |
+
+The ruled lines and dots are drawn inside the zoomable layer, so they move and
+scale with the paper. On HVS and Lined the text colour is fixed to dark ink so
+it stays readable in the dark theme. The paper style is part of the page only: the
+Mind Palace reader and the Page editor are unaffected.
+
 **Saving.** Every structural change and every text edit calls the same
 `change({ title, body, plain_text })` as a Page, so autosave, conflict notice
 and offline behave identically.
@@ -187,7 +206,8 @@ is built.
 
 Pure modules, tested with `node --test` like the other features: creating and
 validating a canvas body, reading order and the *Connections* text, the undo
-history, placing a new block without overlap, and the summary block. The
+history, placing a new block without overlap, the summary block, and
+normalising the paper style (anything unknown becomes `theme`). The
 app is built (`npm run build`) and the sheet checked on a touch-sized viewport in
 a real browser where the app's Study screens can run (they need a Supabase
 account; if that cannot be arranged, a small test page that mounts the canvas
@@ -201,13 +221,15 @@ alone is used). Touch behaviour on the owner's tablet is the final check.
 - Mouse wheel pans, Ctrl or pinch zooms.
 - Limits of 300 blocks, 500 links.
 - The summary appears as a callout block.
+- Paper styles are the four above; no custom colours, images or grid paper in phase A.
+- On HVS and Lined the sheet stays light in the dark theme (it is paper).
 - The reader in the Mind Palace is a simple stacked view, not a miniature of the sheet.
 - The optional guard trigger migration above.
 
 ## Left to the builder
 
 The exact toolbar layout and icons; the sticky and callout colour palette (reuse
-the one the Knowledge board already has); the dotted-grid look in light and dark
-themes; the precise tolerance for reading-order rows; how the "+" handles and
+the one the Knowledge board already has); the look of the dots, ruled lines and HVS
+sheet in light and dark themes, and the frosted cards on Transparent; the precise tolerance for reading-order rows; how the "+" handles and
 the move handle are drawn at touch size; keeping React Flow's own gestures from
 fighting with the text editor inside a block.
