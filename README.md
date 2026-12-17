@@ -25,6 +25,7 @@ Without both Supabase frontend settings, the app runs in **local demo mode**. Pr
 - Planner (tasks and time blocks), Growth (habits and goals), and an Analytics page.
 - Planner calendar with Day and Week views. Click an empty hour to plan a block there; click a block to edit it.
 - Knowledge: a sticky-note board in five colors, plus a full editor with pinning and filtering.
+- Study free pages: besides normal pages, a course can hold a **Free page**, a blank sheet where you put text, table, callout, checklist and sticky-note blocks anywhere and join them with lines (tables side by side, mind maps). Pan with one finger or the mouse wheel, pinch or Ctrl+wheel to zoom, tap a block twice to type, drag its top strip to move it, drag its corner to resize it, and use the **+** on a selected block to grow a mind map. The paper can follow the theme, be transparent, plain white (HVS) or lined. Free pages keep their blocks in the note's `body`, so search, Summarise, practice questions and the Mind Palace reader work on them like on any note. Existing pages are not changed. Handwriting is planned for later; the page already reserves room for it.
 - Finance: a monthly balance card, money in and out, a savings jar, spending pockets by category, and a transaction list (shown in IDR).
 - Growth: a habit garden where plants grow with each streak, a 12-week consistency heatmap, and a goal journey trail.
 - Calm Productivity design: warm white, muted lavender, and sage, in light and dark themes.

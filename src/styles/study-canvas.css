@@ -354,3 +354,12 @@
 
 /* Line labels and their editor float above the blocks, not behind them. */
 .canvas-sheet .react-flow__edgelabel-renderer { z-index: 2000; }
+
+/* Phones: the whole toolbar has to fit in 390 px. */
+@media (max-width: 520px) {
+  .canvas-toolbar { margin: 6px; }
+  .canvas-format { margin: 58px 6px 0; max-width: calc(100% - 12px); }
+  .canvas-toolbar-row { gap: 0; padding: 3px; }
+  .canvas-tool { min-width: 34px; padding: 0 6px; }
+  .canvas-tool.is-icon { min-width: 34px; }
+}

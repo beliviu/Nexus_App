@@ -10,15 +10,19 @@ const { chromium } = require('playwright')
 
 const base = process.env.CANVAS_URL ?? 'http://localhost:5199/canvas-harness.html'
 const sizes = { tablet: { width: 1024, height: 768 }, phone: { width: 390, height: 844 } }
+// CANVAS_SIZE=phone repeats the checks that do not need the room of a tablet.
+const sizeName = process.env.CANVAS_SIZE ?? 'tablet'
+const phone = sizeName === 'phone'
 const failures = []
-const check = async (name, run) => {
+const check = async (name, run, { tabletOnly = false } = {}) => {
+  if (tabletOnly && phone) { console.log('skip', name); return }
   try { await run(); console.log('ok  ', name) } catch (error) { failures.push(name); console.log('FAIL', name, '-', error.message.split('\n')[0]) }
 }
 
 const browser = await chromium.launch()
 const actionTimeout = 5000
 
-async function open(query = '', size = sizes.tablet, theme = 'light') {
+async function open(query = '', size = sizes[sizeName], theme = 'light') {
   const context = await browser.newContext({ viewport: size, hasTouch: true, deviceScaleFactor: 1 })
   const page = await context.newPage()
   page.setDefaultTimeout(actionTimeout)
@@ -98,7 +102,7 @@ await check('double tap on empty paper makes a text block there; typing is store
   assert.equal(await page.locator('.ProseMirror[contenteditable="true"]').count(), 0)
   assert.deepEqual(errors, [], errors.join(' | ').slice(0, 600))
   await context.close()
-})
+}, { tabletOnly: true })
 
 await check('a double-tapped block that is left empty is removed again', async () => {
   const { page, context } = await open('?seed=basic')
@@ -109,7 +113,7 @@ await check('a double-tapped block that is left empty is removed again', async (
   await page.waitForTimeout(300)
   assert.equal((await bodyOf(page)).blocks.length, 2)
   await context.close()
-})
+}, { tabletOnly: true })
 
 await check('each toolbar button adds its kind of block', async () => {
   const { page, context } = await open('?seed=basic')
@@ -174,7 +178,7 @@ await check('the corner resizes the width and keeps it between 160 and 900', asy
   assert.equal(await pull(-900), 160)
   assert.equal(await pull(900), 900)
   await context.close()
-})
+}, { tabletOnly: true })
 
 await check('selecting text inside an editing block does not move the block or pan the sheet', async () => {
   const { page, context } = await open('?seed=basic')
@@ -237,7 +241,7 @@ await check('Shift-drag selects two blocks and they move together', async () => 
   const b = await blockById(page, 'b')
   assert.ok(Math.abs(a.x - 90) <= 3 && Math.abs(b.x - 450) <= 3 && Math.abs(a.y - 110) <= 3 && Math.abs(b.y - 150) <= 3, `${a.x},${a.y} ${b.x},${b.y}`)
   await context.close()
-})
+}, { tabletOnly: true })
 
 await check('deleting a linked block removes its line; Undo and Redo bring both back and away', async () => {
   const { page, context } = await open('?seed=linked')
@@ -342,7 +346,7 @@ await check('dragging from a + onto another block links the two', async () => {
   assert.deepEqual([body.blocks.length, body.links.length], [2, 1])
   assert.deepEqual(new Set([body.links[0].from, body.links[0].to]), new Set(['a', 'b']))
   await context.close()
-})
+}, { tabletOnly: true })
 
 await check('tapping a line lets a label be typed and stored; deleting the line keeps both blocks', async () => {
   const { page, errors, context } = await open('?seed=linked')
