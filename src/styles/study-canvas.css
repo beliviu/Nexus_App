@@ -145,6 +145,19 @@
   font-weight: 700;
   box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
 }
+.canvas-sheet:focus { outline: none; }
+.canvas-selection { margin-bottom: 14px; }
+.canvas-selection .canvas-toolbar-row { padding-right: 6px; }
+.canvas-message.has-bar { margin-bottom: 76px; }
+.canvas-count { padding: 0 8px; color: var(--text-2); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.canvas-tool .canvas-tool-text { margin-left: 4px; }
+.canvas-tool.is-danger { color: var(--warn); }
+@media (max-width: 520px) { .canvas-tool .canvas-tool-text { display: none; } }
+.canvas-swatch.is-colour-yellow { background: var(--sticky-yellow); }
+.canvas-swatch.is-colour-pink { background: var(--sticky-pink); }
+.canvas-swatch.is-colour-blue { background: var(--sticky-blue); }
+.canvas-swatch.is-colour-green { background: color-mix(in srgb, var(--sage) 35%, #fff); }
+.canvas-swatch.is-colour-lavender { background: var(--accent-soft); }
 .canvas-tool-divider { align-self: stretch; width: 1px; margin: 6px 2px; background: var(--border); }
 
 /* ---- toolbar ---- */
@@ -232,3 +245,5 @@
   .study-root.is-writing .study-canvas-wrap { min-height: 0; flex: 1; }
   .study-root.is-writing .study-canvas-frame { height: auto; }
 }
+
+.canvas-selection .canvas-menu { top: auto; bottom: calc(100% + 6px); }

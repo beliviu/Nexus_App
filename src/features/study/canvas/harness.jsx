@@ -16,6 +16,10 @@ const block = (id, x, y, value, extra = {}) => ({ id, kind: 'text', x, y, w: 280
 function seeded(name) {
   const body = emptyCanvas('theme')
   if (name === 'basic') body.blocks = [block('a', 40, 80, 'Hello sheet'), block('b', 400, 120, 'Second block')]
+  if (name === 'linked') {
+    body.blocks = [block('a', 40, 80, 'Hello sheet'), block('b', 400, 120, 'Second block'), { id: 's', kind: 'sticky', x: 40, y: 300, w: 200, color: 'yellow', doc: text('A sticky') }]
+    body.links = [{ id: 'l1', from: 'a', to: 'b' }]
+  }
   if (name === 'far') body.blocks = [block('a', -100000, -100000, 'Far away'), block('b', 100000, 100000, 'Also far')]
   if (name === 'full') {
     body.blocks = Array.from({ length: canvasLimits.blocks }, (_, index) => block(`b${index}`, (index % 20) * 320, Math.floor(index / 20) * 160, `Block ${index}`))

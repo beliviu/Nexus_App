@@ -2,7 +2,6 @@ import { memo, useRef, useState } from 'react'
 import { useReactFlow } from '@xyflow/react'
 import { GripHorizontal } from 'lucide-react'
 import BlockEditor from './BlockEditor.jsx'
-import { blockTitle } from './canvasText.js'
 import { canvasLimits } from './canvasModel.js'
 import { useCanvas } from './canvasContext.js'
 
@@ -36,7 +35,6 @@ function BlockNode({ data, selected }) {
 
   return (
     <div
-      aria-label={blockTitle(block) || 'Empty block'}
       className={`canvas-block${selected ? ' is-selected' : ''}${editing ? ' is-editing' : ''}`}
       data-color={block.color}
       data-kind={block.kind}

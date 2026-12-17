@@ -7,10 +7,11 @@ import CalculatorPanel, { emptyCalculation } from '../editor/CalculatorPanel.jsx
 import CanvasToolbar from './CanvasToolbar.jsx'
 import EditorToolbar from '../editor/EditorToolbar.jsx'
 import PaperLayer from './PaperLayer.jsx'
+import SelectionBar from './SelectionBar.jsx'
 import { CanvasContext } from './canvasContext.js'
 import { canvasBytes, canvasLimits, defaultWidth, sizeState } from './canvasModel.js'
-import { addBlock, estimateHeight, moveBlocks, removeBlocks, resizeBlock, setBlockDoc, setPaper } from './canvasOps.js'
-import { canvasToPlainText } from './canvasText.js'
+import { addBlock, duplicateBlocks, estimateHeight, moveBlocks, removeBlocks, resizeBlock, setBlockColor, setBlockDoc, setPaper } from './canvasOps.js'
+import { blockTitle, canvasToPlainText } from './canvasText.js'
 import useCanvasBody from './useCanvasBody.js'
 
 const nodeTypes = { block: BlockNode }
@@ -19,16 +20,21 @@ const paperKey = 'nexus.canvasPaper'
 const doubleTapMs = 400
 const doubleTapPx = 30
 
-function toNode(block, editing, old, selectId) {
+const arrowStep = 10
+const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+const colourable = (block) => block.kind === 'sticky' || block.kind === 'callout'
+
+function toNode(block, editing, old, selectIds) {
   return {
     id: block.id,
+    ariaLabel: blockTitle(block) || 'Empty block',
     type: 'block',
     position: { x: block.x, y: block.y },
     data: { block, editing },
     initialWidth: block.w,
     initialHeight: estimateHeight(block),
     measured: old?.measured,
-    selected: selectId ? selectId === block.id : Boolean(old?.selected),
+    selected: selectIds ? selectIds.has(block.id) : Boolean(old?.selected),
     draggable: !editing,
     dragHandle: '.canvas-handle',
     connectable: false,
@@ -57,6 +63,7 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
   const startedEmpty = useRef(null)
   const downState = useRef(null)
   const lastTap = useRef(null)
+  const lastArrow = useRef(null)
   editingRef.current = editingId
 
   // The sheet shows body.blocks; React Flow keeps what it measured and what is selected.
@@ -69,6 +76,8 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
     })
   }, [body.blocks, editingId])
 
+  const selectedIds = useMemo(() => nodes.filter((node) => node.selected).map((node) => node.id), [nodes])
+  const selectedBlocks = useMemo(() => body.blocks.filter((block) => selectedIds.includes(block.id)), [body.blocks, selectedIds])
   const state = useMemo(() => sizeState(body), [body])
   const crowded = body.blocks.length >= canvasLimits.blocks
   const banner = notice || (state === 'full' || crowded ? 'This page is full. Delete something to add more.'
@@ -154,7 +163,7 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
       return null
     }
     setNotice('')
-    pendingSelect.current = result.id
+    pendingSelect.current = new Set([result.id])
     apply(result.body)
     editSession.current = false
     startedEmpty.current = at ? result.id : null
@@ -167,6 +176,10 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
   function handlePointerDownCapture(event) {
     const element = event.target instanceof Element ? event.target.closest('.react-flow__node') : null
     downState.current = element ? { id: element.dataset.id, wasSelected: element.classList.contains('selected') } : null
+    // The drag layer swallows the press, so keys (Delete, arrows) would never reach the sheet.
+    if (event.target instanceof Element && !event.target.closest('input, textarea, button, [contenteditable="true"]')) {
+      root.current?.focus({ preventScroll: true })
+    }
   }
 
   function handleNodeClick(event, node) {
@@ -200,6 +213,69 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
     apply((value) => moveBlocks(value, ids, dx, dy))
   }
 
+  // ---- acting on the selection ----
+  function deleteSelected() {
+    if (!selectedIds.length) return
+    apply((value) => removeBlocks(value, selectedIds))
+  }
+
+  function duplicateSelected() {
+    if (!selectedIds.length) return
+    const result = duplicateBlocks(sheet.getBody(), selectedIds)
+    if (!result.ids.length) {
+      setNotice('This page is full. Delete something to add more.')
+      return
+    }
+    setNotice('')
+    pendingSelect.current = new Set(result.ids)
+    apply(result.body)
+  }
+
+  function colourSelected(color) {
+    const ids = selectedBlocks.filter(colourable).map((block) => block.id)
+    apply((value) => ids.reduce((next, id) => setBlockColor(next, id, color), value))
+  }
+
+  function moveSelected(dx, dy) {
+    const key = selectedIds.join('|')
+    const now = Date.now()
+    const again = lastArrow.current?.key === key && now - lastArrow.current.time < 800
+    lastArrow.current = { key, time: now }
+    // A run of arrow presses is one undo step.
+    apply((value) => moveBlocks(value, selectedIds, dx, dy), { record: !again })
+  }
+
+  function handleKeyDown(event) {
+    const target = event.target instanceof Element ? event.target : null
+    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+    const mod = event.ctrlKey || event.metaKey
+    if (mod && event.key.toLowerCase() === 'z') {
+      event.preventDefault()
+      if (event.shiftKey) sheet.redo()
+      else sheet.undo()
+      return
+    }
+    if (mod && event.key.toLowerCase() === 'y') {
+      event.preventDefault()
+      sheet.redo()
+      return
+    }
+    if (editingRef.current || mod || event.altKey) return
+    if ((event.key === 'Delete' || event.key === 'Backspace') && selectedIds.length) {
+      event.preventDefault()
+      deleteSelected()
+    } else if (event.key === 'Enter' && selectedIds.length === 1) {
+      event.preventDefault()
+      startEditing(selectedIds[0])
+    } else if (arrows[event.key] && selectedIds.length) {
+      event.preventDefault()
+      const [x, y] = arrows[event.key]
+      moveSelected(x * arrowStep, y * arrowStep)
+    } else if (event.key === 'Escape' && selectedIds.length) {
+      setNodes((current) => current.map((node) => (node.selected ? { ...node, selected: false } : node)))
+    }
+  }
+
   const choosePaper = useCallback((paper) => {
     apply((current) => setPaper(current, paper))
     try { localStorage.setItem(paperKey, paper) } catch { /* private mode */ }
@@ -226,7 +302,7 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
 
   return (
     <CanvasContext.Provider value={context}>
-      <div className="canvas-sheet" data-paper={body.paper} onPointerDownCapture={handlePointerDownCapture} ref={root}>
+      <div className="canvas-sheet" data-paper={body.paper} onKeyDown={handleKeyDown} onPointerDownCapture={handlePointerDownCapture} ref={root} tabIndex={-1}>
         <ReactFlow
           defaultViewport={body.viewport}
           deleteKeyCode={null}
@@ -270,8 +346,18 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
               />
             </Panel>
           )}
+          {!editing && selectedIds.length > 0 && (
+            <SelectionBar
+              canColour={selectedBlocks.some(colourable)}
+              colour={selectedBlocks.find(colourable)?.color}
+              count={selectedIds.length}
+              onColour={colourSelected}
+              onDelete={deleteSelected}
+              onDuplicate={duplicateSelected}
+            />
+          )}
           {banner && (
-            <Panel className="canvas-message" position="bottom-center">
+            <Panel className={`canvas-message${!editing && selectedIds.length ? " has-bar" : ""}`} position="bottom-center">
               <p role="status">{banner}</p>
             </Panel>
           )}
