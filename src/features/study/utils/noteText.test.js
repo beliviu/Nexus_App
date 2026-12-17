@@ -18,3 +18,12 @@ test('a free page reads through its blocks', () => {
   const canvas = { type: 'canvas', blocks: [{ id: 'a', kind: 'text', x: 0, y: 0, w: 280, doc }] }
   assert.equal(bodyToPlainText(canvas), 'hello')
 })
+
+test('a new note starts as a document, or as an empty free page when asked', async () => {
+  const { emptyBodyFor } = await import('./noteText.js')
+  const { isCanvasBody } = await import('../canvas/canvasModel.js')
+  assert.deepEqual(emptyBodyFor('doc'), { type: 'doc', content: [] })
+  assert.deepEqual(emptyBodyFor(undefined), { type: 'doc', content: [] })
+  assert.equal(isCanvasBody(emptyBodyFor('canvas')), true)
+  assert.deepEqual(emptyBodyFor('canvas').blocks, [])
+})

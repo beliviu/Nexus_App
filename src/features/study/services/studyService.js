@@ -2,7 +2,7 @@
 // Supabase session, so row-level security is the access check.
 
 import { readOffline, readThrough, removeOffline, saveOffline } from '../../../services/offline/cache.js'
-import { emptyDoc } from '../utils/noteText.js'
+import { emptyBodyFor } from '../utils/noteText.js'
 import { raise, requireUser, StudyError, studyDb } from './studyClient.js'
 import {
   validateCourse,
@@ -129,6 +129,19 @@ export const listRecentNotes = (limit = 6) => readThrough(`study:recent:${limit}
   return data ?? []
 })
 
+// Which of a course's notes are Free pages, for the icon in the list. The list
+// never carries bodies, so this asks the database for the marker alone; if it
+// cannot be read the list simply shows no icons.
+export async function listCanvasNoteIds(courseId) {
+  try {
+    const db = await studyDb()
+    const { data, error } = await db.from('study_notes').select('id').eq('course_id', courseId).eq('body->>type', 'canvas').limit(500)
+    return error ? [] : (data ?? []).map((row) => row.id)
+  } catch {
+    return []
+  }
+}
+
 export const getNote = (id) => readThrough(`study:note:${id}`, async () => {
   const db = await studyDb()
   const { data, error } = await db.from('study_notes').select('*').eq('id', id).maybeSingle()
@@ -137,7 +150,7 @@ export const getNote = (id) => readThrough(`study:note:${id}`, async () => {
   return data
 })
 
-export async function createNote(userId, { course_id: courseId, topic_id: topicId = null, title = '' }) {
+export async function createNote(userId, { course_id: courseId, topic_id: topicId = null, title = '', kind = 'doc' }) {
   requireUser(userId)
   if (!courseId) throw new Error('Pick a course for this note.')
   const db = await studyDb()
@@ -145,7 +158,7 @@ export async function createNote(userId, { course_id: courseId, topic_id: topicI
     .from('study_notes')
     .insert({
       ...validateNoteMeta({ title, topic_id: topicId }),
-      body: emptyDoc(),
+      body: emptyBodyFor(kind),
       plain_text: '',
       course_id: courseId,
       user_id: userId,

@@ -2029,3 +2029,5 @@ html body .study-calc-input {
   .study-course-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
   .study-course-actions :is(.primary-button, .secondary-button) { min-width: 0; padding: 0 10px; white-space: nowrap; }
 }
+
+.study-note-kind { vertical-align: -2px; margin-right: 6px; opacity: 0.65; }

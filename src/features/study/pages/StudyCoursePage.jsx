@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Archive, ArchiveRestore, ArrowLeft, FolderPlus, Network, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeft, FolderPlus, Network, PanelsTopLeft, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ScrollArea } from '../../../components/layout/OneScreen.jsx'
 import { useStudy } from '../hooks/StudyContext.jsx'
@@ -28,7 +28,7 @@ export default function StudyCoursePage() {
   const { courseId } = useParams()
   const navigate = useNavigate()
   const study = useStudy()
-  const { notes, loading: notesLoading, error: notesError, reload: reloadNotes, createNote, renameNote, removeNote } = useCourseNotes(courseId)
+  const { notes, canvasIds, loading: notesLoading, error: notesError, reload: reloadNotes, createNote, renameNote, removeNote } = useCourseNotes(courseId)
   const [sheet, setSheet] = useState(null)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
@@ -52,12 +52,12 @@ export default function StudyCoursePage() {
 
   const close = () => setSheet(null)
 
-  async function newNote(topicId = null) {
+  async function newNote(topicId = null, kind = 'doc') {
     if (busy) return
     setBusy(true)
     setActionError('')
     try {
-      const note = await createNote({ topic_id: topicId })
+      const note = await createNote({ topic_id: topicId, kind })
       navigate(notePath(note.id))
     } catch (createError) {
       setActionError(createError.message)
@@ -73,6 +73,7 @@ export default function StudyCoursePage() {
   }
   const topicActions = {
     busy,
+    canvasIds,
     newNote,
     noteActions,
     renameTopic: (topic) => setSheet({ kind: 'renameTopic', topic }),
@@ -106,6 +107,9 @@ export default function StudyCoursePage() {
         <div className="study-course-actions">
           <button className="primary-button" disabled={busy} onClick={() => newNote()} type="button">
             <Plus size={17} /> {busy ? 'Opening…' : 'New note'}
+          </button>
+          <button className="secondary-button" disabled={busy} onClick={() => newNote(null, 'canvas')} type="button">
+            <PanelsTopLeft size={16} /> New free page
           </button>
           <Link className="secondary-button" to={treePath(course.id)}><Network size={16} /> Knowledge Tree</Link>
           <ActionMenu
@@ -161,7 +165,7 @@ export default function StudyCoursePage() {
               )}
               {!tree.length && <h3 className="study-sr-only" id="study-topic-none">All notes</h3>}
               <ul className="study-note-list">
-                {uncategorised.map((note) => <NoteRow key={note.id} note={note} {...noteActions} />)}
+                {uncategorised.map((note) => <NoteRow isCanvas={canvasIds.has(note.id)} key={note.id} note={note} {...noteActions} />)}
               </ul>
             </section>
           )}

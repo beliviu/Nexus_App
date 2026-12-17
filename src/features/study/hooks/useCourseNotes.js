@@ -7,6 +7,7 @@ import { useStudy } from './StudyContext.jsx'
 export default function useCourseNotes(courseId, { recentLimit = 6 } = {}) {
   const { userId, refresh: refreshStudy } = useStudy()
   const [notes, setNotes] = useState([])
+  const [canvasIds, setCanvasIds] = useState(() => new Set())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const requestId = useRef(0)
@@ -14,9 +15,12 @@ export default function useCourseNotes(courseId, { recentLimit = 6 } = {}) {
   const load = useCallback(async () => {
     const current = ++requestId.current
     try {
-      const next = courseId ? await study.listNotes(courseId) : await study.listRecentNotes(recentLimit)
+      const [next, canvas] = courseId
+        ? await Promise.all([study.listNotes(courseId), study.listCanvasNoteIds(courseId)])
+        : [await study.listRecentNotes(recentLimit), []]
       if (current !== requestId.current) return
       setNotes(next)
+      setCanvasIds(new Set(canvas))
       setError('')
     } catch (loadError) {
       if (current === requestId.current) setError(loadError.message)
@@ -43,10 +47,11 @@ export default function useCourseNotes(courseId, { recentLimit = 6 } = {}) {
 
   return {
     notes,
+    canvasIds,
     loading,
     error,
     reload: load,
-    // Resolves to the new note (with its id) so the caller can open it.
+    // Resolves to the new note (with its id) so the caller can open it. `kind` is 'doc' (default) or 'canvas'.
     createNote: (input = {}) => run(() => study.createNote(userId, { course_id: courseId, ...input })),
     renameNote: (id, input) => run(() => study.updateNoteMeta(id, input)),
     removeNote: (id) => run(() => study.removeNote(id)),

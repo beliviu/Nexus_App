@@ -1,8 +1,11 @@
 // Helpers for the Tiptap document stored in study_notes.body.
 import { canvasToPlainText } from '../canvas/canvasText.js'
-import { isCanvasBody } from '../canvas/canvasModel.js'
+import { emptyCanvas, isCanvasBody } from '../canvas/canvasModel.js'
 
 export const emptyDoc = () => ({ type: 'doc', content: [] })
+
+// The body of a brand-new note: a Page ('doc', the default) or a Free page ('canvas').
+export const emptyBodyFor = (kind) => (kind === 'canvas' ? emptyCanvas() : emptyDoc())
 
 const blockBreakers = new Set([
   'paragraph', 'heading', 'blockquote', 'codeBlock', 'listItem', 'taskItem',
