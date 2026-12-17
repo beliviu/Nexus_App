@@ -2,6 +2,8 @@ import { useMemo, useRef } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import 'katex/dist/katex.min.css'
 import { buildExtensions } from '../editor/extensions/index.js'
+import CanvasReader from '../canvas/CanvasReader.jsx'
+import { isCanvasBody } from '../canvas/canvasModel.js'
 
 const internalPrefix = '/study/note/'
 const hasContent = (doc) => Array.isArray(doc?.content) && doc.content.length > 0
@@ -10,6 +12,11 @@ const hasContent = (doc) => Array.isArray(doc?.content) && doc.content.length > 
 // lists), but read-only. A link to another note calls onNoteLink(id); other
 // links open in a new tab.
 export default function NoteReader({ body, onNoteLink, label }) {
+  if (isCanvasBody(body)) return <CanvasReader body={body} label={label} onNoteLink={onNoteLink} />
+  return <DocumentReader body={body} label={label} onNoteLink={onNoteLink} />
+}
+
+function DocumentReader({ body, onNoteLink, label }) {
   const live = useRef(onNoteLink)
   live.current = onNoteLink
   const extensions = useMemo(() => buildExtensions({ onEditMath: null, onLink: null }), [])

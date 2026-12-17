@@ -10,6 +10,7 @@
   --canvas-card: var(--surface);
   --canvas-card-border: var(--border);
   --canvas-ink: var(--text);
+  --canvas-line: var(--text-3);
   position: relative;
   isolation: isolate;
   width: 100%;
@@ -95,7 +96,8 @@
 .canvas-handle {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  padding-left: 10px;
   height: 22px;
   margin: -10px -14px 4px;
   border-radius: 10px 10px 0 0;
@@ -247,3 +249,108 @@
 }
 
 .canvas-selection .canvas-menu { top: auto; bottom: calc(100% + 6px); }
+
+/* ---- lines and the + handles ---- */
+.canvas-sheet .react-flow__handle.canvas-dot {
+  width: 32px;
+  height: 32px;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+}
+.canvas-sheet .react-flow__handle.canvas-dot.is-live { opacity: 1; pointer-events: all; cursor: crosshair; }
+.canvas-plus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent-strong);
+  cursor: pointer;
+}
+.canvas-plus:hover { background: var(--accent); color: var(--on-accent); }
+.canvas-sheet .react-flow__connection-path { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 6 4; }
+.canvas-sheet .canvas-line .react-flow__edge-path,
+.canvas-sheet path.canvas-line { stroke: var(--canvas-line); stroke-width: 2; }
+.canvas-sheet .react-flow__edge.selected .react-flow__edge-path,
+.canvas-sheet path.canvas-line.is-selected { stroke: var(--accent); stroke-width: 3; }
+.canvas-sheet .react-flow__arrowhead polyline { stroke: var(--canvas-line); fill: var(--canvas-line); }
+
+.canvas-line-label { position: absolute; pointer-events: all; }
+.canvas-line-text {
+  max-width: 220px;
+  padding: 3px 10px;
+  overflow: hidden;
+  border: 1px solid var(--canvas-card-border);
+  border-radius: 999px;
+  background: var(--canvas-card);
+  color: var(--canvas-ink);
+  font: inherit;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.canvas-line-editor {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 16%);
+}
+.canvas-line-editor input {
+  width: 150px;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+.canvas-line-editor input:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.canvas-line-editor button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--warn);
+  cursor: pointer;
+}
+.canvas-line-editor button:hover { background: var(--warn-soft); }
+
+/* ---- Mind Palace reader ---- */
+.canvas-reader { display: grid; gap: 12px; }
+.canvas-reader-block {
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.canvas-reader-block[data-color="yellow"] { background: var(--sticky-yellow); color: #24222b; }
+.canvas-reader-block[data-color="pink"] { background: var(--sticky-pink); color: #24222b; }
+.canvas-reader-block[data-color="blue"] { background: var(--sticky-blue); color: #24222b; }
+.canvas-reader-block[data-color="green"] { background: color-mix(in srgb, var(--sage) 22%, var(--surface)); }
+.canvas-reader-block[data-color="lavender"] { background: var(--accent-soft); }
+.canvas-reader-block[data-role="summary"] { border-color: var(--accent); }
+.canvas-reader-links h3 { margin: 6px 0 4px; font-size: 14px; color: var(--text-2); }
+.canvas-reader-links ul { margin: 0; padding-left: 20px; color: var(--text-2); font-size: 14px; }
+
+/* Line labels and their editor float above the blocks, not behind them. */
+.canvas-sheet .react-flow__edgelabel-renderer { z-index: 2000; }

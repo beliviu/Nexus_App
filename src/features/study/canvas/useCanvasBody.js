@@ -15,6 +15,8 @@ export default function useCanvasBody(initialBody, onChange) {
   const changeRef = useRef(onChange)
   changeRef.current = onChange
 
+  const getBody = useCallback(() => bodyRef.current, [])
+
   const commit = useCallback((next) => {
     bodyRef.current = next
     setBody(next)
@@ -52,7 +54,7 @@ export default function useCanvasBody(initialBody, onChange) {
 
   return {
     body,
-    getBody: () => bodyRef.current,
+    getBody,
     apply,
     undo,
     redo,

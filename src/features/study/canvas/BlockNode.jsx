@@ -1,9 +1,16 @@
 import { memo, useRef, useState } from 'react'
-import { useReactFlow } from '@xyflow/react'
-import { GripHorizontal } from 'lucide-react'
+import { Handle, Position, useReactFlow } from '@xyflow/react'
+import { GripHorizontal, Plus } from 'lucide-react'
 import BlockEditor from './BlockEditor.jsx'
 import { canvasLimits } from './canvasModel.js'
 import { useCanvas } from './canvasContext.js'
+
+const sides = [
+  ['top', Position.Top, 'Add block above'],
+  ['right', Position.Right, 'Add block to the right'],
+  ['bottom', Position.Bottom, 'Add block below'],
+  ['left', Position.Left, 'Add block to the left'],
+]
 
 const clampWidth = (value) => Math.round(Math.min(canvasLimits.maxWidth, Math.max(canvasLimits.minWidth, value)))
 
@@ -15,6 +22,7 @@ function BlockNode({ data, selected }) {
   const flow = useReactFlow()
   const [liveWidth, setLiveWidth] = useState(null)
   const drag = useRef(null)
+  const showPlus = Boolean(selected && !editing)
 
   function startResize(event) {
     event.stopPropagation()
@@ -56,6 +64,15 @@ function BlockNode({ data, selected }) {
         onLink={canvas.openLink}
         onRegisterFlush={canvas.registerFlush}
       />
+      {sides.map(([side, position, label]) => (
+        <Handle className={`canvas-dot${showPlus ? ' is-live' : ''}`} id={side} isConnectable={showPlus} key={side} position={position} type="source">
+          {showPlus && (
+            <button aria-label={label} className="canvas-plus nodrag nopan" onClick={() => canvas.addChild(block.id, side)} title={label} type="button">
+              <Plus aria-hidden="true" size={16} />
+            </button>
+          )}
+        </Handle>
+      ))}
       {selected && !editing && (
         <div
           aria-label="Resize block"

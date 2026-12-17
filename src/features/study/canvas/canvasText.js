@@ -16,7 +16,7 @@ export function blockTitle(block) {
 const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
 // Rows from top to bottom, blocks left to right inside a row, ties by id.
-function readingOrder(blocks) {
+export function readingOrder(blocks) {
   const sorted = [...blocks].sort((a, b) => a.y - b.y || a.x - b.x || byId(a, b))
   const rows = []
   for (const block of sorted) {

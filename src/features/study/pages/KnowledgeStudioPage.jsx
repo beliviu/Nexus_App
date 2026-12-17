@@ -88,6 +88,7 @@ function StudioBody({ note, status, error, lastSavedAt, change, flush, overwrite
   const changeRef = useRef(change)
   changeRef.current = change
   const editorRef = useRef(null)
+  const canvasRef = useRef(null)
 
   // A Free page keeps its blocks in `body`; its search text is the blocks in reading order.
   const [isCanvas] = useState(() => isCanvasBody(note.body))
@@ -98,6 +99,7 @@ function StudioBody({ note, status, error, lastSavedAt, change, flush, overwrite
     changeRef.current({ title: titleRef.current, body, plain_text: canvasToPlainText(body) })
   }, [])
   const handleReady = useCallback((editor) => { editorRef.current = editor }, [])
+  const handleCanvasReady = useCallback((api) => { canvasRef.current = api }, [])
 
   // "Summarise": the session lives here so closing the sheet keeps a result.
   const summary = useNoteSummary(note.id)
@@ -110,6 +112,13 @@ function StudioBody({ note, status, error, lastSavedAt, change, flush, overwrite
   // The summary goes into the live editor, so the normal autosave stores it
   // (never written behind the open editor's back); then saved right away.
   async function applySummary(result) {
+    if (isCanvas) {
+      const api = canvasRef.current
+      if (!api) throw new Error('The page is not ready yet. Try again in a moment.')
+      api.applySummary(result)
+      await flush()
+      return
+    }
     const editor = editorRef.current
     if (!editor || editor.isDestroyed) throw new Error('The editor is not ready yet. Try again in a moment.')
     editor.commands.setContent(withSummary(editor.getJSON(), result), { emitUpdate: true })
@@ -168,7 +177,7 @@ function StudioBody({ note, status, error, lastSavedAt, change, flush, overwrite
       {isCanvas ? (
         <div className="study-canvas-frame">
           <Suspense fallback={<EditorPlaceholder />}>
-            <CanvasEditor initialBody={note.body} onChange={handleCanvas} />
+            <CanvasEditor courseId={note.course_id} initialBody={note.body} noteId={note.id} onChange={handleCanvas} onReady={handleCanvasReady} />
           </Suspense>
         </div>
       ) : (

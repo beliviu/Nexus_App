@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { limits } from '../utils/studyConstants.js'
-import { blockTitle, canvasToPlainText } from './canvasText.js'
+import { blockTitle, canvasToPlainText, readingOrder } from './canvasText.js'
 
 const say = (text) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
 const block = (id, text, x, y) => ({ id, kind: 'text', x, y, w: 280, doc: say(text) })
@@ -46,4 +46,10 @@ test('the text never exceeds the database limit', () => {
   const text = canvasToPlainText(big)
   assert.ok(text.length <= limits.notePlainText)
   assert.ok(!text.includes('Connections:'))
+})
+
+test('readingOrder lists blocks the way the text is read, without changing the input', () => {
+  const blocks = [block('c', 'third', 0, 200), block('b', 'second', 400, 30), block('a', 'first', 0, 0)]
+  assert.deepEqual(readingOrder(blocks).map((item) => item.id), ['a', 'b', 'c'])
+  assert.deepEqual(blocks.map((item) => item.id), ['c', 'b', 'a'])
 })

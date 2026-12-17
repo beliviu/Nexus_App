@@ -132,7 +132,8 @@ await check('dragging the move handle moves the block by the drag distance at zo
   const { page, context } = await open('?seed=basic')
   const drag = async (dx, dy) => {
     const handle = await page.locator('.canvas-block').first().locator('.canvas-handle').boundingBox()
-    const x = handle.x + handle.width / 2
+    // The grip sits at the left of the strip; the middle is where a selected block's + goes.
+    const x = handle.x + 18
     const y = handle.y + handle.height / 2
     await page.mouse.move(x, y)
     await page.mouse.down()
@@ -224,7 +225,7 @@ await check('Shift-drag selects two blocks and they move together', async () => 
   await page.keyboard.up('Shift')
   assert.equal(await page.locator('.canvas-block.is-selected').count(), 2)
   const handle = await page.locator('.canvas-block').nth(1).locator('.canvas-handle').boundingBox()
-  const x = handle.x + handle.width / 2
+  const x = handle.x + 18
   const y = handle.y + handle.height / 2
   await page.mouse.move(x, y)
   await page.mouse.down()
@@ -307,6 +308,67 @@ await check('Delete and Backspace while typing change the text, not the page', a
   await page.waitForTimeout(500)
   assert.equal((await bodyOf(page)).blocks.length, 2)
   assert.ok(textOf(await blockById(page, 'a')).includes('Hello she"'), textOf(await blockById(page, 'a')))
+  await context.close()
+})
+
+// ---- Task 9: connections and summary -------------------------------------
+await check('a selected block shows a + on each side; the right + adds a linked child', async () => {
+  const { page, context } = await open('?seed=basic')
+  await selectBlock(page, 0)
+  assert.equal(await page.locator('.canvas-plus').count(), 4)
+  await page.getByRole('button', { name: 'Add block to the right' }).click()
+  const body = await bodyOf(page)
+  assert.deepEqual([body.blocks.length, body.links.length], [3, 1])
+  const child = body.blocks.at(-1)
+  assert.ok(child.x > 40 + 280, `child at ${child.x}`)
+  assert.deepEqual([body.links[0].from, body.links[0].to], ['a', child.id])
+  await context.close()
+})
+
+await check('dragging from a + onto another block links the two', async () => {
+  const { page, context } = await open('?seed=basic')
+  await selectBlock(page, 0)
+  const plus = await page.getByRole('button', { name: 'Add block below' }).boundingBox()
+  const target = await page.locator('.canvas-block').nth(1).boundingBox()
+  const x = plus.x + plus.width / 2
+  const y = plus.y + plus.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 20, y + 20, { steps: 4 })
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 10 })
+  await page.mouse.up()
+  await page.waitForTimeout(200)
+  const body = await bodyOf(page)
+  assert.deepEqual([body.blocks.length, body.links.length], [2, 1])
+  assert.deepEqual(new Set([body.links[0].from, body.links[0].to]), new Set(['a', 'b']))
+  await context.close()
+})
+
+await check('tapping a line lets a label be typed and stored; deleting the line keeps both blocks', async () => {
+  const { page, errors, context } = await open('?seed=linked')
+  await page.locator('.react-flow__edge').first().locator('.react-flow__edge-interaction').click({ force: true })
+  const field = page.getByRole('textbox', { name: 'Line label' })
+  await field.fill('because')
+  await field.press('Enter')
+  assert.equal((await bodyOf(page)).links[0].label, 'because')
+  await page.locator('.react-flow__edge').first().locator('.react-flow__edge-interaction').click({ force: true })
+  await page.getByRole('button', { name: 'Delete line' }).click()
+  const body = await bodyOf(page)
+  assert.deepEqual([body.blocks.length, body.links.length], [3, 0])
+  assert.deepEqual(errors, [], errors.join(' | ').slice(0, 600))
+  await context.close()
+})
+
+await check('Summarise adds one summary callout and a second run replaces it', async () => {
+  const { page, context } = await open('?seed=basic')
+  const sample = { overview: 'About sheets.', points: ['One'], terms: [{ term: 'Sheet', meaning: 'a page' }] }
+  await page.evaluate((value) => window.__canvas.applySummary(value), sample)
+  await page.evaluate((value) => window.__canvas.applySummary({ ...value, overview: 'Second run.' }), sample)
+  const body = await bodyOf(page)
+  const summaries = body.blocks.filter((block) => block.role === 'summary')
+  assert.equal(summaries.length, 1)
+  assert.ok(textOf(summaries[0]).includes('Second run.'))
+  assert.equal(body.blocks.length, 3)
   await context.close()
 })
 

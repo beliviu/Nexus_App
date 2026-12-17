@@ -1,20 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Panel, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow } from '@xyflow/react'
+import { ConnectionMode, MarkerType, Panel, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import BlockDialogs from './BlockDialogs.jsx'
 import BlockNode from './BlockNode.jsx'
 import CalculatorPanel, { emptyCalculation } from '../editor/CalculatorPanel.jsx'
 import CanvasToolbar from './CanvasToolbar.jsx'
+import LinkEdge from './LinkEdge.jsx'
 import EditorToolbar from '../editor/EditorToolbar.jsx'
 import PaperLayer from './PaperLayer.jsx'
 import SelectionBar from './SelectionBar.jsx'
 import { CanvasContext } from './canvasContext.js'
 import { canvasBytes, canvasLimits, defaultWidth, sizeState } from './canvasModel.js'
-import { addBlock, duplicateBlocks, estimateHeight, moveBlocks, removeBlocks, resizeBlock, setBlockColor, setBlockDoc, setPaper } from './canvasOps.js'
+import { addBlock, addChild as addChildBlock, addLink, duplicateBlocks, estimateHeight, moveBlocks, removeBlocks, removeLink, resizeBlock, setBlockColor, setBlockDoc, setLinkLabel, setPaper } from './canvasOps.js'
 import { blockTitle, canvasToPlainText } from './canvasText.js'
+import { withCanvasSummary } from './canvasSummary.js'
 import useCanvasBody from './useCanvasBody.js'
 
 const nodeTypes = { block: BlockNode }
+const edgeTypes = { link: LinkEdge }
+const fullMessage = 'This page is full. Delete something to add more.'
 const proOptions = { hideAttribution: true }
 const paperKey = 'nexus.canvasPaper'
 const doubleTapMs = 400
@@ -41,9 +45,22 @@ function toNode(block, editing, old, selectIds) {
   }
 }
 
+// Which side of each block a line leaves and enters, from where they sit.
+function sidesBetween(from, to) {
+  const dx = to.x + to.w / 2 - (from.x + from.w / 2)
+  const dy = to.y + to.h / 2 - (from.y + from.h / 2)
+  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? ['right', 'left'] : ['left', 'right']
+  return dy >= 0 ? ['bottom', 'top'] : ['top', 'bottom']
+}
+
+function pointAt(event) {
+  const point = event.changedTouches?.[0] ?? event
+  return point?.clientX == null ? null : { x: point.clientX, y: point.clientY }
+}
+
 function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
   const sheet = useCanvasBody(initialBody, onChange)
-  const { body, apply, setViewportSilently } = sheet
+  const { body, apply, getBody, undo, redo, setViewportSilently } = sheet
   const flow = useReactFlow()
   const root = useRef(null)
 
@@ -55,6 +72,7 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
   const activeEditor = active?.editor ?? null
   const [calculation, setCalculation] = useState(emptyCalculation)
   const [calculatorOpen, setCalculatorOpen] = useState(false)
+  const [selectedEdge, setSelectedEdge] = useState(null)
 
   const pendingSelect = useRef(null)
   const editingRef = useRef(null)
@@ -78,9 +96,36 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
 
   const selectedIds = useMemo(() => nodes.filter((node) => node.selected).map((node) => node.id), [nodes])
   const selectedBlocks = useMemo(() => body.blocks.filter((block) => selectedIds.includes(block.id)), [body.blocks, selectedIds])
+  const edges = useMemo(() => {
+    const placed = new Map(nodes.map((node) => [node.id, node]))
+    const blocksById = new Map(body.blocks.map((block) => [block.id, block]))
+    const rect = (id) => {
+      const node = placed.get(id)
+      const block = blocksById.get(id)
+      return node && block ? { x: node.position.x, y: node.position.y, w: block.w, h: node.measured?.height ?? estimateHeight(block) } : null
+    }
+    return body.links.flatMap((link) => {
+      const from = rect(link.from)
+      const to = rect(link.to)
+      if (!from || !to) return []
+      const [sourceHandle, targetHandle] = sidesBetween(from, to)
+      return [{
+        id: link.id,
+        source: link.from,
+        target: link.to,
+        sourceHandle,
+        targetHandle,
+        type: 'link',
+        data: { label: link.label },
+        selected: link.id === selectedEdge,
+        markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--canvas-line)' },
+        focusable: false,
+      }]
+    })
+  }, [body.links, body.blocks, nodes, selectedEdge])
   const state = useMemo(() => sizeState(body), [body])
   const crowded = body.blocks.length >= canvasLimits.blocks
-  const banner = notice || (state === 'full' || crowded ? 'This page is full. Delete something to add more.'
+  const banner = notice || (state === 'full' || crowded ? fullMessage
     : state === 'warn' ? 'This page is getting big. Space for new blocks is running low.' : '')
 
   // ---- editing ----
@@ -91,7 +136,7 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
     // A block made by a double tap and never typed in goes away again.
     if (startedEmpty.current === id) {
       startedEmpty.current = null
-      const current = sheet.getBody()
+      const current = getBody()
       const block = current.blocks.find((item) => item.id === id)
       if (block && block.kind === 'text' && !canvasToPlainText({ ...current, blocks: [block], links: [] }).trim()) {
         apply((value) => removeBlocks(value, [id]), { record: false })
@@ -101,7 +146,7 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
     setEditingId(null)
     setCalculatorOpen(false)
     setDialog(null)
-  }, [apply, sheet])
+  }, [apply, getBody])
 
   const startEditing = useCallback((id) => {
     if (editingRef.current === id) return
@@ -113,21 +158,21 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
 
   // One undo step for a whole stretch of typing: the first change is recorded, the rest are not.
   const setDoc = useCallback((id, doc) => {
-    const current = sheet.getBody()
+    const current = getBody()
     const block = current.blocks.find((item) => item.id === id)
     if (!block) return true
     if (JSON.stringify(block.doc) === JSON.stringify(doc)) return true
     const candidate = setBlockDoc(current, id, doc)
     const bytes = canvasBytes(candidate)
     if (bytes > canvasLimits.bytes && bytes > canvasBytes(current)) {
-      setNotice('This page is full. Delete something to add more.')
+      setNotice(fullMessage)
       return false
     }
     setNotice('')
     apply(candidate, { record: !editSession.current })
     editSession.current = true
     return true
-  }, [apply, sheet])
+  }, [apply, getBody])
 
   const resize = useCallback((id, width) => apply((value) => resizeBlock(value, id, width)), [apply])
 
@@ -140,6 +185,30 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
     else setActive((current) => (current?.id === id ? null : current))
   }, [])
 
+  // ---- lines ----
+  const setLabel = useCallback((id, text) => apply((value) => setLinkLabel(value, id, text.trim().slice(0, canvasLimits.labelLength))), [apply])
+  const removeLine = useCallback((id) => {
+    setSelectedEdge(null)
+    apply((value) => removeLink(value, id))
+  }, [apply])
+
+  const addChildOf = useCallback((id, side) => {
+    stopEditing()
+    const result = addChildBlock(getBody(), id, side)
+    if (!result) {
+      setNotice(fullMessage)
+      return
+    }
+    setNotice('')
+    pendingSelect.current = new Set([result.id])
+    apply(result.body)
+    // Typing carries straight on into the new block, as in a mind map.
+    editSession.current = false
+    startedEmpty.current = result.id
+    editingRef.current = result.id
+    setEditingId(result.id)
+  }, [apply, getBody, stopEditing])
+
   const context = useMemo(() => ({
     setDoc,
     resize,
@@ -148,7 +217,11 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
     registerEditor,
     editMath: ({ type, latex, pos }) => setDialog({ kind: 'math', block: type === 'blockMath', latex, pos }),
     openLink: () => setDialog({ kind: 'link' }),
-  }), [setDoc, resize, stopEditing, registerFlush, registerEditor])
+    addChild: addChildOf,
+    setLabel,
+    removeLine,
+    selectEdge: setSelectedEdge,
+  }), [setDoc, resize, stopEditing, registerFlush, registerEditor, addChildOf, setLabel, removeLine])
 
   // ---- adding ----
   function add(kind, at) {
@@ -157,9 +230,9 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
     const width = defaultWidth(kind)
     const rect = root.current?.getBoundingClientRect()
     const centre = rect ? flow.screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }) : { x: 0, y: 0 }
-    const result = addBlock(sheet.getBody(), { kind, at: at ?? { x: centre.x - width / 2, y: centre.y - 60 } })
+    const result = addBlock(getBody(), { kind, at: at ?? { x: centre.x - width / 2, y: centre.y - 60 } })
     if (!result) {
-      setNotice('This page is full. Delete something to add more.')
+      setNotice(fullMessage)
       return null
     }
     setNotice('')
@@ -183,9 +256,10 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
   }
 
   function handleNodeClick(event, node) {
+    setSelectedEdge(null)
     if (editingRef.current === node.id) return
     // Letting go of the move strip or the resize corner is not a tap on the block.
-    if (event.target instanceof Element && event.target.closest('.canvas-resize, .canvas-handle')) return
+    if (event.target instanceof Element && event.target.closest('.canvas-resize, .canvas-handle, .canvas-plus')) return
     const down = downState.current
     if (down?.id === node.id && down.wasSelected) startEditing(node.id)
     else stopEditing()
@@ -193,6 +267,7 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
 
   function handlePaneClick(event) {
     stopEditing()
+    setSelectedEdge(null)
     const now = Date.now()
     const tap = { time: now, x: event.clientX, y: event.clientY }
     const last = lastTap.current
@@ -204,7 +279,7 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
   }
 
   function handleDragStop(_event, node, dragged) {
-    const block = sheet.getBody().blocks.find((item) => item.id === node.id)
+    const block = getBody().blocks.find((item) => item.id === node.id)
     if (!block) return
     const dx = Math.round(node.position.x - block.x)
     const dy = Math.round(node.position.y - block.y)
@@ -221,9 +296,9 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
 
   function duplicateSelected() {
     if (!selectedIds.length) return
-    const result = duplicateBlocks(sheet.getBody(), selectedIds)
+    const result = duplicateBlocks(getBody(), selectedIds)
     if (!result.ids.length) {
-      setNotice('This page is full. Delete something to add more.')
+      setNotice(fullMessage)
       return
     }
     setNotice('')
@@ -251,17 +326,20 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
     const mod = event.ctrlKey || event.metaKey
     if (mod && event.key.toLowerCase() === 'z') {
       event.preventDefault()
-      if (event.shiftKey) sheet.redo()
-      else sheet.undo()
+      if (event.shiftKey) redo()
+      else undo()
       return
     }
     if (mod && event.key.toLowerCase() === 'y') {
       event.preventDefault()
-      sheet.redo()
+      redo()
       return
     }
     if (editingRef.current || mod || event.altKey) return
-    if ((event.key === 'Delete' || event.key === 'Backspace') && selectedIds.length) {
+    if ((event.key === 'Delete' || event.key === 'Backspace') && !selectedIds.length && selectedEdge) {
+      event.preventDefault()
+      removeLine(selectedEdge)
+    } else if ((event.key === 'Delete' || event.key === 'Backspace') && selectedIds.length) {
       event.preventDefault()
       deleteSelected()
     } else if (event.key === 'Enter' && selectedIds.length === 1) {
@@ -276,6 +354,19 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
     }
   }
 
+  // A line is made by dragging from a + and letting go on any part of another block.
+  function handleConnectEnd(event, connection) {
+    const point = pointAt(event)
+    const fromId = connection?.fromNode?.id
+    if (!point || !fromId) return
+    const element = document.elementFromPoint(point.x, point.y)
+    const toId = element?.closest('.react-flow__node')?.dataset.id
+    if (!toId || toId === fromId) return
+    const before = getBody()
+    const next = addLink(before, fromId, toId)
+    if (next.links.length !== before.links.length) apply(next)
+  }
+
   const choosePaper = useCallback((paper) => {
     apply((current) => setPaper(current, paper))
     try { localStorage.setItem(paperKey, paper) } catch { /* private mode */ }
@@ -283,11 +374,20 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
 
   useEffect(() => {
     onReady?.({
-      getBody: sheet.getBody,
+      getBody,
       setView: (view) => flow.setViewport(view),
+      // Summarise: the summary becomes a block; the normal autosave stores it.
+      applySummary: (summary) => {
+        stopEditing()
+        const next = withCanvasSummary(getBody(), summary)
+        if (!next.blocks.some((block) => block.role === 'summary') || canvasBytes(next) > canvasLimits.bytes) {
+          throw new Error('This page is full. Delete a block, then summarise again.')
+        }
+        apply(next)
+      },
     })
     return () => onReady?.(null)
-  }, [onReady, sheet.getBody, flow])
+  }, [onReady, getBody, flow, apply, stopEditing])
 
   // ---- the calculator types into the block being edited ----
   function insertCalculation(text) {
@@ -306,13 +406,18 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
         <ReactFlow
           defaultViewport={body.viewport}
           deleteKeyCode={null}
+          connectOnClick={false}
+          connectionMode={ConnectionMode.Loose}
           disableKeyboardA11y
-          edges={[]}
+          edgeTypes={edgeTypes}
+          edges={edges}
           maxZoom={canvasLimits.maxZoom}
           minZoom={canvasLimits.minZoom}
           nodeTypes={nodeTypes}
           nodes={nodes}
-          nodesConnectable={false}
+          nodesConnectable
+          onConnectEnd={handleConnectEnd}
+          onEdgeClick={(_event, edge) => { stopEditing(); setSelectedEdge(edge.id) }}
           onMoveEnd={(_event, viewport) => setViewportSilently(viewport)}
           onNodeClick={handleNodeClick}
           onNodeDragStop={handleDragStop}
@@ -330,8 +435,8 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
             canUndo={sheet.canUndo}
             onAdd={(kind) => add(kind)}
             onPaper={choosePaper}
-            onRedo={sheet.redo}
-            onUndo={sheet.undo}
+            onRedo={redo}
+            onUndo={undo}
             paper={body.paper}
           />
           {editing && (
