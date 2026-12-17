@@ -1,4 +1,6 @@
 // Helpers for the Tiptap document stored in study_notes.body.
+import { canvasToPlainText } from '../canvas/canvasText.js'
+import { isCanvasBody } from '../canvas/canvasModel.js'
 
 export const emptyDoc = () => ({ type: 'doc', content: [] })
 
@@ -42,4 +44,9 @@ export function documentToPlainText(doc) {
 // rejects an oversized note.
 export function documentBytes(doc) {
   return new TextEncoder().encode(JSON.stringify(doc ?? {})).length
+}
+
+// The plain text of any note body: a Page (Tiptap document) or a Free page.
+export function bodyToPlainText(body) {
+  return isCanvasBody(body) ? canvasToPlainText(body) : documentToPlainText(body)
 }
