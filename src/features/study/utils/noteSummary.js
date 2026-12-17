@@ -4,6 +4,8 @@
 // summary: { overview, points: string[], terms: [{ term, meaning }] }
 
 import { documentToPlainText } from './noteText.js'
+import { hasCanvasSummary, withCanvasSummary } from '../canvas/canvasSummary.js'
+import { isCanvasBody } from '../canvas/canvasModel.js'
 
 export const summaryTitle = 'Summary by NEXUS Core'
 
@@ -32,6 +34,10 @@ export function withSummary(doc, summary) {
   const rest = (doc?.content ?? []).filter((node) => !isSummaryBlock(node))
   return { type: 'doc', content: [summaryBlock(summary), ...rest] }
 }
+
+// Page or Free page: use these wherever a note's body is not known to be a document.
+export const bodyHasSummary = (body) => (isCanvasBody(body) ? hasCanvasSummary(body) : hasSummary(body))
+export const bodyWithSummary = (body, summary) => (isCanvasBody(body) ? withCanvasSummary(body, summary) : withSummary(body, summary))
 
 // For "Copy".
 export function summaryText(summary) {

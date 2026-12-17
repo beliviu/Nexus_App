@@ -1,7 +1,7 @@
 // Asking NEXUS Core to summarise a note, and adding an approved summary to it.
 
-import { documentToPlainText } from '../utils/noteText.js'
-import { withSummary } from '../utils/noteSummary.js'
+import { bodyToPlainText } from '../utils/noteText.js'
+import { bodyWithSummary } from '../utils/noteSummary.js'
 import { StudyError } from './studyClient.js'
 import { invokeStudyFunction } from './studyFunctions.js'
 import { getNote, saveNoteContent } from './studyService.js'
@@ -19,6 +19,6 @@ export async function requestSummary(noteId) {
 // version, so an edit made in between is never overwritten.
 export async function saveSummaryToNote(noteId, summary) {
   const note = await getNote(noteId)
-  const body = withSummary(note.body, summary)
-  return saveNoteContent(noteId, { title: note.title, body, plain_text: documentToPlainText(body) }, note.version)
+  const body = bodyWithSummary(note.body, summary)
+  return saveNoteContent(noteId, { title: note.title, body, plain_text: bodyToPlainText(body) }, note.version)
 }

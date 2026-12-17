@@ -6,8 +6,8 @@ import NoteSummarySheet from '../components/NoteSummarySheet.jsx'
 import { editedAgo, notePath, treePath } from '../components/studyFormat.js'
 import { useBookNote } from '../hooks/useLibrary.js'
 import useNoteSummary from '../hooks/useNoteSummary.js'
-import { hasSummary } from '../utils/noteSummary.js'
-import { documentToPlainText } from '../utils/noteText.js'
+import { bodyHasSummary } from '../utils/noteSummary.js'
+import { bodyToPlainText } from '../utils/noteText.js'
 import NoteReader from './NoteReader.jsx'
 
 const longDate = new Intl.DateTimeFormat('en', { dateStyle: 'medium' })
@@ -38,7 +38,7 @@ export default function ReadingPanel({ shelf, book, sectionTitle, related, conce
   // Lives here (the panel is keyed by book), so closing the sheet keeps it.
   const summary = useNoteSummary(book.id)
   const [summaryOpen, setSummaryOpen] = useState(false)
-  const plainLength = useMemo(() => (note ? documentToPlainText(note.body).trim().length : 0), [note])
+  const plainLength = useMemo(() => (note ? bodyToPlainText(note.body).trim().length : 0), [note])
 
   // Without a live editor the service writes the note; then show the new copy.
   async function saveSummary() {
@@ -134,7 +134,7 @@ export default function ReadingPanel({ shelf, book, sectionTitle, related, conce
           onClose={() => setSummaryOpen(false)}
           onGenerate={() => summary.generate()}
           onSave={saveSummary}
-          replacing={hasSummary(note.body)}
+          replacing={bodyHasSummary(note.body)}
           session={summary}
           title={note.title?.trim() || book.title}
         />
