@@ -14,13 +14,13 @@ import { canvasBytes, canvasLimits, defaultWidth, sizeState } from './canvasMode
 import { addBlock, addChild as addChildBlock, addLink, duplicateBlocks, estimateHeight, moveBlocks, removeBlocks, removeLink, resizeBlock, setBlockColor, setBlockDoc, setLinkLabel, setPaper } from './canvasOps.js'
 import { blockTitle, canvasToPlainText } from './canvasText.js'
 import { withCanvasSummary } from './canvasSummary.js'
+import { rememberPaper } from './paperPreference.js'
 import useCanvasBody from './useCanvasBody.js'
 
 const nodeTypes = { block: BlockNode }
 const edgeTypes = { link: LinkEdge }
 const fullMessage = 'This page is full. Delete something to add more.'
 const proOptions = { hideAttribution: true }
-const paperKey = 'nexus.canvasPaper'
 const doubleTapMs = 400
 const doubleTapPx = 30
 
@@ -323,6 +323,8 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
   function handleKeyDown(event) {
     const target = event.target instanceof Element ? event.target : null
     if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+    // On a button or menu item the keys do what they do for a button.
+    const onControl = Boolean(target?.closest('button, [role="radio"], [role="menuitem"]'))
     const mod = event.ctrlKey || event.metaKey
     if (mod && event.key.toLowerCase() === 'z') {
       event.preventDefault()
@@ -335,7 +337,7 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
       redo()
       return
     }
-    if (editingRef.current || mod || event.altKey) return
+    if (onControl || editingRef.current || mod || event.altKey) return
     if ((event.key === 'Delete' || event.key === 'Backspace') && !selectedIds.length && selectedEdge) {
       event.preventDefault()
       removeLine(selectedEdge)
@@ -369,7 +371,7 @@ function Sheet({ initialBody, onChange, onReady, courseId, noteId }) {
 
   const choosePaper = useCallback((paper) => {
     apply((current) => setPaper(current, paper))
-    try { localStorage.setItem(paperKey, paper) } catch { /* private mode */ }
+    rememberPaper(paper)
   }, [apply])
 
   useEffect(() => {

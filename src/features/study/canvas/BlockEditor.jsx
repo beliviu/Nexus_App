@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import 'katex/dist/katex.min.css'
 import { buildExtensions } from '../editor/extensions/index.js'
@@ -78,8 +78,10 @@ export default function BlockEditor({ block, editable, onDoc, onEditor, onRegist
     return undefined
   }, [editable, editor, flush, block.id, onRegisterFlush])
 
-  // Leaving the page with text still waiting must not lose it.
-  useEffect(() => () => {
+  // Leaving the page with text still waiting must not lose it. A layout effect
+  // cleans up before the page's own autosave does, so the last words are
+  // handed over while the save can still take them.
+  useLayoutEffect(() => () => {
     flush()
     live.current.onEditor?.(block.id, null)
   }, [flush, block.id])

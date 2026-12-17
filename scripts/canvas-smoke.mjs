@@ -376,6 +376,32 @@ await check('Summarise adds one summary callout and a second run replaces it', a
   await context.close()
 })
 
+// ---- Final review fixes ---------------------------------------------------
+await check('words typed just before leaving the page reach the save (not after its cleanup)', async () => {
+  const { page, context } = await open('?seed=basic')
+  const block = page.locator('.canvas-block').first()
+  await block.click({ position: { x: 120, y: 60 } })
+  await page.waitForTimeout(450)
+  await block.click({ position: { x: 120, y: 60 } })
+  await page.waitForSelector('.canvas-block.is-editing')
+  await page.keyboard.type(' tail')
+  await page.evaluate(() => window.__canvas.leave())
+  await page.waitForTimeout(300)
+  assert.ok(textOf(await blockById(page, 'a')).includes('tail'), 'typed words are in the body')
+  assert.equal(await page.evaluate(() => window.__canvas.lateChanges()), 0)
+  await context.close()
+})
+
+await check('Enter on a focused toolbar button presses it instead of starting to edit', async () => {
+  const { page, context } = await open('?seed=basic')
+  await selectBlock(page, 0)
+  await page.getByRole('button', { name: 'Duplicate' }).focus()
+  await page.keyboard.press('Enter')
+  assert.equal((await bodyOf(page)).blocks.length, 3)
+  assert.equal(await page.locator('.canvas-block.is-editing').count(), 0)
+  await context.close()
+})
+
 await browser.close()
 if (failures.length) { console.log(`\n${failures.length} failed`); process.exit(1) }
 console.log('\nall passed')

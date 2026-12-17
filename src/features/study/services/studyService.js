@@ -2,6 +2,7 @@
 // Supabase session, so row-level security is the access check.
 
 import { readOffline, readThrough, removeOffline, saveOffline } from '../../../services/offline/cache.js'
+import { rememberedPaper } from '../canvas/paperPreference.js'
 import { emptyBodyFor } from '../utils/noteText.js'
 import { raise, requireUser, StudyError, studyDb } from './studyClient.js'
 import {
@@ -158,7 +159,7 @@ export async function createNote(userId, { course_id: courseId, topic_id: topicI
     .from('study_notes')
     .insert({
       ...validateNoteMeta({ title, topic_id: topicId }),
-      body: emptyBodyFor(kind),
+      body: emptyBodyFor(kind, kind === 'canvas' ? rememberedPaper() : undefined),
       plain_text: '',
       course_id: courseId,
       user_id: userId,

@@ -5,7 +5,7 @@ import { emptyCanvas, isCanvasBody } from '../canvas/canvasModel.js'
 export const emptyDoc = () => ({ type: 'doc', content: [] })
 
 // The body of a brand-new note: a Page ('doc', the default) or a Free page ('canvas').
-export const emptyBodyFor = (kind) => (kind === 'canvas' ? emptyCanvas() : emptyDoc())
+export const emptyBodyFor = (kind, paper) => (kind === 'canvas' ? emptyCanvas(paper) : emptyDoc())
 
 const blockBreakers = new Set([
   'paragraph', 'heading', 'blockquote', 'codeBlock', 'listItem', 'taskItem',

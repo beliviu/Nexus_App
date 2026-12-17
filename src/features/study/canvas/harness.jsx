@@ -1,6 +1,6 @@
 // Dev-only page for the browser checks in scripts/canvas-smoke.mjs. It mounts
 // the Free page alone, with a body held in memory and exposed on window.__canvas.
-import { StrictMode } from 'react'
+import { StrictMode, useEffect } from 'react'
 import ReactDOM from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import '../../../styles/index.css'
@@ -30,12 +30,26 @@ function seeded(name) {
 const params = new URLSearchParams(window.location.search)
 let latest = seeded(params.get('seed') ?? '')
 let changes = 0
+let lateChanges = 0
+let hostGone = false
 let api = null
+let root = null
+
+// Stands in for the Study page: its autosave hook cleans up before the sheet does.
+function Host({ children }) {
+  useEffect(() => {
+    hostGone = false
+    return () => { hostGone = true }
+  }, [])
+  return children
+}
 
 window.__canvas = {
   getBody: () => api?.getBody() ?? latest,
   getViewport: () => (api?.getBody() ?? latest).viewport,
   changes: () => changes,
+  lateChanges: () => lateChanges,
+  leave: () => root.render(null),
   setView: (view) => api?.setView(view),
   applySummary: (...args) => api?.applySummary?.(...args),
 }
@@ -43,14 +57,18 @@ window.__canvas = {
 function onChange(next) {
   latest = next
   changes += 1
+  if (hostGone) lateChanges += 1
 }
 
-ReactDOM.createRoot(document.getElementById('root')).render(
+root = ReactDOM.createRoot(document.getElementById('root'))
+root.render(
   <StrictMode>
     <MemoryRouter>
-      <div style={{ height: '100%' }}>
-        <CanvasEditor initialBody={latest} onChange={onChange} onReady={(value) => { api = value }} />
-      </div>
+      <Host>
+        <div style={{ height: '100%' }}>
+          <CanvasEditor initialBody={latest} onChange={onChange} onReady={(value) => { api = value }} />
+        </div>
+      </Host>
     </MemoryRouter>
   </StrictMode>,
 )
